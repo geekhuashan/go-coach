@@ -1,8 +1,9 @@
-import {group,neighbors,play,key} from './rules.mjs';
+import {clone,group,neighbors,play,key} from './rules.mjs';
 
 // A problem is a local fight: the computer's reply after leaving the answer tree must
 // stay next to the stones, not take a big point elsewhere on an empty board.
 export const LOCAL_MARGIN = 2;
+export const SANDBOX_MARGIN = 3;
 
 export function lessonRegion(state, margin = LOCAL_MARGIN) {
   const size = state.size, board = state.board, points = [];
@@ -23,6 +24,65 @@ export function inRegion(region, move) {
   return region.some(p => p.x === move.x && p.y === move.y);
 }
 
+function validBoardMatrix(board, size) {
+  if (!Array.isArray(board) || board.length !== size) return false;
+  if (board.some(row => !Array.isArray(row) || row.length !== size || row.some(c => ![0, 1, 2].includes(c)))) return false;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (board[y][x] && !group(board, x, y).liberties.length) return false;
+    }
+  }
+  return true;
+}
+
+export function validateSandboxPosition(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('摆棋局面格式无效。');
+  const size = raw.size;
+  if (![9, 19].includes(size)) throw new Error('摆棋仅支持 9 路或 19 路棋盘。');
+  const toPlay = raw.to_play;
+  if (![1, 2].includes(toPlay)) throw new Error('摆棋执棋方无效。');
+  if (!validBoardMatrix(raw.board, size)) throw new Error('摆棋盘面无效或包含无气棋子。');
+  const board = clone(raw.board);
+  const initialOk = validBoardMatrix(raw.initial_board, size);
+  const initialPlayer = [1, 2].includes(raw.initial_player) ? raw.initial_player : toPlay;
+  let initialBoard = clone(board), moves = [], history = [];
+  if (initialOk && Array.isArray(raw.moves) && raw.moves.length <= 400) {
+    try {
+      let cur = clone(raw.initial_board);
+      const seen = [key(cur)], cleanMoves = [], snapshots = [];
+      for (const m of raw.moves) {
+        if (!m || typeof m !== 'object' || ![1, 2].includes(m.color)) throw new Error('bad move');
+        snapshots.push({board: clone(cur)});
+        if (m.pass) {
+          cleanMoves.push({color: m.color, pass: true});
+        } else {
+          if (!Number.isInteger(m.x) || !Number.isInteger(m.y) || m.x < 0 || m.y < 0 || m.x >= size || m.y >= size) throw new Error('bad coord');
+          cur = play(cur, m.x, m.y, m.color, seen).board;
+          seen.push(key(cur));
+          cleanMoves.push({color: m.color, x: m.x, y: m.y});
+        }
+      }
+      if (key(cur) === key(board)) {
+        initialBoard = clone(raw.initial_board);
+        moves = cleanMoves;
+        history = snapshots;
+      }
+    } catch {}
+  }
+  const lastMove = [...moves].reverse().find(m => !m.pass) || null;
+  return {
+    size,
+    board,
+    initial_board: initialBoard,
+    moves,
+    to_play: toPlay,
+    initial_player: moves.length ? initialPlayer : toPlay,
+    revision: 0,
+    history,
+    last_move: lastMove ? {x: lastMove.x, y: lastMove.y} : null,
+  };
+}
+
 // Rule-only fallback when an engine ignores the region: capture, escape atari,
 // atari, then press on the opponent's weakest adjacent group.
 export function localFallbackMove(state, region) {
@@ -37,8 +97,9 @@ export function localFallbackMove(state, region) {
       const c = state.board[b][a];
       if (c === color && group(state.board, a, b).liberties.length === 1) score += 60;
       if (c === 3 - color && after[b][a]) {
+        const beforeLibs = group(state.board, a, b).liberties.length;
         const libs = group(after, a, b).liberties.length;
-        score += libs === 1 ? 40 : libs === 2 ? 12 : 4;
+        score += libs === 1 ? 45 : libs === 2 ? 18 : libs < beforeLibs ? 8 : 4;
       }
       if (c) score += 2;
     }

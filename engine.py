@@ -259,22 +259,59 @@ def local_region(state):
     return points or None
 
 
+def _local_kill_score(move_info, state, sign):
+    ownership = move_info.get('ownership')
+    size = state['size']
+    if not isinstance(ownership, list) or len(ownership) != size * size:
+        return None
+    board = state['board']
+    initial = state.get('initial_board', board)
+    opp = 3 - state['to_play']
+    total = 0.0
+    weight = 0.0
+    for y in range(size):
+        for x in range(size):
+            c = board[y][x]
+            if not c:
+                continue
+            w = 3.0 if (c == opp and initial[y][x] == opp) else (2.0 if c == opp else 1.0)
+            total += ownership[y * size + x] * sign * w
+            weight += w
+    if weight == 0:
+        return None
+    lead = move_info.get('scoreLead')
+    tie = (lead * sign * 0.005) if isinstance(lead, (int, float)) else 0.0
+    return (total / weight) + tie
+
+
 def choose_move(state):
     region = local_region(state)
     if region:
-        # Problems are local fights: an empty board elsewhere must not lure the reply away.
+        # Problems are local fights: an empty board elsewhere must not lure the reply away,
+        # and among sound local replies the defender prefers killing the target group outright.
         if not _lock.acquire(timeout=2):
             raise RuntimeError("当前 KataGo 正在计算另一手，请稍后重试。")
         try:
             query = analysis_query(state, uuid.uuid4().hex)
-            query.update(maxVisits=160, allowMoves=[{'player': 'B' if state['to_play'] == 1 else 'W',
-                                                     'moves': region, 'untilDepth': 1}])
+            query.update(
+                maxVisits=192,
+                includeMovesOwnership=True,
+                allowMoves=[{'player': 'B' if state['to_play'] == 1 else 'W',
+                             'moves': region, 'untilDepth': 1}],
+                overrideSettings={'reportAnalysisWinratesAs': 'BLACK'},
+            )
             moves = _run_query(query, timeout=8)["moveInfos"]
         finally:
             _lock.release()
         if not moves:
             raise RuntimeError("引擎没有返回合法候选点。")
-        best = min(moves, key=lambda m: m.get("order", 999))
+        top_visits = max((m.get("visits", 0) for m in moves if isinstance(m.get("visits"), int)), default=0)
+        min_visits = max(8, int(top_visits * 0.15))
+        viable = [m for m in moves if m.get("order") == 0 or m.get("visits", 0) >= min_visits]
+        sign = 1 if state['to_play'] == 1 else -1
+        scored = [(s, -m.get("order", 999), m) for m in viable
+                  if (s := _local_kill_score(m, state, sign)) is not None]
+        best = max(scored, key=lambda item: (item[0], item[1]))[2] if scored else min(moves, key=lambda m: m.get("order", 999))
         return parse_move(best["move"], state["size"])
     result = analyze(state)
     if not result["moves"]:

@@ -5,7 +5,7 @@ import {growthFor} from './growth.mjs';
 import {clone} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
-import {lessonRegion,inRegion,localFallbackMove} from './local-reply.mjs';
+import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition} from './local-reply.mjs';
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
 import {digest,equal,cookies,authenticated,makeSession,sessionCookie,profileCookie,encrypt,decrypt} from './auth.mjs';
@@ -88,13 +88,13 @@ async function backendRequest(config,path,payload,timeout,warmOnly=false){
 }
 // Cloudflare first, VPS as backup. During play a sleeping container answers
 // "warming" at once, so that move goes to the VPS while the model loads.
-export async function bridge(env,path,state){
+export async function bridge(env,path,state,options={}){
  const {cloudflare,vps}=engineBackends(env);
  if(!cloudflare&&!vps)fail('计算服务尚未连接，仍可练题和双人对弈。',503);
  const payload={};for(const name of ['size','board','initial_board','moves','to_play','initial_player','revision'])payload[name]=state[name];
  if(path==='review')payload.review=state.review;
- const region=path==='move'&&lessonPlayoutActive(state)?lessonRegion(state):null;if(region)payload.region=region;
- const playing=path==='move'||path==='review',reviewing=path==='review';
+ const region=options.region!==undefined?options.region:(path==='move'&&lessonPlayoutActive(state)?lessonRegion(state):null);if(region)payload.region=region;
+ const playing=(path==='move'||path==='review')&&!options.waitWarm,reviewing=path==='review';
  const attempts=[
   cloudflare&&{config:cloudflare,warmOnly:playing,budget:playing?timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,reviewing?10000:8000,10000):timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,15000,15000)},
   vps&&{config:vps,warmOnly:false,budget:playing?timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,reviewing?8000:6000,8000):timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,15000,15000)},
@@ -192,6 +192,11 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  if(request.method==='GET'&&path==='/api/sync')return json(await syncSnapshot(env,household(env),cookies(request).go_profile));
  if(request.method==='GET'&&path==='/api/llm/settings')return json(safeSettings(await llmSettings(env)));
  if(request.method==='GET'&&path==='/api/lessons')return await catalogResponse(env,household(env));
+ if(request.method==='POST'&&path==='/api/sandbox-move'){
+  const sandboxState=validateSandboxPosition(await body(request));
+  const move=await bridge(env,'move',sandboxState,{region:lessonRegion(sandboxState,SANDBOX_MARGIN),waitWarm:true});
+  return json(move.pass?{pass:true,engine_backend:move.engine_backend,local_fallback:!!move.local_fallback}:{x:move.x,y:move.y,pass:false,engine_backend:move.engine_backend,local_fallback:!!move.local_fallback});
+ }
  let manualBody=null;if(path==='/api/llm/explain'&&request.method==='POST'){manualBody=await body(request);if(manualBody.trigger!=='manual')return json({error:'请刷新页面后手动请求讲解。',code:'manual_required'},400);}
  const ctx=await load(env,request);
  if(request.method==='GET'){

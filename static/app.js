@@ -142,13 +142,13 @@ async function lightSync(){
  })();
  pending.epoch=epoch;syncRequest=pending;try{return await pending;}finally{if(syncRequest===pending)syncRequest=null;}
 }
-function clearPrivateUI(){globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;libraryOpenKey=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
+function clearPrivateUI(){globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;libraryOpenKey=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
 function lockSession(){authEpoch++;authenticated=false;resetSessionRecovery();refresh.renderPending=false;clearTimeout(pollTimer);clearPrivateUI();$('login-panel').hidden=false;$('logout').hidden=true;navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_PRIVATE_CACHE'});}
 function schedulePoll(){clearTimeout(pollTimer);const epoch=authEpoch;if(authenticated&&!document.hidden)pollTimer=setTimeout(async()=>{if(epoch!==authEpoch||document.hidden)return;if(!busy)await lightSync();if(epoch===authEpoch)schedulePoll()},Math.max(12000,syncRetryAt-Date.now()));}
 function setState(next,{inspectionAck=false,growthAction=null}={}){
  const previousGrowthState=state;
  if(typeof playResultSound==='function')playResultSound(state,next,growthAction);
- if(typeof sandbox!=='undefined'&&sandbox&&(next.profile?.id!==sandbox.profileId||next.lesson?.id!==sandbox.lessonId||next.mode!==sandbox.mode))sandbox=null;
+ if(typeof sandbox!=='undefined'&&sandbox&&(next.profile?.id!==sandbox.profileId||next.lesson?.id!==sandbox.lessonId||next.mode!==sandbox.mode)){if(typeof cancelSandboxAi==='function')cancelSandboxAi();sandbox=null;}
  const sameInspectionView=!!state&&inspectionViewKey(state)===inspectionViewKey(next);
  if(!sameInspectionView)inspection=null;
  if(inspectionAck&&sameInspectionView)next={...next,marks:state.marks,message:state.message};
@@ -499,7 +499,7 @@ function renderBoard(){
  if(focusKey!==boardFocusKey){boardFocusKey=focusKey;boardFocusFull=false;}
  const proposed=lessonBoardBounds(view),focused=!!proposed&&!boardFocusFull;
  const optimisticMove=actionRequest?.move?.revision===view.revision&&actionRequest.move.profileId===view.profile?.id?actionRequest.move:null;
- const renderKey=JSON.stringify([typeof sandbox!=='undefined'&&!!sandbox,view.to_play,focusKey,view.board,view.last_move,view.marks,inspection,pendingMove,optimisticMove,selectedPoints,boardZoom,focused,proposed]);
+ const renderKey=JSON.stringify([typeof sandbox!=='undefined'&&!!sandbox,typeof sandbox!=='undefined'&&!!sandbox?.busy,view.to_play,focusKey,view.board,view.last_move,view.marks,inspection,pendingMove,optimisticMove,selectedPoints,boardZoom,focused,proposed]);
  if(renderKey===boardRenderKey&&root.childElementCount)return;
  boardRenderKey=renderKey;
  const {minX,maxX,minY,maxY}=focused?proposed:{minX:0,maxX:size-1,minY:0,maxY:size-1};
@@ -528,7 +528,7 @@ function renderBoard(){
   if(selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
   const mark=view.marks?.find(m=>m.x===x&&m.y===y);if(mark&&!(mark.label==='气'&&inspection)){g.append(svg('circle',{cx,cy,r:Math.min(16,step*.32),fill:color?'#b7853cd9':'#f4eee0e8',stroke:'#a17635','stroke-width':2}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));}
   const onClick=()=>{
-   if(typeof sandbox!=='undefined'&&sandbox){if(color)inspectLocal(x,y);else sandboxPlay(x,y);return;}
+   if(typeof sandbox!=='undefined'&&sandbox){if(color)inspectLocal(x,y);else if(sandbox.busy)toast('电脑正在算杀招，请稍候…');else sandboxPlay(x,y);return;}
    if(view.lesson?.interaction==='choose_answer')return;
    if(view.lesson?.interaction==='select_stones'){
     if(busy)return;if(view.lesson_attempted||view.demo_active){toast('本题已作答，请重练或换题。');return;}if(color!==view.lesson.selection_color){toast('这道题只需选择白子。');return;}
@@ -1040,22 +1040,65 @@ function playResultSound(previous,next,action){
 }
 document.addEventListener('pointerdown',unlockAudio,{capture:true,passive:true});
 
-// ---- Free board (自己摆棋): try both colours on a copy of the problem, saves nothing. ----
-let sandbox=null;
+// ---- Free board (自己摆棋): try both colours or turn on defender AI, saves nothing. ----
+let sandbox=null,sandboxRequest=null;
 function boardView(){if(!sandbox||!state)return state;return {...state,board:sandbox.board,last_move:sandbox.last,marks:[],to_play:sandbox.toPlay,computer_turn:false};}
+function cancelSandboxAi(){if(sandboxRequest){sandboxRequest.controller.abort();sandboxRequest=null;}if(sandbox)sandbox.busy=false;}
 function sandboxGroup(board,x,y){const size=board.length,color=board[y][x],stones=[],libs=new Set(),seen=new Set([x+','+y]),todo=[[x,y]];while(todo.length){const [a,b]=todo.pop();stones.push([a,b]);for(const [c,d] of [[a-1,b],[a+1,b],[a,b-1],[a,b+1]]){if(c<0||d<0||c>=size||d>=size)continue;const v=board[d][c],k=c+','+d;if(!v)libs.add(k);else if(v===color&&!seen.has(k)){seen.add(k);todo.push([c,d]);}}}return {stones,liberties:libs.size};}
-function sandboxPlay(x,y){
- const board=sandbox.board.map(row=>[...row]),color=sandbox.toPlay;if(board[y][x])return;board[y][x]=color;let captured=0;
- for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(a<0||b<0||a>=board.length||b>=board.length||board[b][a]!==3-color)continue;const g=sandboxGroup(board,a,b);if(!g.liberties){captured+=g.stones.length;for(const [c,d] of g.stones)board[d][c]=0;}}
- if(!sandboxGroup(board,x,y).liberties){toast('这一步自己没有气，不能下。');return;}
- const k=board.flat().join('');if(sandbox.history.some(h=>h.board.flat().join('')===k)){toast('打劫：不能马上提回，先在别处下一手。');return;}
- sandbox.history.push({board:sandbox.board,toPlay:sandbox.toPlay,last:sandbox.last});sandbox.board=board;sandbox.last={x,y};sandbox.toPlay=3-color;inspection=null;
- playSound('stone');sandbox.note=captured?`${color===1?'黑':'白'}提掉 ${captured} 子。`:'';render();
+function applySandboxMove(x,y,{byAi=false,pass=false}={}){
+ if(!sandbox)return false;
+ const color=sandbox.toPlay,colorName=color===1?'黑':'白',size=sandbox.board.length;
+ if(pass){
+  sandbox.history.push({board:sandbox.board,toPlay:sandbox.toPlay,last:sandbox.last,moves:[...sandbox.moves],byAi});
+  sandbox.moves=[...sandbox.moves,{color,pass:true}];sandbox.last=null;sandbox.toPlay=3-color;inspection=null;
+  sandbox.note=`${byAi?`电脑（${colorName}）`:`${colorName}棋`}停一手（局部无需再补）。`;render();return true;
+ }
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=size||y>=size||sandbox.board[y][x])return false;
+ const board=sandbox.board.map(row=>[...row]);board[y][x]=color;let captured=0;
+ for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){if(a<0||b<0||a>=size||b>=size||board[b][a]!==3-color)continue;const g=sandboxGroup(board,a,b);if(!g.liberties){captured+=g.stones.length;for(const [c,d] of g.stones)board[d][c]=0;}}
+ if(!sandboxGroup(board,x,y).liberties){if(!byAi)toast('这一步自己没有气，不能下。');return false;}
+ const k=board.flat().join('');if(sandbox.seenKeys.includes(k)||sandbox.history.some(h=>h.board.flat().join('')===k)){if(!byAi)toast('打劫：不能马上提回，先在别处下一手。');return false;}
+ sandbox.history.push({board:sandbox.board,toPlay:sandbox.toPlay,last:sandbox.last,moves:[...sandbox.moves],byAi});
+ sandbox.board=board;sandbox.last={x,y};sandbox.moves=[...sandbox.moves,{color,x,y}];sandbox.toPlay=3-color;inspection=null;
+ playSound('stone');
+ const moveLabel=`${cols[x]}${size-y}`;
+ sandbox.note=byAi?`电脑（${colorName}）应 ${moveLabel}${captured?`，提掉 ${captured} 子`:''}。`:(captured?`${colorName}提掉 ${captured} 子。`:'');
+ render();return true;
 }
-function startSandbox(fromStart=false){
- if(!state)return;const board=(fromStart?state.initial_board:state.board)||state.board;
- sandbox={board:board.map(row=>[...row]),toPlay:fromStart?(state.initial_player||state.to_play):state.to_play,last:fromStart?null:state.last_move,history:[],note:'',profileId:state.profile?.id,lessonId:state.lesson?.id,mode:state.mode};
+async function requestSandboxAi(){
+ if(!sandbox||sandbox.busy||!state)return;
+ if(!navigator.onLine){toast('当前离线，联网后电脑才能应手。');return;}
+ const target=sandbox,moveLen=sandbox.moves.length,color=sandbox.toPlay,op={controller:new AbortController()};
+ sandboxRequest=op;sandbox.busy=true;sandbox.note='电脑正在算局部杀招…';render();
+ try{
+  const res=await request('/api/sandbox-move',{method:'POST',body:JSON.stringify({size:state.size||sandbox.board.length,board:sandbox.board,initial_board:sandbox.baseBoard,initial_player:sandbox.basePlayer,to_play:color,moves:sandbox.moves}),signal:op.controller.signal,handleConflict:false,timeoutMs:22000});
+  if(sandboxRequest!==op||sandbox!==target||sandbox.moves.length!==moveLen||sandbox.toPlay!==color)return;
+  sandboxRequest=null;sandbox.busy=false;
+  if(res?.pass)applySandboxMove(0,0,{byAi:true,pass:true});
+  else if(!applySandboxMove(res?.x,res?.y,{byAi:true})){sandbox.note='电脑未找到合法局部应手。';render();}
+ }catch(error){
+  if(error?.cancelled||sandbox!==target)return;
+  if(sandboxRequest===op)sandboxRequest=null;
+  sandbox.busy=false;sandbox.note='';toast(error.message||'电脑暂时没有完成应手，可再试一次。');render();
+ }
+}
+function sandboxPlay(x,y){
+ if(!sandbox||sandbox.busy)return;
+ if(!applySandboxMove(x,y,{byAi:false}))return;
+ if(sandbox&&sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();
+}
+function startSandbox(fromStart=false,keepAuto=false){
+ if(!state)return;
+ const prevAuto=keepAuto&&sandbox?sandbox.autoColor:0;
+ cancelSandboxAi();
+ const basePlayer=state.initial_player||state.to_play||1,defenderColor=3-basePlayer;
+ const baseBoard=(state.initial_board||state.board).map(row=>[...row]);
+ const board=((fromStart?state.initial_board:state.board)||state.board).map(row=>[...row]);
+ const initialMoves=fromStart?[]:(state.moves||[]).map(m=>m.pass?{color:m.color,pass:true}:{color:m.color,x:m.x,y:m.y});
+ const priorKeys=fromStart?[]:(state.history||[]).map(h=>h.board?.flat?.().join('')||'').filter(Boolean);
+ sandbox={board,baseBoard,basePlayer,moves:initialMoves,seenKeys:priorKeys,toPlay:fromStart?basePlayer:state.to_play,last:fromStart?null:state.last_move,defenderColor,autoColor:prevAuto,busy:false,history:[],note:'',profileId:state.profile?.id,lessonId:state.lesson?.id,mode:state.mode};
  pendingMove=null;inspection=null;render();
+ if(sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();
 }
 function renderSandboxChrome(){
  const bar=$('sandbox-bar'),on=!!sandbox;if(!bar)return;
@@ -1063,17 +1106,40 @@ function renderSandboxChrome(){
  document.querySelector('.board-card')?.classList.toggle('sandbox-active',on);
  if(on){
   for(const id of ['open-coach','next-result','undo','pass','restart','ai-move'])$(id).hidden=true;
-  $('sandbox-turn').textContent=`自己摆棋 · 轮到${sandbox.toPlay===1?'黑':'白'}`+(sandbox.note?' · '+sandbox.note:'');
-  $('sandbox-undo').disabled=!sandbox.history.length;
-  $('turn-pill').className='turn-pill'+(sandbox.toPlay===2?' white':'');$('turn-pill').querySelector('span').textContent=`摆棋 · 轮到${sandbox.toPlay===1?'黑':'白'}棋`;
+  const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=!!state.engine?.available;
+  $('sandbox-turn').textContent=`自己摆棋 · ${sandbox.busy?'电脑思考中…':`轮到${sandbox.toPlay===1?'黑':'白'}`}`+(sandbox.note&&!sandbox.busy?' · '+sandbox.note:'');
+  const toggle=$('sandbox-ai-toggle');
+  if(toggle){toggle.hidden=!engineOk;toggle.disabled=!engineOk;toggle.setAttribute('aria-pressed',String(autoOn));toggle.textContent=autoOn?`✓ 电脑守${defName}棋`:`电脑守${defName}棋`;}
+  const stepBtn=$('sandbox-ai-step');
+  if(stepBtn){stepBtn.hidden=!engineOk;stepBtn.disabled=!engineOk||sandbox.busy;stepBtn.textContent=sandbox.busy?'思考中…':'电脑下一手';}
+  const help=$('sandbox-help');
+  if(help)help.textContent=autoOn?`已开启电脑守${defName}棋：你走${atkName}棋后，电脑会在局部设法把${atkName}棋下死。不记成绩。`:`默认关闭电脑，黑白都由你下；也可点上方“电脑守${defName}棋”让电脑反驳错着。不记成绩。`;
+  $('sandbox-undo').disabled=!sandbox.history.length&&!sandbox.busy;
+  $('sandbox-switch').disabled=sandbox.busy;
+  $('sandbox-reset').disabled=sandbox.busy;
+  $('turn-pill').className='turn-pill'+(sandbox.toPlay===2?' white':'');$('turn-pill').querySelector('span').textContent=sandbox.busy?'摆棋 · 电脑思考中':`摆棋 · 轮到${sandbox.toPlay===1?'黑':'白'}棋`;
  }
  const actions=document.querySelector('.board-actions');actions.hidden=[...actions.children].every(b=>b.hidden);
 }
-$('sandbox-start').onclick=()=>startSandbox(false);
-$('sandbox-undo').onclick=()=>{if(!sandbox?.history.length)return;const h=sandbox.history.pop();Object.assign(sandbox,h,{note:''});inspection=null;render();};
-$('sandbox-switch').onclick=()=>{if(!sandbox)return;sandbox.toPlay=3-sandbox.toPlay;sandbox.note='';render();};
-$('sandbox-reset').onclick=()=>startSandbox(true);
-$('sandbox-exit').onclick=()=>{sandbox=null;inspection=null;render();};
+$('sandbox-start').onclick=()=>startSandbox(false,false);
+if($('sandbox-ai-toggle'))$('sandbox-ai-toggle').onclick=()=>{
+ if(!sandbox)return;
+ if(sandbox.autoColor){cancelSandboxAi();sandbox.autoColor=0;sandbox.note='';render();return;}
+ sandbox.autoColor=sandbox.defenderColor||2;sandbox.note='';render();
+ if(sandbox.toPlay===sandbox.autoColor)void requestSandboxAi();
+};
+if($('sandbox-ai-step'))$('sandbox-ai-step').onclick=()=>{if(sandbox&&!sandbox.busy)void requestSandboxAi();};
+$('sandbox-undo').onclick=()=>{
+ if(!sandbox)return;
+ const wasBusy=sandbox.busy;cancelSandboxAi();
+ if(!sandbox.history.length){if(wasBusy){sandbox.note='';render();}return;}
+ let h=sandbox.history.pop();
+ if(sandbox.autoColor&&h.byAi&&sandbox.history.length)h=sandbox.history.pop();
+ Object.assign(sandbox,{board:h.board,toPlay:h.toPlay,last:h.last,moves:h.moves,note:''});inspection=null;render();
+};
+$('sandbox-switch').onclick=()=>{if(!sandbox||sandbox.busy)return;sandbox.toPlay=3-sandbox.toPlay;sandbox.note='';if(sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();else render();};
+$('sandbox-reset').onclick=()=>startSandbox(true,true);
+$('sandbox-exit').onclick=()=>{cancelSandboxAi();sandbox=null;inspection=null;render();};
 $('sound-enabled').checked=soundEnabled();
 $('sound-enabled').onchange=e=>{try{localStorage.setItem(SOUND_STORAGE,e.target.checked?'on':'off')}catch{}if(e.target.checked){unlockAudio();playSound('right');}};
 if($('sound-test-right'))$('sound-test-right').onclick=()=>{unlockAudio();playSound('right');};

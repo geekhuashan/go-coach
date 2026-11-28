@@ -741,7 +741,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         global STATE, STORE
         if not self.allowed(): return self.respond(403,{'error':'只允许本地棋盘访问。'})
-        if self.path not in ('/api/action','/api/analyze','/api/lessons/import','/api/llm/settings','/api/llm/test','/api/llm/explain'): return self.respond(404,{'error':'接口不存在。'})
+        if self.path not in ('/api/action','/api/analyze','/api/sandbox-move','/api/lessons/import','/api/llm/settings','/api/llm/test','/api/llm/explain'): return self.respond(404,{'error':'接口不存在。'})
         try:
             length=int(self.headers.get('Content-Length','0'))
             limit=262144 if self.path=='/api/lessons/import' else 32768
@@ -749,6 +749,11 @@ class Handler(SimpleHTTPRequestHandler):
             if self.headers.get_content_type()!='application/json': return self.respond(415,{'error':'需要 JSON 请求。'})
             action=json.loads(self.rfile.read(length))
             if not isinstance(action,dict): raise ValueError('请求格式无效。')
+            if self.path=='/api/sandbox-move':
+                import engine
+                sandbox_state=_validate_sandbox_state(action)
+                choice=engine.choose_move(sandbox_state)
+                return self.respond(200,{'pass':True} if choice.get('pass') else {'x':choice['x'],'y':choice['y'],'pass':False})
             if self.path=='/api/llm/settings':
                 import llm_client
                 llm_client.save_settings(action)
@@ -812,7 +817,11 @@ class Handler(SimpleHTTPRequestHandler):
                 if not computer_turn(candidate):
                     raise ValueError('当前没有轮到电脑。')
                 import engine
-                choice=engine.choose_move(candidate)
+                playout_candidate=copy.deepcopy(candidate)
+                if playout_candidate.get('lesson_playout'):
+                    reg=_local_region(playout_candidate,margin=2)
+                    if reg: playout_candidate['region']=reg
+                choice=engine.choose_move(playout_candidate)
             if review_store is not None:
                 import engine
                 apply_store(review_store,action,reviewer=engine.review)
@@ -838,6 +847,62 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path.startswith('/api/llm/'):
                 return self.respond(503,{'error':'讲解服务暂时不可用，请稍后重试。'})
             return self.respond(503,{'error':f'操作未完成：{type(exc).__name__}。原局面保持不变。'})
+
+def _local_region(s, margin=2):
+    size=s.get('size',9)
+    board=s.get('board') or []
+    pts=[(x,y) for y,row in enumerate(board) for x,c in enumerate(row) if c]
+    if not pts: return None
+    min_x,max_x=max(0,min(p[0] for p in pts)-margin),min(size-1,max(p[0] for p in pts)+margin)
+    min_y,max_y=max(0,min(p[1] for p in pts)-margin),min(size-1,max(p[1] for p in pts)+margin)
+    if min_x==0 and min_y==0 and max_x==size-1 and max_y==size-1: return None
+    out=[{'x':x,'y':y} for y in range(min_y,max_y+1) for x in range(min_x,max_x+1) if board[y][x]==0]
+    return out or None
+
+def _validate_sandbox_state(action):
+    size=action.get('size')
+    if type(size) is not int or size not in (9,19): raise ValueError('摆棋仅支持 9 路或 19 路棋盘。')
+    to_play=action.get('to_play')
+    if type(to_play) is not int or to_play not in (1,2): raise ValueError('摆棋执棋方无效。')
+    def check_board(b):
+        if not isinstance(b,list) or len(b)!=size: return False
+        if any(not isinstance(r,list) or len(r)!=size or any(type(c) is not int or c not in (0,1,2) for c in r) for r in b): return False
+        for y in range(size):
+            for x in range(size):
+                if b[y][x] and not group(b,x,y)[1]: return False
+        return True
+    board=action.get('board')
+    if not check_board(board): raise ValueError('摆棋盘面无效或包含无气棋子。')
+    board=copy.deepcopy(board)
+    init_board=copy.deepcopy(board)
+    init_player=action['initial_player'] if type(action.get('initial_player')) is int and action.get('initial_player') in (1,2) else to_play
+    moves=[]
+    raw_init=action.get('initial_board')
+    raw_moves=action.get('moves')
+    if check_board(raw_init) and isinstance(raw_moves,list) and len(raw_moves)<=400:
+        try:
+            cur=copy.deepcopy(raw_init)
+            seen=[key(cur)]
+            clean=[]
+            for m in raw_moves:
+                if not isinstance(m,dict) or type(m.get('color')) is not int or m['color'] not in (1,2): raise ValueError('bad move')
+                if m.get('pass'):
+                    clean.append({'color':m['color'],'pass':True})
+                else:
+                    x,y=m.get('x'),m.get('y')
+                    if type(x) is not int or type(y) is not int or not (0<=x<size and 0<=y<size): raise ValueError('bad coord')
+                    cur,_=play(cur,x,y,m['color'],seen)
+                    seen.append(key(cur))
+                    clean.append({'color':m['color'],'x':x,'y':y})
+            if key(cur)==key(board):
+                init_board=copy.deepcopy(raw_init)
+                moves=clean
+        except Exception:
+            pass
+    s={'size':size,'board':board,'initial_board':init_board,'moves':moves,'to_play':to_play,'initial_player':init_player if moves else to_play,'revision':0}
+    reg=_local_region(s,margin=3)
+    if reg: s['region']=reg
+    return s
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8769)
