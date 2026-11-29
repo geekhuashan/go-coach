@@ -3,11 +3,11 @@ import {clone,group,neighbors,play,key} from './rules.mjs';
 // A problem is a local fight: the computer's reply after leaving the answer tree must
 // stay next to the stones, not take a big point elsewhere on an empty board.
 export const LOCAL_MARGIN = 2;
-export const SANDBOX_MARGIN = 3;
+export const SANDBOX_MARGIN = 2;
 
 export function lessonRegion(state, margin = LOCAL_MARGIN) {
-  const size = state.size, board = state.board, points = [];
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (board[y][x]) points.push([x, y]);
+  const size = state.size, board = state.board, init = state.initial_board || board, points = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (board[y][x] || init[y]?.[x]) points.push([x, y]);
   if (!points.length) return null;
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
   const minX = Math.max(0, Math.min(...xs) - margin), maxX = Math.min(size - 1, Math.max(...xs) + margin);
@@ -81,6 +81,46 @@ export function validateSandboxPosition(raw) {
     history,
     last_move: lastMove ? {x: lastMove.x, y: lastMove.y} : null,
   };
+}
+
+export function frameOutsideRegion(payload, region) {
+  if (!region || !region.length) return payload;
+  const size = payload.size, orig = payload.board, init = payload.initial_board || orig;
+  const pts = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (orig[y][x] || init[y]?.[x]) pts.push([x, y]);
+  for (const p of region) pts.push([p.x, p.y]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  if (size * size - (maxX - minX + 1) * (maxY - minY + 1) < 24) return payload;
+  const cx = minX === 0 ? 0 : (maxX === size - 1 ? size - 1 : (minX + maxX) / 2);
+  const cy = minY === 0 ? 0 : (maxY === size - 1 ? size - 1 : (minY + maxY) / 2);
+  const d1 = [], d2 = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const c = init[y]?.[x] || orig[y][x];
+    if (c === 1) d1.push(Math.abs(x - cx) + Math.abs(y - cy));
+    else if (c === 2) d2.push(Math.abs(x - cx) + Math.abs(y - cy));
+  }
+  const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+  const outer = avg(d1) > avg(d2) ? 1 : 2, inner = 3 - outer;
+  const fInit = clone(init), fCurr = clone(orig), ring = [], far = [], placed = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    if (x >= minX && x <= maxX && y >= minY && y <= maxY) continue;
+    const dist = Math.max(0, minX - x, x - maxX, minY - y, y - maxY);
+    if (dist === 1) continue;
+    (dist <= 3 ? ring : far).push([x, y]);
+  }
+  for (const [x, y] of ring) {
+    if (!(x % 3 === 1 && y % 3 === 1) && !fCurr[y][x] && !fInit[y][x]) { fInit[y][x] = fCurr[y][x] = outer; placed.push([x, y]); }
+  }
+  const half = Math.floor(far.length / 2);
+  for (let i = 0; i < far.length; i++) {
+    const [x, y] = far[far.length - 1 - i], col = i < half ? inner : outer;
+    if (!(x % 3 === 1 && y % 3 === 1) && !fCurr[y][x] && !fInit[y][x]) { fInit[y][x] = fCurr[y][x] = col; placed.push([x, y]); }
+  }
+  for (const [x, y] of placed) {
+    if (fCurr[y][x] && (group(fCurr, x, y).liberties.length < 2 || group(fInit, x, y).liberties.length < 2)) fCurr[y][x] = fInit[y][x] = 0;
+  }
+  return {...payload, board: fCurr, initial_board: fInit};
 }
 
 // Rule-only fallback when an engine ignores the region: capture, escape atari,

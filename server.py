@@ -900,7 +900,7 @@ def _validate_sandbox_state(action):
         except Exception:
             pass
     s={'size':size,'board':board,'initial_board':init_board,'moves':moves,'to_play':to_play,'initial_player':init_player if moves else to_play,'revision':0}
-    reg=_local_region(s,margin=3)
+    reg=_local_region(s,margin=2)
     if reg: s['region']=reg
     return s
 

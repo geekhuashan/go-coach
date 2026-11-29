@@ -25,7 +25,8 @@ test('validateSandboxPosition verifies liberties, replays valid moves, and degra
   assert.equal(checked.moves.length, 1);
   assert.equal(checked.initial_board[0][0], 0);
   const region = lessonRegion(checked, SANDBOX_MARGIN);
-  assert.ok(region.some(p => p.x === 6 && p.y === 0));
+  assert.ok(region.some(p => p.x === 5 && p.y === 0));
+  assert.equal(region.some(p => p.x === 6 && p.y === 0), false);
 
   // Dead stone on board is rejected.
   const illegal = empty(9);

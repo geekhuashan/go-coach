@@ -5,7 +5,7 @@ import {growthFor} from './growth.mjs';
 import {clone} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
-import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition} from './local-reply.mjs';
+import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion} from './local-reply.mjs';
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
 import {digest,equal,cookies,authenticated,makeSession,sessionCookie,profileCookie,encrypt,decrypt} from './auth.mjs';
@@ -99,7 +99,7 @@ export async function bridge(env,path,state,options={}){
   cloudflare&&{config:cloudflare,warmOnly:playing,budget:playing?timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,reviewing?10000:8000,10000):timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,15000,15000)},
   vps&&{config:vps,warmOnly:false,budget:playing?timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,reviewing?8000:6000,8000):timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,15000,15000)},
  ].filter(Boolean);
- for(const attempt of attempts){try{const result=await backendRequest(attempt.config,path,payload,attempt.budget,attempt.warmOnly);
+ for(const attempt of attempts){try{const reqPayload=region&&attempt.config.backend==='vps'?frameOutsideRegion(payload,region):payload;const result=await backendRequest(attempt.config,path,reqPayload,attempt.budget,attempt.warmOnly);
   // An engine that predates the region field may still answer far away; keep the reply local.
   if(region&&!inRegion(region,result))return {...localFallbackMove(state,region),engine_backend:attempt.config.backend,local_fallback:true};
   return {...result,engine_backend:attempt.config.backend};}catch(e){if(e.retryable!==true)throw e;}}

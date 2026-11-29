@@ -21,8 +21,11 @@ class LocalRegionTest(unittest.TestCase):
         with patch.object(engine, '_run_query', side_effect=run):
             move = engine.choose_move(state([{'x': 1, 'y': 0}, {'x': 0, 'y': 1}, {'x': 1, 'y': 1}]))
         self.assertEqual(move, {'x': 1, 'y': 0})
-        # occupied B18 is dropped; only empty named points reach KataGo
-        self.assertEqual(seen['allowMoves'], [{'player': 'W', 'moves': ['B19', 'A18'], 'untilDepth': 1}])
+        # occupied B18 is dropped; only empty named points reach KataGo, keeping both sides local for 6 plies
+        self.assertEqual(seen['allowMoves'], [
+            {'player': 'W', 'moves': ['B19', 'A18'], 'untilDepth': 6},
+            {'player': 'B', 'moves': ['B19', 'A18', 'pass'], 'untilDepth': 6},
+        ])
 
     def test_region_rejects_extra_fields(self):
         with self.assertRaises(ValueError):

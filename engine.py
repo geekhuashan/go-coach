@@ -259,6 +259,91 @@ def local_region(state):
     return points or None
 
 
+def _group_liberties(board, x, y):
+    size = len(board)
+    color = board[y][x]
+    seen, libs, stack = {(x, y)}, set(), [(x, y)]
+    while stack:
+        a, b = stack.pop()
+        for nx, ny in ((a - 1, b), (a + 1, b), (a, b - 1), (a, b + 1)):
+            if 0 <= nx < size and 0 <= ny < size:
+                v = board[ny][nx]
+                if v == 0:
+                    libs.add((nx, ny))
+                elif v == color and (nx, ny) not in seen:
+                    seen.add((nx, ny))
+                    stack.append((nx, ny))
+    return seen, len(libs)
+
+
+def _tsumego_framed_state(state, region_names):
+    """Fill distant empty space outside the local fight so KataGo never chases empty-board territory."""
+    size = state['size']
+    orig = state['board']
+    init = state.get('initial_board', orig)
+    pts = [(x, y) for y in range(size) for x in range(size) if orig[y][x] or init[y][x]]
+    for name in region_names:
+        m = parse_move(name, size)
+        if not m.get('pass'):
+            pts.append((m['x'], m['y']))
+    if not pts:
+        return state, 7.5
+    min_x, max_x = min(p[0] for p in pts), max(p[0] for p in pts)
+    min_y, max_y = min(p[1] for p in pts), max(p[1] for p in pts)
+    outside_total = size * size - (max_x - min_x + 1) * (max_y - min_y + 1)
+    if outside_total < 24:
+        return state, 7.5
+
+    cx = 0 if min_x == 0 else (size - 1 if max_x == size - 1 else (min_x + max_x) / 2)
+    cy = 0 if min_y == 0 else (size - 1 if max_y == size - 1 else (min_y + max_y) / 2)
+    d_sum = {1: [], 2: []}
+    for y in range(size):
+        for x in range(size):
+            c = init[y][x] or orig[y][x]
+            if c in (1, 2):
+                d_sum[c].append(abs(x - cx) + abs(y - cy))
+    avg1 = sum(d_sum[1]) / len(d_sum[1]) if d_sum[1] else 0
+    avg2 = sum(d_sum[2]) / len(d_sum[2]) if d_sum[2] else 0
+    outer_color = 1 if avg1 > avg2 else 2
+    inner_color = 3 - outer_color
+
+    f_init = [row[:] for row in init]
+    f_curr = [row[:] for row in orig]
+    ring, far = [], []
+    for y in range(size):
+        for x in range(size):
+            if min_x <= x <= max_x and min_y <= y <= max_y:
+                continue
+            dist = max(0, min_x - x, x - max_x, min_y - y, y - max_y)
+            if dist == 1:
+                continue  # 1-line buffer keeps local border liberties untouched
+            (ring if dist <= 3 else far).append((x, y))
+
+    placed = []
+    for x, y in ring:
+        if not (x % 3 == 1 and y % 3 == 1) and f_curr[y][x] == 0 and f_init[y][x] == 0:
+            f_init[y][x] = f_curr[y][x] = outer_color
+            placed.append((x, y))
+    half = len(far) // 2
+    for idx, (x, y) in enumerate(reversed(far)):
+        col = inner_color if idx < half else outer_color
+        if not (x % 3 == 1 and y % 3 == 1) and f_curr[y][x] == 0 and f_init[y][x] == 0:
+            f_init[y][x] = f_curr[y][x] = col
+            placed.append((x, y))
+
+    for x, y in placed:
+        if f_curr[y][x] and (_group_liberties(f_curr, x, y)[1] < 2 or _group_liberties(f_init, x, y)[1] < 2):
+            f_curr[y][x] = f_init[y][x] = 0
+
+    b_out = sum(1 for y in range(size) for x in range(size)
+                if not (min_x <= x <= max_x and min_y <= y <= max_y) and f_curr[y][x] == 1)
+    w_out = sum(1 for y in range(size) for x in range(size)
+                if not (min_x <= x <= max_x and min_y <= y <= max_y) and f_curr[y][x] == 2)
+    komi = max(-150.0, min(150.0, round(((b_out - w_out) * 9 / 8) * 2) / 2 + 0.5))
+    framed = dict(state, board=f_curr, initial_board=f_init)
+    return framed, komi
+
+
 def _local_kill_score(move_info, state, sign):
     ownership = move_info.get('ownership')
     size = state['size']
@@ -287,17 +372,23 @@ def _local_kill_score(move_info, state, sign):
 def choose_move(state):
     region = local_region(state)
     if region:
-        # Problems are local fights: an empty board elsewhere must not lure the reply away,
-        # and among sound local replies the defender prefers killing the target group outright.
+        # Problems are local fights: frame distant empty space so outside territory is worth 0,
+        # keep both sides inside the local box for 6 plies, and prefer killing target stones.
         if not _lock.acquire(timeout=2):
             raise RuntimeError("当前 KataGo 正在计算另一手，请稍后重试。")
         try:
-            query = analysis_query(state, uuid.uuid4().hex)
+            framed, komi = _tsumego_framed_state(state, region)
+            query = analysis_query(framed, uuid.uuid4().hex)
+            mover = 'B' if state['to_play'] == 1 else 'W'
+            other = 'W' if mover == 'B' else 'B'
             query.update(
-                maxVisits=192,
+                komi=komi,
+                maxVisits=220,
                 includeMovesOwnership=True,
-                allowMoves=[{'player': 'B' if state['to_play'] == 1 else 'W',
-                             'moves': region, 'untilDepth': 1}],
+                allowMoves=[
+                    {'player': mover, 'moves': region, 'untilDepth': 6},
+                    {'player': other, 'moves': region + ['pass'], 'untilDepth': 6},
+                ],
                 overrideSettings={'reportAnalysisWinratesAs': 'BLACK'},
             )
             moves = _run_query(query, timeout=8)["moveInfos"]
@@ -306,7 +397,7 @@ def choose_move(state):
         if not moves:
             raise RuntimeError("引擎没有返回合法候选点。")
         top_visits = max((m.get("visits", 0) for m in moves if isinstance(m.get("visits"), int)), default=0)
-        min_visits = max(8, int(top_visits * 0.15))
+        min_visits = max(12, int(top_visits * 0.2))
         viable = [m for m in moves if m.get("order") == 0 or m.get("visits", 0) >= min_visits]
         sign = 1 if state['to_play'] == 1 else -1
         scored = [(s, -m.get("order", 999), m) for m in viable
