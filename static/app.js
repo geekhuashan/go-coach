@@ -1109,11 +1109,9 @@ function renderSandboxChrome(){
   const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=!!state.engine?.available;
   $('sandbox-turn').textContent=`自己摆棋 · ${sandbox.busy?'电脑思考中…':`轮到${sandbox.toPlay===1?'黑':'白'}`}`+(sandbox.note&&!sandbox.busy?' · '+sandbox.note:'');
   const toggle=$('sandbox-ai-toggle');
-  if(toggle){toggle.hidden=!engineOk;toggle.disabled=!engineOk;toggle.setAttribute('aria-pressed',String(autoOn));toggle.textContent=autoOn?`✓ 电脑守${defName}棋`:`电脑守${defName}棋`;}
-  const stepBtn=$('sandbox-ai-step');
-  if(stepBtn){stepBtn.hidden=!engineOk;stepBtn.disabled=!engineOk||sandbox.busy;stepBtn.textContent=sandbox.busy?'思考中…':'电脑下一手';}
+  if(toggle){toggle.hidden=!engineOk;toggle.disabled=!engineOk;toggle.setAttribute('aria-pressed',String(autoOn));toggle.textContent=autoOn?'⏸ 暂停电脑':'▶ 电脑一直下';}
   const help=$('sandbox-help');
-  if(help)help.textContent=autoOn?`已开启电脑守${defName}棋：你走${atkName}棋后，电脑会在局部设法把${atkName}棋下死。不记成绩。`:`默认关闭电脑，黑白都由你下；也可点上方“电脑守${defName}棋”让电脑反驳错着。不记成绩。`;
+  if(help)help.textContent=autoOn?`电脑正在自动应${defName}棋：你每走一手${atkName}棋，电脑都会设法围死${atkName}棋；点“暂停电脑”改回手动。`:`默认手动摆棋；点“电脑一直下”后，你走${atkName}棋、电脑会自动应${defName}棋，随时可暂停。不记成绩。`;
   $('sandbox-undo').disabled=!sandbox.history.length&&!sandbox.busy;
   $('sandbox-switch').disabled=sandbox.busy;
   $('sandbox-reset').disabled=sandbox.busy;
@@ -1124,17 +1122,20 @@ function renderSandboxChrome(){
 $('sandbox-start').onclick=()=>startSandbox(false,false);
 if($('sandbox-ai-toggle'))$('sandbox-ai-toggle').onclick=()=>{
  if(!sandbox)return;
- if(sandbox.autoColor){cancelSandboxAi();sandbox.autoColor=0;sandbox.note='';render();return;}
+ if(sandbox.autoColor){cancelSandboxAi();sandbox.autoColor=0;sandbox.note='已暂停电脑，现在黑白都由你下。';render();return;}
  sandbox.autoColor=sandbox.defenderColor||2;sandbox.note='';render();
  if(sandbox.toPlay===sandbox.autoColor)void requestSandboxAi();
 };
-if($('sandbox-ai-step'))$('sandbox-ai-step').onclick=()=>{if(sandbox&&!sandbox.busy)void requestSandboxAi();};
 $('sandbox-undo').onclick=()=>{
  if(!sandbox)return;
  const wasBusy=sandbox.busy;cancelSandboxAi();
  if(!sandbox.history.length){if(wasBusy){sandbox.note='';render();}return;}
  let h=sandbox.history.pop();
- if(sandbox.autoColor&&h.byAi&&sandbox.history.length)h=sandbox.history.pop();
+ if(wasBusy&&!h.byAi){Object.assign(sandbox,{board:h.board,toPlay:h.toPlay,last:h.last,moves:h.moves,note:''});inspection=null;render();return;}
+ if(sandbox.autoColor&&h.byAi){
+  if(sandbox.history.length)h=sandbox.history.pop();
+  else sandbox.autoColor=0;
+ }
  Object.assign(sandbox,{board:h.board,toPlay:h.toPlay,last:h.last,moves:h.moves,note:''});inspection=null;render();
 };
 $('sandbox-switch').onclick=()=>{if(!sandbox||sandbox.busy)return;sandbox.toPlay=3-sandbox.toPlay;sandbox.note='';if(sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();else render();};

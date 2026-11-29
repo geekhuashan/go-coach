@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261128-sandbox-ai",
-  "sha256": "61ea5506c01ada61e8b5d0f806b13b15aecf19e03951d28f5a5a5c9a518a8513"
+  "v": "20261129-sandbox-pause",
+  "sha256": "812bcc591b11b5406509ea0e2704168f21faa191fe510243daf45b3a7f83b37f"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261128-sandbox-ai",
-  "sha256": "1e1a754d386f66d7573dadefb6d9b969bd0fc19eafe1a8267d93ba2973e2c372"
+  "v": "20261129-sandbox-pause",
+  "sha256": "f69105994af0415121b44ef7bfb16626f1793a60c784dba4771a6ddbcdc97855"
  }
 }

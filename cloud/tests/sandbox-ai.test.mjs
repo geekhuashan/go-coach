@@ -124,17 +124,18 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
   $('sandbox-start').onclick();
   assert.equal(ctx.sandbox.autoColor, 0);
   assert.equal($('sandbox-ai-toggle').attrs['aria-pressed'], 'false');
-  assert.equal($('sandbox-ai-toggle').textContent, '电脑守白棋');
+  assert.equal($('sandbox-ai-toggle').textContent, '▶ 电脑一直下');
 
   // Playing Black while OFF does not call the server.
   ctx.sandboxPlay(0, 0);
   assert.equal(calls.length, 0);
   assert.equal(ctx.sandbox.toPlay, 2);
 
-  // 2. Turning ON "电脑守白棋" when it is already White's turn immediately asks the computer to refute!
+  // 2. Clicking "▶ 电脑一直下" switches to "⏸ 暂停电脑" and immediately answers White's turn!
   $('sandbox-ai-toggle').onclick();
   assert.equal(ctx.sandbox.autoColor, 2);
   assert.equal($('sandbox-ai-toggle').attrs['aria-pressed'], 'true');
+  assert.equal($('sandbox-ai-toggle').textContent, '⏸ 暂停电脑');
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/sandbox-move');
   calls[0].resolve({x: 1, y: 0, pass: false});
@@ -161,4 +162,11 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
   $('sandbox-reset').onclick();
   assert.equal(ctx.sandbox.autoColor, 2);
   assert.equal(ctx.sandbox.toPlay, 1);
+
+  // 6. Clicking "⏸ 暂停电脑" pauses continuous AI replies, returning to manual two-colour play.
+  $('sandbox-ai-toggle').onclick();
+  assert.equal(ctx.sandbox.autoColor, 0);
+  assert.equal($('sandbox-ai-toggle').textContent, '▶ 电脑一直下');
+  ctx.sandboxPlay(0, 0);
+  assert.equal(calls.length, 2);
 });
