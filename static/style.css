@@ -219,3 +219,43 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
 .board-controls .board-actions #next-result{order:-1}.board-controls .board-actions button:not(#next-result){white-space:nowrap;padding-left:4px;padding-right:4px;font-size:14px}
 .board-controls .board-actions #restart.primary{grid-column:1 / -1}.board-controls .board-actions #next-result.secondary{order:5;grid-column:auto}
 .board-controls .board-actions #ai-move.secondary{grid-column:auto}
+
+/* Primary play choices remain visible above the shared board. */
+.play-launcher{max-width:920px;margin:0 auto 12px;padding:10px 14px;background:#fffefa}
+.play-mode-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.primary-modes{flex:1;max-width:440px;flex-wrap:nowrap}
+.primary-modes button{flex:1;min-height:48px;font-size:15px;font-weight:650}
+.growth-shortcut{background:transparent;color:var(--green);min-height:48px;padding:8px;white-space:nowrap}
+.play-launcher .practice-controls{margin:8px 0 0;gap:8px}
+.play-launcher .practice-controls select{padding:6px 8px;min-height:36px}
+.resume-match-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.resume-match-card strong{font-size:13px}.resume-match-card p{font-size:11px;line-height:1.5;margin:3px 0 0}
+.resume-match-card button{min-height:48px;flex-shrink:0}
+.match-settings{margin-top:8px;border-top:1px solid var(--line)}
+.match-settings>summary{cursor:pointer;color:var(--green);min-height:44px;align-content:center;font-weight:600}
+.match-kind-tabs button{min-height:44px;flex:1}
+.play-launcher form{margin:10px 0 0}.play-launcher form>div{min-width:0}
+.play-launcher #start-new-match{min-height:48px}.play-launcher #mode-description{font-size:11px;line-height:1.5;margin:8px 0}
+.match-growth-summary{padding:12px;margin-top:12px;border:1px solid #cbdcc6;background:#eef5e8;border-radius:12px}
+.match-growth-heading{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.match-growth-heading span{font-size:12px}.match-growth-summary progress{display:block;width:100%;height:10px;accent-color:var(--green);margin:10px 0 6px}
+.match-growth-summary .quiet{font-size:11px;margin:0;line-height:1.6}.match-growth-result{font-weight:600;font-size:13px;margin:8px 0}
+.match-growth-summary button{min-height:48px;width:100%;margin-top:8px}
+@media(min-width:900px) and (min-height:500px) and (orientation:landscape){
+ .play-launcher{max-width:none}
+ .board-card{--board-room:min(calc(100vw - 358px),calc(100vh - 110px - var(--play-launcher-height,100px)),1082px)}
+ @supports(height:100dvh){.board-card{--board-room:min(calc(100vw - 358px),calc(100dvh - 110px - var(--play-launcher-height,100px)),1082px)}}
+}
+@media(max-width:740px){
+ .play-launcher{padding:8px 10px}.play-mode-row{gap:4px}.primary-modes button{font-size:14px;padding:8px}
+ .growth-shortcut{font-size:12px}.play-launcher .practice-controls{flex-wrap:wrap}.play-launcher .practice-controls .quiet{font-size:10px}
+ .play-launcher #two-player-settings{display:grid;grid-template-columns:auto minmax(0,1fr);width:100%}
+ .play-launcher #two-player-settings select{max-width:none;width:100%}
+ .play-launcher form>.primary{width:100%}
+}
+
+.match-score-panel{padding:12px;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:#fff9e9}.match-score-panel>strong{font-size:13px}.match-score-panel p{font-size:12px;line-height:1.6;margin:6px 0}.score-actions{display:flex;gap:8px;flex-wrap:wrap}.score-actions button{min-height:48px;flex:1}
+
+@media(min-width:900px){.play-launcher[data-play-mode=lesson]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.play-launcher[data-play-mode=lesson] .practice-controls{margin:0;max-width:360px}.play-launcher .primary-modes{max-width:360px}}
+
+.finished-match #inline-assessment{white-space:normal}.finished-match .inline-assessment-detail{display:block;margin-top:6px;font-size:12px;line-height:1.6}

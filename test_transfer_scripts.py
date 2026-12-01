@@ -15,6 +15,26 @@ import tactics
 
 
 class TransferScriptsTest(unittest.TestCase):
+    def test_migration_keeps_confirmed_game_result_and_area_fields_only(self):
+        import copy
+        import server
+        from free_play import count_area
+        value=copy.deepcopy(self.store)
+        state=server.blank(0,'free',9)
+        state['match_id']='finished'
+        state['match']={'id':'finished','mode':'human_ai','human_color':1,'black':{'type':'human','profile_id':'p'},'white':{'type':'ai','name':'KataGo'}}
+        state['match']['result']={'winner':'white','reason':'area_confirmed','confirmed_by':['p'],'confirmed_at':'2026-12-02T00:00:00Z','score':count_area(state['board']),'api_key':'APIKEY_SECRET'}
+        value['profiles']['p']['state']=state
+        value['matches']['finished']={'id':'finished','mode':'human_ai','state':state}
+        clean=progress.sanitize_store(value)
+        result=clean['matches']['finished']['state']['match']['result']
+        self.assertEqual(result['winner'],'white')
+        self.assertEqual(result['reason'],'area_confirmed')
+        self.assertEqual(result['confirmed_by'],['p'])
+        self.assertEqual(result['score']['komi'],7.5)
+        self.assertEqual(result['score']['method'],'chinese-area-standing-v1')
+        self.assertNotIn('api_key',result)
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

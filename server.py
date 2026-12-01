@@ -13,6 +13,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from go_rules import group, key, play
 import curriculum
+from free_play import count_area, free_play_for
 from study_path import study_path, study_progress
 
 ROOT = Path(__file__).resolve().parent
@@ -222,6 +223,62 @@ def create_match(store,action):
     return match
 
 
+def finish_match(s, action, profile_id):
+    match = s.get('match')
+    if s.get('mode') != 'free' or not match or s.get('demo_active'):
+        raise ValueError('请在对局原局面登记结果。')
+    if match.get('result'):
+        raise ValueError('这盘棋已有确认结果。')
+    side = next((side for side in ('black','white') if match[side].get('profile_id') == profile_id), None)
+    if not side:
+        raise ValueError('当前学习者不是对局参与者。')
+    kind = action['type']
+    if kind == 'continue_match':
+        if not s['ended']:
+            raise ValueError('这盘棋仍在进行中。')
+        s.update(ended=False, passes=0)
+        match.pop('result_proposal',None);match.pop('score_proposal',None)
+        s['message']='已继续对局，可以复核盘上棋子后再次停一手数子。'
+        return
+    if kind == 'count_score':
+        if not s['ended'] or s['passes'] < 2:
+            raise ValueError('请先由双方连续停一手，再复核数子。')
+        score=count_area(s['board']);match['score_proposal']=score
+        if match['mode']=='two_player':
+            match['result_proposal']=dict(winner=score['winner'],score=score,confirmed_by=[profile_id])
+        s['message']='按盘上棋子和只邻一方的空点数子，白贴7.5目。请先复核死子；有疑问可继续下，确认后保存结果。'
+        return
+    if kind == 'confirm_score':
+        if match['mode']!='human_ai' or not s['ended'] or s['passes']<2 or not match.get('score_proposal'):
+            raise ValueError('请先在停着后复核人机数子结果。')
+        score=count_area(s['board'])
+        if match['score_proposal']!=score:
+            raise ValueError('棋盘已变化，请重新数子。')
+        match['result']=dict(winner=score['winner'],score=score,reason='area_confirmed',confirmed_by=[profile_id],confirmed_at=now())
+    elif kind == 'resign':
+        match['result']=dict(winner='white' if side=='black' else 'black',reason='resign',confirmed_by=[profile_id],confirmed_at=now())
+        s['ended']=True
+    else:
+        if match['mode']!='two_player':
+            raise ValueError('人机对局请使用停着后的数子确认，或本人认输。')
+        if kind=='propose_result':
+            if action.get('winner') not in ('black','white','draw'):
+                raise ValueError('结果需为黑胜、白胜或和棋。')
+            match.pop('score_proposal',None)
+            match['result_proposal']=dict(winner=action['winner'],confirmed_by=[profile_id])
+        else:
+            proposal=match.get('result_proposal')
+            if not proposal or profile_id in proposal['confirmed_by']:
+                raise ValueError('需要另一位参与者确认相同结果。')
+            if proposal.get('score') and (not s['ended'] or s['passes']<2 or proposal['score']!=count_area(s['board'])):
+                raise ValueError('棋盘已变化，请重新数子。')
+            match['result']=dict(proposal,reason='area_confirmed' if proposal.get('score') else 'both_confirmed',confirmed_by=proposal['confirmed_by']+[profile_id],confirmed_at=now())
+            s['ended']=True
+    if match.get('result'):
+        match.pop('result_proposal',None);match.pop('score_proposal',None)
+    s['message']='对局结果已确认并保存。' if match.get('result') else '结果已提出，请另一位参与者切换自己的档案后确认。'
+
+
 def active_state(store):
     profile=store['profiles'][store['active_profile_id']]
     s=profile['state']
@@ -255,6 +312,7 @@ def public_store(store):
     out['practice_mode']=profile.get('practice_mode','recommended')
     out['practice_progress']=practice_progress(profile,(out.get('lesson') or {}).get('id'),True)
     out['computer_turn']=computer_turn(out)
+    out['rating']={'free_play':free_play_for([record['state'] for record in match_list(store,profile['id'])],profile['id'],out)}
     out['recent_matches']=[{k:copy.deepcopy(v) for k,v in r.items() if k not in ('state','version')} for r in match_list(store,profile['id'])[:5]]
     return out
 
@@ -318,6 +376,8 @@ def apply_store(store,action,ai_choice=None,reviewer=None):
             new=copy.deepcopy(record['state']);new['revision']=s['revision']
             s.clear();s.update(new)
             s['message']='已恢复这盘棋的最新进度。'
+        elif kind in ('resign','propose_result','confirm_result','count_score','confirm_score','continue_match'):
+            finish_match(s,action,profile['id'])
         elif kind=='ai_move':
             if not computer_turn(s):raise ValueError('当前没有轮到电脑。')
             if s.get('lesson_playout'):
@@ -405,6 +465,8 @@ def move(s,x,y,color=None):
     seen=[key(s['board'])]+[key(h['board']) for h in s['history']]
     before=copy.deepcopy(s['board'])
     board,captured=play(s['board'],x,y,color,seen)
+    if s.get('match'):
+        s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None)
     s['history'].append(snapshot(s))
     s.update(board=board,to_play=3-color,move_number=s['move_number']+1,last_move={'x':x,'y':y},passes=0,marks=[])
     s.setdefault('moves',[]).append({'color':color,'x':x,'y':y,'pass':False})
@@ -544,6 +606,8 @@ def apply(s,a):
     elif t=='pass':
         if s['demo_active'] or (s['mode']=='lesson' and not s.get('lesson_playout')): raise ValueError('教学题与演示中不需要停一手。')
         if s['ended']: raise ValueError('对局已结束。')
+        if s.get('match'):
+            s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None)
         s['history'].append(snapshot(s))
         s.setdefault('moves',[]).append({'color':s['to_play'],'pass':True})
         s.update(to_play=3-s['to_play'],move_number=s['move_number']+1,last_move=None,passes=s['passes']+1)
@@ -551,6 +615,7 @@ def apply(s,a):
         s['message']=('双方连续停一手，本次续弈结束。' if s.get('lesson_playout') else '双方连续停一手，对局结束。本版不自动判定死活与数目。') if s['ended'] else '已停一手，轮到对方。'
     elif t=='undo':
         if s['demo_active']: raise ValueError('请先返回演示前的局面。')
+        if (s.get('match') or {}).get('result'): raise ValueError('已确认结果的对局不能悔棋，请新开一局。')
         if not s['history']: raise ValueError('还没有可以撤回的落子。')
         sequence=(s.get('lesson') or {}).get('sequence')
         paired=sequence or s.get('lesson_playout')
@@ -562,6 +627,8 @@ def apply(s,a):
         revision=s['revision']
         feedback=copy.deepcopy(s.get('feedback',[]))
         s.clear();s.update(old,history=hist,revision=revision,feedback=feedback)
+        if s.get('match'):
+            s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None)
         if sequence: s['assisted']=True
         s['message']='已撤回上一步。'
     elif t=='retry':

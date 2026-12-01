@@ -11,7 +11,7 @@ function functionSource(name){
  assert.notEqual(index,-1,`Missing browser function ${name}`);
  return source.slice(declarations[index].index,declarations[index+1]?.index??source.length);
 }
-const functions=['transientError','timedFetch','request','setState','explanationContext','cancelExplanation','scheduleExplanation','explainCurrent'];
+const functions=['transientError','timedFetch','request','observeMatchGrowth','setState','explanationContext','cancelExplanation','scheduleExplanation','explainCurrent'];
 const nextTurn=()=>new Promise(resolve=>setImmediate(resolve));
 const position=(revision=10,context='position-a')=>({revision,context_key:context,profile:{id:'learner-test'},lesson:{id:'lesson-test'},mode:'lesson',lesson_attempted:true,move_number:1,board:[[1,0],[0,2]],assessment:{summary:'测试反馈'}});
 
@@ -21,7 +21,7 @@ function client({ignoreAbort=false}={}){
  const context=vm.createContext({
   AbortController,Set,JSON,Error,
   state:position(),authEpoch:0,llmSettings:{enabled:true},llmBusy:false,llmRequest:null,llmAutoTimer:null,llmAutoSeen:new Set(),llmResult:null,llmError:null,
-  busy:false,inspection:null,pendingMove:null,pendingInspectionHelp:new Set(),lessons:[],selectedMode:'lesson',selectionPending:false,
+  matchGrowthReceipt:null,busy:false,inspection:null,pendingMove:null,pendingInspectionHelp:new Set(),lessons:[],selectedMode:'lesson',selectionPending:false,
   $:id=>{if(!elements.has(id))elements.set(id,{value:'',textContent:'',hidden:false});return elements.get(id);},
   setTimeout:(callback,delay)=>{const id=++timerId;timers.set(id,{callback,delay});return id;},
   clearTimeout:id=>timers.delete(id),

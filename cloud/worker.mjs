@@ -2,7 +2,8 @@ import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
 import {growthFor} from './growth.mjs';
-import {clone} from './rules.mjs';
+import {freePlayFor,countArea} from './free-play.mjs';
+import {clone,play,key} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
 import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion} from './local-reply.mjs';
@@ -48,7 +49,56 @@ async function loadOnce(env,request,forcedId=null){const hh=household(env),famil
  return {hh,sync,revision:family.revision,profileId:id,profile:{id,name:row.name},profiles,state,matchRow,catalog,evidence:independent,recent:latest,learning:stats,helped,completed:completedRows.map(r=>r.lesson_id),runs:parse(row.runs_json,{}),row};
 }
 export async function contextKey(s){return digest(JSON.stringify({size:s.size,board:s.board,moves:s.moves,to_play:s.to_play,mode:s.mode,lesson:s.lesson?.id||null,match:s.match_id||null,demo:!!s.demo_active,...(s.assessment?.review?{review:s.assessment.review}:{})}));}
-async function ratingFor(env,ctx){const stats=await rows(env.DB.prepare('SELECT * FROM match_stats WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId));const ratings=await rows(env.DB.prepare('SELECT size,rating,games FROM ratings WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId));const byId=new Map(ctx.catalog.map(l=>[l.id,l]));const xp=ctx.evidence.filter(a=>a.correct&&!a.assisted&&(a.attempt_no||1)===1).reduce((sum,a)=>sum+10*(byId.get(a.lesson_id)?.difficulty||1),0);const bySize=stats.map(s=>({size:s.size,mode:s.mode,matches_played:s.played,wins:s.wins,losses:s.losses,draws:s.draws,win_rate:s.played?s.wins/s.played:null,...(s.mode==='two_player'?{rating:Math.round(ratings.find(r=>r.size===s.size)?.rating||1000),rated_games:ratings.find(r=>r.size===s.size)?.games||0}:{})}));const current=ratings.find(r=>r.size===ctx.state.size);const summaryMode=ctx.state.match?.mode||'two_player',summary=stats.find(s=>s.size===ctx.state.size&&s.mode===summaryMode),played=summary?.played||0,wins=summary?.wins||0;return {summary_size:ctx.state.size,summary_mode:summaryMode,total_completed_matches:stats.reduce((n,s)=>n+s.played,0),practice_level:1+Math.floor(xp/100),practice_xp:xp,matches_played:played,wins,losses:summary?.losses||0,draws:summary?.draws||0,win_rate:played?wins/played:null,rating:current?Math.round(current.rating):null,provisional:!current||current.games<5,by_size:bySize,rating_note:'站内暂定等级，仅同尺寸双人人类明确结果计Elo；AI棋力未校准，胜率另列。练习等级不是围棋段位。'};}
+async function ratingFor(env,ctx) {
+ const [stats,ratings,completedMatches]=await Promise.all([
+  rows(env.DB.prepare('SELECT * FROM match_stats WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId)),
+  rows(env.DB.prepare('SELECT size,rating,games FROM ratings WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId)),
+  // Keep the stored undo history and private feedback out of this projection.
+  // These fields are used only on the server to derive a compact growth total.
+  rows(env.DB.prepare(`SELECT json_object(
+   'mode',json_extract(state_json,'$.mode'),
+   'size',size,
+   'match_id',json_extract(state_json,'$.match_id'),
+   'match',json_extract(state_json,'$.match'),
+   'ended',json_extract(state_json,'$.ended'),
+   'initial_board',json_extract(state_json,'$.initial_board'),
+   'board',json_extract(state_json,'$.board'),
+   'passes',json_extract(state_json,'$.passes'),
+   'moves',json_extract(state_json,'$.moves')
+  ) AS scoring_json FROM matches
+  WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?)
+  AND result_json IS NOT NULL`).bind(ctx.hh,ctx.profileId,ctx.profileId))
+ ]);
+ const freePlay=freePlayFor(completedMatches.map(row=>parse(row.scoring_json)),{
+  profileId:ctx.profileId,currentState:ctx.state
+ });
+ const byId=new Map(ctx.catalog.map(lesson=>[lesson.id,lesson]));
+ const xp=ctx.evidence.filter(attempt=>attempt.correct&&!attempt.assisted&&(attempt.attempt_no||1)===1)
+  .reduce((sum,attempt)=>sum+10*(byId.get(attempt.lesson_id)?.difficulty||1),0);
+ const bySize=stats.map(stat=>({
+  size:stat.size,mode:stat.mode,matches_played:stat.played,
+  wins:stat.wins,losses:stat.losses,draws:stat.draws,
+  win_rate:stat.played?stat.wins/stat.played:null,
+  ...(stat.mode==='two_player'?{
+   rating:Math.round(ratings.find(rating=>rating.size===stat.size)?.rating||1000),
+   rated_games:ratings.find(rating=>rating.size===stat.size)?.games||0
+  }:{})
+ }));
+ const current=ratings.find(rating=>rating.size===ctx.state.size);
+ const summaryMode=ctx.state.match?.mode||'two_player';
+ const summary=stats.find(stat=>stat.size===ctx.state.size&&stat.mode===summaryMode);
+ const played=summary?.played||0,wins=summary?.wins||0;
+ return {
+  free_play:freePlay,summary_size:ctx.state.size,summary_mode:summaryMode,
+  total_completed_matches:stats.reduce((total,stat)=>total+stat.played,0),
+  practice_level:1+Math.floor(xp/100),practice_xp:xp,
+  matches_played:played,wins,losses:summary?.losses||0,draws:summary?.draws||0,
+  win_rate:played?wins/played:null,rating:current?Math.round(current.rating):null,
+  provisional:!current||current.games<5,by_size:bySize,
+  rating_note:'站内暂定等级，仅同尺寸双人人类明确结果计Elo；AI棋力未校准，胜率另列。练习等级不是围棋段位。'
+ };
+}
+
 function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,updated_at:row.updated_at};}
 async function publicContext(env,ctx){const key=await contextKey(ctx.state);const [matches,explanation,rating,growthLessons]=await Promise.all([
  rows(env.DB.prepare('SELECT * FROM matches WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?) ORDER BY updated_at DESC LIMIT 5').bind(ctx.hh,ctx.profileId,ctx.profileId)),
@@ -138,7 +188,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   catch(e){aiError='落子已保存。'+(e?.status&&e.message?e.message:'计算服务暂时未完成应手，请稍后重试。');}
  }
  let event=changed.event;if(event){const count=await env.DB.prepare('SELECT COUNT(*) AS count FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=?').bind(ctx.hh,ctx.profileId,event.lesson_id).first();event.attempt_no=count.count+1;}
- const ratings=['resign','confirm_result'].includes(a.type)?await resultChanges(env,ctx,state):[];const stateText=persistState(state);
+ const ratings=['resign','confirm_result','confirm_score'].includes(a.type)?await resultChanges(env,ctx,state):[];const stateText=persistState(state);
  const ok=await commit(env,ctx,token=>{const queries=[env.DB.prepare(`UPDATE profiles SET state_json=?,helped_json=?,runs_json=? WHERE household_id=? AND id=? AND ${guard()}`).bind(stateText,JSON.stringify(changed.helped),JSON.stringify(changed.runs),ctx.hh,ctx.profileId,ctx.hh,token),...matchStatements(env,ctx,state,token)];
  for(const id of changed.helped)if(!ctx.helped.includes(id))queries.push(env.DB.prepare(`INSERT OR IGNORE INTO helped_lessons(household_id,profile_id,lesson_id) SELECT ?,?,? WHERE ${guard()}`).bind(ctx.hh,ctx.profileId,id,ctx.hh,token));
  if(event){const value=JSON.stringify(event),assisted=`CASE WHEN EXISTS(SELECT 1 FROM helped_lessons WHERE household_id=? AND profile_id=? AND lesson_id=?) THEN 1 ELSE ? END`;
@@ -228,12 +278,42 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  }catch(e){return error(e.status?e.message:'请求未完成，请检查输入或稍后重试。',e.status||400);}
 }};
 function validateBoard(board,size){if(!Array.isArray(board)||board.length!==size||board.some(row=>!Array.isArray(row)||row.length!==size||row.some(c=>![0,1,2].includes(c))))fail('迁移棋盘尺寸或棋子格式无效。');return clone(board);}
+function validateMigratedArea(state,result) {
+ const match=state.match;
+ const humanIds=['black','white'].filter(side=>match[side].type==='human').map(side=>match[side].profile_id);
+ const confirmed=match.result.confirmed_by;
+ if(match.mode==='two_player') {
+  if(humanIds.length!==2||new Set(humanIds).size!==2||confirmed.length!==2)fail('迁移数子结果缺少两位参与者确认。');
+ } else {
+  const humanSide=match.human_color===1?'black':'white';
+  if(humanIds.length!==1||match[humanSide].type!=='human'||match[humanSide==='black'?'white':'black'].type!=='ai'||confirmed.length!==1||confirmed[0]!==match[humanSide].profile_id)fail('迁移人机数子结果缺少本人确认。');
+ }
+ if(state.mode!=='free'||!state.ended||state.passes<2||state.initial_player!==1||state.initial_board.some(row=>row.some(Boolean))||!Number.isFinite(Date.parse(result.confirmed_at)))fail('迁移数子记录缺少完整自由对局证据。');
+ let board=clone(state.initial_board),toPlay=1,passes=0;
+ const seen=[key(board)];
+ for(const move of state.moves) {
+  // A saved game can contain an earlier two-pass review followed by a resume.
+  if(passes>=2)passes=0;
+  if(move.color!==toPlay)fail('迁移数子棋谱执棋顺序不一致。');
+  if(move.pass)passes++;
+  else {
+   board=play(board,move.x,move.y,toPlay,seen).board;
+   seen.push(key(board));passes=0;
+  }
+  toPlay=3-toPlay;
+ }
+ if(passes<2||JSON.stringify(board)!==JSON.stringify(state.board))fail('迁移数子棋盘与最终棋谱不一致。');
+ const score=countArea(board);
+ if(score.winner!==result.winner||!result.score||Object.keys(score).some(key=>result.score[key]!==score[key]))fail('迁移数子结果与棋盘不一致。');
+ return score;
+}
 function migrationState(raw,catalog,profileIds){if(!raw||typeof raw!=='object')fail('迁移棋局格式无效。');if(raw.demo_active&&raw._demo_backup)raw=raw._demo_backup;const size=raw.size||9;if(![9,19].includes(size))fail('迁移仅支持9路与19路棋盘。');const s={};for(const k of ['size','to_play','initial_player','move_number','captures','last_move','mode','marks','message','ended','passes','lesson_attempted','lesson_playout','assisted','assessment','last_human_assessment','lesson_progress','_branch_seed'])if(raw[k]!==undefined)s[k]=clone(raw[k]);s.size=size;s.board=validateBoard(raw.board,size);s.initial_board=validateBoard(raw.initial_board||raw.board,size);s.to_play=raw.to_play||1;s.initial_player=raw.initial_player||1;if(![1,2].includes(s.to_play)||![1,2].includes(s.initial_player))fail('迁移执棋方无效。');if(!Array.isArray(raw.moves)||raw.moves.length>1000)fail('迁移落子记录无效或超过1000手。');s.moves=raw.moves.map(m=>{if(![1,2].includes(m.color))fail('迁移落子颜色无效。');if(m.pass)return {color:m.color,pass:true};if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||m.x<0||m.y<0||m.x>=size||m.y>=size)fail('迁移落点越界。');return {color:m.color,x:m.x,y:m.y,pass:false}});s.move_number=s.moves.length;s.captures||={black:0,white:0};s.marks||=[];s.passes||=0;s.message=String(s.message||'').slice(0,8000);s.ended=!!s.ended;s.assisted=!!s.assisted;s.lesson_attempted=!!s.lesson_attempted;if(s.lesson_playout!==undefined)s.lesson_playout=!!s.lesson_playout;s.feedback=[];s.demo_active=false;s.demo_step=0;s.demo_total=0;s.assessment||=null;s.last_human_assessment||=null;
  s.history=(raw.history||[]).slice(-1000).map(h=>{const snap={};for(const k of ['to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','last_human_assessment'])if(h[k]!==undefined)snap[k]=clone(h[k]);snap.lesson_playout=!!snap.lesson_playout;snap.board=validateBoard(h.board,size);return snap;});
  s.lesson=null;if(raw.lesson){const canonical=catalog.find(l=>l.id===raw.lesson.id);if(canonical)s.lesson=clone(canonical);else if(raw.lesson.id==='custom')s.lesson={id:'custom',size,title:String(raw.lesson.title||'老师的练习题').slice(0,200),prompt:String(raw.lesson.prompt||'请观察局面。').slice(0,2000),hint:'先数整块棋的气。',stones:s.initial_board.flatMap((row,y)=>row.flatMap((color,x)=>color?[{x,y,color}]:[]))};else fail('迁移棋局引用未导入的题目：'+String(raw.lesson.id).slice(0,80));}normalizeStatePlayout(s);
  if(raw.match){const m=raw.match;if(!['human_ai','two_player'].includes(m.mode)||typeof m.id!=='string'||m.id.length>100)fail('迁移对局格式无效。');s.match={id:m.id,mode:m.mode};for(const side of ['black','white']){const p=m[side];if(p?.type==='ai')s.match[side]={type:'ai',name:'KataGo'};else{if(!profileIds.has(p?.profile_id))fail('迁移对局引用未知学习者。');s.match[side]={type:'human',profile_id:p.profile_id,name:String(p.name||p.profile_id).slice(0,30)};}}
  if(m.mode==='human_ai'){s.match.human_color=m.human_color;if(![1,2].includes(m.human_color))fail('迁移人机颜色无效。');}
- if(m.result){if(!['black','white','draw'].includes(m.result.winner)||!['resign','both_confirmed'].includes(m.result.reason))fail('迁移结果必须是明确认输或双方确认。');const ids=[...new Set(m.result.confirmed_by||[])];const participants=[s.match.black.profile_id,s.match.white.profile_id].filter(Boolean);if(ids.some(id=>!participants.includes(id))||!ids.length||(m.result.reason==='both_confirmed'&&(m.mode!=='two_player'||ids.length!==2)))fail('迁移结果缺少有效参与者确认。');s.match.result={winner:m.result.winner,reason:m.result.reason,confirmed_by:ids,confirmed_at:String(m.result.confirmed_at||now())};}
+ if(m.result){if(!['black','white','draw'].includes(m.result.winner)||!['resign','both_confirmed','area_confirmed'].includes(m.result.reason))fail('迁移结果必须是明确认输或双方确认。');const ids=[...new Set(m.result.confirmed_by||[])];const participants=[s.match.black.profile_id,s.match.white.profile_id].filter(Boolean);if(ids.some(id=>!participants.includes(id))||!ids.length||(m.result.reason==='both_confirmed'&&(m.mode!=='two_player'||ids.length!==2)))fail('迁移结果缺少有效参与者确认。');s.match.result={winner:m.result.winner,reason:m.result.reason,confirmed_by:ids,confirmed_at:String(m.result.confirmed_at||now())};}
+ if(s.match.result?.reason==='area_confirmed')s.match.result.score=validateMigratedArea(s,m.result);
  s.match_id=m.id;
  }else{s.match_id=null;}
  sizeCheck(s);return s;

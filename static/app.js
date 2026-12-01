@@ -34,6 +34,7 @@ let syncRequest=null,syncSupported=null,syncFailures=0,syncRetryAt=0,catalogRevi
 let writeRecovery=null,writeRecoveryRequest=null;
 let patternReturn=null,patternWorker=null,patternReviewEpoch=0;
 let pendingInspectionHelp=readPendingInspectionHelp();
+let matchGrowthReceipt=null;
 let selectedMode='lesson', selectionPending=false, aiAttemptKey=null, aiFailedKey=null;
 let llmSettings={enabled:false},llmBusy=false,llmAutoSeen=new Set(),llmResult=null,llmError=null,llmSettingsBusy=false;
 let llmRequest=null,llmAutoTimer=null;
@@ -142,11 +143,12 @@ async function lightSync(){
  })();
  pending.epoch=epoch;syncRequest=pending;try{return await pending;}finally{if(syncRequest===pending)syncRequest=null;}
 }
-function clearPrivateUI(){globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;libraryOpenKey=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
+function clearPrivateUI(){matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;libraryOpenKey=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
 function lockSession(){authEpoch++;authenticated=false;resetSessionRecovery();refresh.renderPending=false;clearTimeout(pollTimer);clearPrivateUI();$('login-panel').hidden=false;$('logout').hidden=true;navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_PRIVATE_CACHE'});}
 function schedulePoll(){clearTimeout(pollTimer);const epoch=authEpoch;if(authenticated&&!document.hidden)pollTimer=setTimeout(async()=>{if(epoch!==authEpoch||document.hidden)return;if(!busy)await lightSync();if(epoch===authEpoch)schedulePoll()},Math.max(12000,syncRetryAt-Date.now()));}
 function setState(next,{inspectionAck=false,growthAction=null}={}){
  const previousGrowthState=state;
+ observeMatchGrowth(state,next,growthAction);
  if(typeof playResultSound==='function')playResultSound(state,next,growthAction);
  if(typeof sandbox!=='undefined'&&sandbox&&(next.profile?.id!==sandbox.profileId||next.lesson?.id!==sandbox.lessonId||next.mode!==sandbox.mode)){if(typeof cancelSandboxAi==='function')cancelSandboxAi();sandbox=null;}
  const sameInspectionView=!!state&&inspectionViewKey(state)===inspectionViewKey(next);
@@ -184,6 +186,7 @@ async function act(type,extra={}){
  }
  if(actionRequest!==operation)return;setState(next,{inspectionAck:type==='inspect',growthAction:type});
  if(['lesson','next_lesson','resume_match','new','solution','retry'].includes(type))showView('board',{focus:true});
+ if(['new','resume_match'].includes(type)){$('match-settings').open=false;document.querySelector('.play-launcher').dataset.settingsOpen='false';}
  if(['play','pass','undo','switch_profile','new','resume_match'].includes(type))aiFailedKey=null;
  if(next.ai_error){aiFailedKey=computerKey();toast(next.ai_error);}
  if(type==='add_profile'){$('profile-name').value='';document.querySelector('.add-profile').open=false}
@@ -627,7 +630,40 @@ $('lesson-import-form').onsubmit=async e=>{
 };
 function computerKey(){return state?.computer_turn?`${state.profile?.id||'profile'}:${state.match?.id||state.match_id||state.lesson?.id||state.mode}:${state.revision}:${state.move_number}:${state.to_play}`:null}
 function scheduleComputer(){setTimeout(()=>{const key=computerKey();if(!busy&&key&&!state.demo_active&&!state.ended&&state.engine?.available&&!(typeof playoutPaused==='function'&&playoutPaused())&&`${key}:${state.revision}`!==aiAttemptKey&&key!==aiFailedKey)act('ai_move')},0)}
-function selectMode(mode){if(busy)return;selectedMode=mode;selectionPending=true;if(mode==='lesson'){if(state.mode!=='lesson')act('next_lesson');else {selectionPending=false;renderMatch()}}else renderMatch()}
+function selectMode(mode){if(busy||!state)return;selectedMode=mode;selectionPending=true;if(mode==='lesson'){if(state.mode!=='lesson')act('next_lesson');else {selectionPending=false;renderMatch()}}else renderMatch()}
+function resumableMatch(){
+ if(state?.mode==='free'&&state.match?.id&&!state.ended&&!state.match.result)return {...state.match,size:state.size,move_number:state.move_number};
+ return (state?.recent_matches||[]).find(match=>!match.ended&&!match.result)||null;
+}
+function selectFreePlay(){
+ if(busy||!state)return;
+ const mode=selectedMode==='lesson'?(resumableMatch()?.mode||'human_ai'):selectedMode;
+ selectMode(mode);
+ $('match-settings').open=state.mode!=='free'||!resumableMatch();
+ showView('board');
+}
+function resumeCurrentMatch(){
+ const match=resumableMatch();if(!match||busy)return;
+ if(state.mode==='free'&&state.match?.id===match.id){selectedMode=match.mode;selectionPending=false;renderMatch();showView('board',{focus:true});}
+ else act('resume_match',{match_id:match.id});
+}
+function renderPlayLauncher(){
+ const free=selectedMode!=='lesson',match=resumableMatch();
+ document.body.dataset.playMode=free?'free':'lesson';document.body.dataset.boardMode=state.mode;
+ document.querySelector('.play-launcher').dataset.playMode=free?'free':'lesson';
+ document.querySelector('.play-launcher').dataset.settingsOpen=String($('match-settings').open);
+ $('mode-free').classList.toggle('selected',free);$('mode-free').setAttribute('aria-pressed',String(free));
+ $('free-play-controls').hidden=!free;
+ $('match-settings').hidden=!!state.ended&&!selectionPending;
+ $('resume-match-card').hidden=!free||!match;
+ if(match){
+  const black=match.players?.black||match.black,white=match.players?.white||match.white;
+  $('resume-match-description').textContent=`${match.size||9} 路 · ${match.mode==='human_ai'?'和电脑下':'两个人下'} · 第 ${match.move_number||0} 手 · ${black?.name||'黑方'} / ${white?.name||'白方'}`;
+ }
+ $('resume-current-match').disabled=busy;
+ $('start-new-match').disabled=busy;
+ $('mode-free').disabled=$('mode-lesson').disabled=busy;
+}
 function startMatch(useCurrent=false){
  const match=useCurrent?state.match:null, mode=match?.mode||selectedMode;
  const size=useCurrent?(state.size||9):Number($('board-size').value);
@@ -642,11 +678,13 @@ function renderMatch(){
  $('review-match-patterns').hidden=!state.match?.id||state.demo_active;
  $('pattern-return').hidden=!patternReturn||patternReturn.profileId!==state.profile?.id||state.mode!=='lesson';
  if($('next-practice'))$('next-practice').hidden=state.mode!=='lesson'||!!state.lesson_attempted;
+ renderPlayLauncher();
  const match=state.match,profiles=state.profiles||[];
  for(const [id,mode] of [['mode-lesson','lesson'],['mode-human-ai','human_ai'],['mode-two-player','two_player']]){$(id).classList.toggle('selected',selectedMode===mode);$(id).setAttribute('aria-pressed',String(selectedMode===mode))}
  $('practice-controls').hidden=selectedMode!=='lesson';
  $('match-form').hidden=selectedMode==='lesson';$('human-settings').hidden=selectedMode!=='human_ai';$('two-player-settings').hidden=selectedMode!=='two_player';
  for(const [id,fallback] of [['black-player',0],['white-player',1]]){const selected=$(id).value;$(id).replaceChildren(...profiles.map(p=>{const o=textEl('option',p.name);o.value=p.id;return o}));$(id).value=profiles.some(p=>p.id===selected)?selected:profiles[fallback]?.id||profiles[0]?.id||''}
+ if(![$('black-player').value,$('white-player').value].includes(state.profile?.id))$('black-player').value=state.profile?.id||'';
  $('mode-description').textContent=selectedMode==='lesson'?(state.practice_mode==='sequential'?(state.practice_progress?.book_title?`${state.practice_progress.book_title} · ${state.practice_progress.chapter||sequentialChapter(state.lesson)||''}`:'按三本教材的章节和原题号接续练习。'):state.practice_mode==='review'?'重练还没做对的题。':'按教材主线和练习记录推荐下一题。'):selectedMode==='human_ai'?'电脑自动应手，可随时悔棋。':'黑白轮流落子，对局存入双方档案。';
  if(selectionPending&&selectedMode!=='lesson')$('mode-description').textContent+=' 当前棋盘保持原局，点击“开始新对局”进入所选模式。';
  if(match&&state.mode!=='lesson'){
@@ -654,9 +692,9 @@ function renderMatch(){
   $('board-title').textContent=state.demo_active?'看一看这段变化':`${black} · 对 · ${white}`;
   $('board-eyebrow').textContent=`${state.size||9} 路 · ${match.mode==='human_ai'?'人机对弈':'双人对弈'}`;
   $('board-prompt').hidden=false;$('board-prompt').textContent=`黑棋：${black}　白棋：${white}`;
-  $('turn-pill').querySelector('span').textContent=state.ended?'本局已结束':`${player} · ${state.to_play===1?'黑':'白'}棋`;
+  $('turn-pill').querySelector('span').textContent=state.ended?(match.result?'本局已结束':'待核对结果'):`${player} · ${state.to_play===1?'黑':'白'}棋`;
   $('prompt-title').textContent=state.ended?'这一局先下到这里':state.computer_turn?'电脑正在接着想':`轮到${player}落子`;
-  $('prompt').textContent=state.ended?'双方连续停一手，本局结束。棋谱已保存；当前版本不自动数目判胜负。':match.mode==='human_ai'?'你下一手，电脑自动应一手。这里会反馈气数、提子等规则事实；它不是完整的棋力评判。':'按黑白轮流落子。双方的对局记录会各自保存，棋盘上方会提示下一位。';
+  $('prompt').textContent=match.result?'对局结果已确认，棋谱已保存。可以回看棋型，或再下一局。':state.ended?'棋谱已保存。核对棋盘后可以数子、确认结果，或继续下清楚。':match.mode==='human_ai'?'你下一手，电脑自动应一手。这里会反馈气数、提子等规则事实；它不是完整的棋力评判。':'按黑白轮流落子。双方的对局记录会各自保存，棋盘上方会提示下一位。';
   $('coach-eyebrow').textContent='对局 · 本地规则反馈';
   $('pass').disabled=state.ended||state.demo_active||state.computer_turn;
   $('ai-move').hidden=!state.computer_turn||state.demo_active||state.ended;
@@ -698,21 +736,79 @@ async function openMatchPatterns(matchId){
 }
 $('review-match-patterns').onclick=()=>{if(state?.match?.id)openMatchPatterns(state.match.id);};
 $('return-pattern-match').onclick=()=>{if(patternReturn?.profileId===state?.profile?.id)act('resume_match',{match_id:patternReturn.matchId});};
-$('mode-lesson').onclick=()=>selectMode('lesson');$('mode-human-ai').onclick=()=>selectMode('human_ai');$('mode-two-player').onclick=()=>selectMode('two_player');$('match-form').onsubmit=e=>{e.preventDefault();startMatch()};
+$('mode-free').onclick=selectFreePlay;$('resume-current-match').onclick=resumeCurrentMatch;
+$('mode-lesson').onclick=()=>{selectMode('lesson');showView('board');};$('mode-human-ai').onclick=()=>selectMode('human_ai');$('mode-two-player').onclick=()=>selectMode('two_player');$('match-form').onsubmit=e=>{e.preventDefault();startMatch()};
 
+function renderMatchScore(){
+ const match=state.match,proposal=match?.score_proposal;
+ const available=cloudMode&&state.mode==='free'&&!!match?.id&&state.ended&&!match.result&&state.passes>=2;
+ $('match-score-panel').hidden=!available;
+ if(!available){$('match-score-detail').textContent='';return;}
+ $('count-match-score').hidden=!!proposal;
+ $('confirm-match-score').hidden=!proposal||match.mode!=='human_ai';
+ $('confirm-scored-result').hidden=!proposal||match.mode!=='two_player'||!match.result_proposal||match.result_proposal.confirmed_by?.includes(state.profile?.id);
+ $('count-match-score').disabled=$('confirm-match-score').disabled=$('confirm-scored-result').disabled=$('continue-match').disabled=busy;
+ $('match-score-detail').textContent=proposal?`黑棋 ${proposal.black_total} 子 · 白棋 ${proposal.white_total} 子（含贴 ${proposal.komi} 子）· ${proposal.winner==='black'?'黑方胜':proposal.winner==='white'?'白方胜':'和棋'}${match.mode==='two_player'?' · 等待双方确认':''}`:'';
+}
+function observeMatchGrowth(previous,next,actionType){
+ if(matchGrowthReceipt&&(next.profile?.id!==matchGrowthReceipt.profileId||next.match?.id!==matchGrowthReceipt.matchId))matchGrowthReceipt=null;
+ if(!['confirm_score','confirm_result','resign'].includes(actionType)||!previous||previous.profile?.id!==next.profile?.id||previous.match?.id!==next.match?.id)return;
+ const before=previous.rating?.free_play,after=next.rating?.free_play;
+ if(after?.method!=='family-go-free-play-v1'||after.current_match?.id!==next.match?.id||after.current_match.status!=='awarded'||before?.current_match?.status==='awarded'||!(after.xp>before?.xp))return;
+ matchGrowthReceipt={profileId:next.profile.id,matchId:next.match.id,fromLevel:before.level,toLevel:after.level};
+}
+function beginNextMatch(){
+ selectionPending=true;selectedMode=state.match?.mode||'human_ai';
+ $('match-settings').hidden=false;$('match-settings').open=true;
+ render();$('match-settings').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function renderFinishedMatch(){
+ const result=state.mode==='free'?state.match?.result:null;
+ document.querySelector('.board-card').classList.toggle('finished-match',!!result);
+ if(!result)return;
+ const winner=result.winner==='black'?'黑方胜':result.winner==='white'?'白方胜':'和棋';
+ const score=result.score;
+ const method=score?`数子确认 · 黑棋 ${score.black_total} 子 / 白棋 ${score.white_total} 子（含贴 ${score.komi} 子）`:result.reason==='resign'?`${result.winner==='black'?'白方':'黑方'}认输`:'双方确认结果';
+ $('inline-assessment').replaceChildren(textEl('strong',winner,'inline-assessment-summary'),textEl('span',method,'inline-assessment-detail'));
+ $('inline-assessment').className='inline-assessment neutral';$('inline-assessment').hidden=false;
+ $('assessment-summary').textContent=winner;$('assessment-explanation').textContent=method;$('assessment').hidden=false;
+ $('message').hidden=true;$('inspection').textContent='';
+}
+function renderMatchGrowth(){
+ const host=$('match-growth-summary'),growth=state.rating?.free_play;
+ host.hidden=state.mode!=='free'||!state.match?.id||growth?.method!=='family-go-free-play-v1';
+ if(host.hidden){host.replaceChildren();return;}
+ const heading=textEl('div','','match-growth-heading');
+ heading.append(textEl('strong',`下棋成长 · Lv.${growth.level||1}`),textEl('span',`${growth.xp||0} 积分`));
+ const progress=document.createElement('progress');progress.max=growth.next_level_xp||30;progress.value=growth.level_xp||0;progress.setAttribute('aria-label','本级下棋成长进度');
+ const distance=textEl('p',`距离 Lv.${(growth.level||1)+1} 还差 ${growth.xp_to_next||0} 积分`,'quiet');
+ host.replaceChildren(heading,progress,distance);
+ const current=growth.current_match;
+ if(current?.id===state.match.id){
+  const upgraded=matchGrowthReceipt?.profileId===state.profile?.id&&matchGrowthReceipt?.matchId===state.match.id&&matchGrowthReceipt.toLevel>matchGrowthReceipt.fromLevel;
+  const message=current.status==='awarded'?`这一局 +${current.points||0} 积分${upgraded?' · 升到 Lv.'+growth.level+' 啦！':''}`:(current.reason||'完成对局并确认结果后，更新成长积分。');
+  host.append(textEl('p',message,'match-growth-result'));
+ }
+ if(state.match.result&&!selectionPending){const again=textEl('button','再下一局','primary');again.type='button';again.disabled=busy;again.onclick=beginNextMatch;host.append(again);}
+}
 function renderRating(){
+ renderMatchScore();renderMatchGrowth();
  const rating=state.rating;const match=state.match;const inMatch=state.mode==='free'&&!!match;
  $('rating-title').textContent=`${state.profile?.name||'我'}的练习概览`;
  $('rating-practice').textContent=rating?`练习等级 ${rating.practice_level||1} · ${rating.practice_xp||0} XP（独立完成新题积累）`:'完成练习后逐步积累；此服务暂未提供等级统计。';
  const count=rating?.matches_played||0;const ratingScope=rating?`${rating.summary_size||state.size||9} 路 · ${rating.summary_mode==='human_ai'?'人机':'双人'} · `:'';
+ const growth=rating?.free_play;$('rating-free-play').hidden=growth?.method!=='family-go-free-play-v1';$('rating-free-play').textContent=growth?.method==='family-go-free-play-v1'?`下棋成长 Lv.${growth.level} · ${growth.xp} 积分 · 距离下一级还差 ${growth.xp_to_next} 分 · 已完成 ${growth.settled_matches} 局`:'';
  $('rating-summary').textContent=ratingScope+(count?`已确认 ${count} 局 · ${rating.wins||0} 胜 / ${rating.losses||0} 负 / ${rating.draws||0} 和`:'对局样本不足，胜率待评估。');
  $('rating-sizes').replaceChildren(...(rating?.by_size||[]).map(row=>{const line=textEl('p','','quiet');const played=row.matches_played||0;const rate=played?Math.round(100*(row.wins||0)/played):0;line.textContent=`${row.size} 路 · ${row.mode==='human_ai'?'人机':'双人'} · ${played} 局${played?' · 胜率 '+rate+'%':' · 胜率待评估'}${row.rating!==undefined?' · 站内评分 '+Math.round(row.rating)+(row.rated_games<5?'（暂定）':''):''}`;return line}));
  $('rating-note').textContent='练习等级记录独立完成新题的积累，不对应围棋段位。站内评分仅参考同尺寸、双方确认的人类对局；少于 5 局为暂定。人机成绩单列，AI 棋力尚未校准。';
- $('match-result-panel').hidden=!cloudMode||!inMatch;
+ $('match-result-panel').hidden=!cloudMode||!inMatch||!!match?.result;
  const result=match?.result,proposal=match?.result_proposal||match?.proposal;const winnerText=value=>value==='black'?'黑方胜':value==='white'?'白方胜':value==='draw'?'和棋':'待确认';
  $('match-result-status').textContent=result?`已登记结果：${winnerText(result.winner||result)}`:proposal?`待另一位学习者确认：${winnerText(proposal.winner)}`:'当前尚无已确认结果。请核对棋盘后登记。';
- $('propose-result').disabled=!!result;$('resign').disabled=!!result;$('confirm-result').hidden=!proposal||!!result;
+ $('match-result-panel').querySelector('summary').textContent=match?.mode==='human_ai'?'认输':'认输或登记对局结果';
+ $('result-winner').hidden=$('propose-result').hidden=match?.mode==='human_ai';$('result-winner').previousElementSibling.hidden=match?.mode==='human_ai';
+ $('propose-result').disabled=!!result;$('resign').disabled=!!result;$('confirm-result').hidden=!proposal||!!result||proposal.confirmed_by?.includes(state.profile?.id);
 }
+$('confirm-scored-result').onclick=()=>act('confirm_result');$('count-match-score').onclick=()=>act('count_score');$('confirm-match-score').onclick=()=>act('confirm_score');$('continue-match').onclick=()=>act('continue_match');
 $('resign').onclick=()=>{$('resign-confirmation').hidden=false};$('cancel-resign').onclick=()=>{$('resign-confirmation').hidden=true};$('confirm-resign').onclick=()=>act('resign');
 $('propose-result').onclick=()=>act('propose_result',{winner:$('result-winner').value});$('confirm-result').onclick=()=>act('confirm_result');
 
@@ -953,6 +1049,7 @@ function renderBoardChrome(){
  $('current-learner').textContent=state.profile?.name||'学习者';
  const practiceNames={recommended:'智能推荐',sequential:'顺序练习',review:'错题复习'};
  $('current-mode').textContent=state.mode==='lesson'?(practiceNames[state.practice_mode]||'智能推荐'):state.match?.mode==='human_ai'?'人机对弈':state.match?.mode==='two_player'?'双人对弈':'自由对弈';
+ renderFinishedMatch();
  const hasFeedback=!$('inline-assessment').hidden;
  const saved=state.llm_explanation;
  const aiReady=!!(llmResult?.profile_id===state.profile?.id&&llmResult.revision===state.revision?llmResult:saved?.profile_id===state.profile?.id&&!saved.stale?saved:null);
@@ -963,11 +1060,12 @@ function renderBoardChrome(){
  $('open-coach').classList.toggle('has-feedback',aiReady||state.mode!=='lesson'&&hasFeedback);
  $('open-coach').setAttribute('aria-label',aiReady?'老师讲解已就绪':`打开${$('coach-title').textContent}`);
  // A demo has its own controls in the explanation card; an answered problem has nothing to undo.
- $('open-coach').hidden=$('restart').hidden=!!state.demo_active;
- $('undo').hidden=!!state.demo_active||state.mode==='lesson'&&state.lesson_attempted&&!state.lesson_playout;
+ $('open-coach').hidden=!!state.demo_active;
+ $('restart').hidden=!!state.demo_active||state.mode==='free'&&state.ended;
+ $('undo').hidden=!!state.demo_active||state.mode==='free'&&state.ended||state.mode==='lesson'&&state.lesson_attempted&&!state.lesson_playout;
  $('inspection').hidden=!$('inspection').textContent;
  const actions=document.querySelector('.board-actions');actions.hidden=[...actions.children].every(b=>b.hidden);
- $('pass').hidden=state.mode==='lesson'&&!state.lesson_playout;
+ $('pass').hidden=state.mode==='free'&&state.ended||state.mode==='lesson'&&!state.lesson_playout;
  renderSandboxChrome();
  tidyLessonFeedback();
 }
@@ -1152,3 +1250,6 @@ let playoutOptIn=null;
 function playoutKey(){return state?.mode==='lesson'&&state.lesson?`${state.profile?.id}:${state.lesson.id}`:null;}
 function lessonReplyAllowed(){if(state?.mode!=='lesson')return true;if(!state.lesson_playout)playoutOptIn=null;return !!playoutOptIn&&playoutOptIn===playoutKey();}
 function playoutPaused(){return !!state&&state.mode==='lesson'&&!!state.lesson_playout&&!!state.computer_turn&&!state.demo_active&&!state.ended&&playoutOptIn!==playoutKey();}
+
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(entries=>{document.documentElement.style.setProperty('--play-launcher-height',`${Math.ceil(entries[0].target.getBoundingClientRect().height)+12}px`);}).observe(document.querySelector('.play-launcher'));
+$('match-settings').addEventListener('toggle',()=>{document.querySelector('.play-launcher').dataset.settingsOpen=String($('match-settings').open);});

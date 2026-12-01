@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blank,applyAction} from '../game.mjs';
+import {countArea,freePlayAward,freePlayFor} from '../free-play.mjs';
+
+const profiles=[{id:'parent',name:'大人'},{id:'child',name:'小孩'}];
+const context=(profileId='parent',extra={})=>({profileId,profiles,helped:[],runs:{},catalog:[],...extra});
+const action=(state,type,extra={},profileId='parent')=>applyAction(state,{type,...extra},context(profileId)).state;
+function completed(winner='black',id='one') {
+ let state=action(blank(),'new',{match_mode:'two_player'});
+ state.match.id=state.match_id=id;
+ for(let i=0;i<6;i++) {
+  state=action(state,'play',{x:i,y:0});
+  state=action(state,'play',{x:i,y:8});
+ }
+ state=action(state,'propose_result',{winner});
+ return action(state,'confirm_result',{},'child');
+}
+
+test('confirmed outcomes use final six moves each and 30 points per growth level',()=>{
+ const win=completed('black','win'),draw=completed('draw','draw'),loss=completed('white','loss');
+ assert.equal(freePlayAward(win,'parent').points,13);
+ assert.equal(freePlayAward(draw,'parent').points,11);
+ assert.equal(freePlayAward(loss,'parent').points,10);
+ const growth=freePlayFor([win,draw,loss],{profileId:'parent',currentState:loss});
+ assert.equal(growth.xp,34);assert.equal(growth.level,2);assert.equal(growth.level_xp,4);assert.equal(growth.xp_to_next,26);
+ assert.deepEqual([growth.wins,growth.draws,growth.losses],[1,1,1]);
+ assert.equal(growth.current_match.points,10);assert.equal(growth.settled_matches,3);
+});
+test('legacy complete records, repeated reads and identical duplicates share one settlement',()=>{
+ const state=completed(),before=structuredClone(state);
+ const options={profileId:'parent',currentState:state};
+ assert.deepEqual(freePlayFor([state,state],options),freePlayFor([state],options));
+ assert.equal(freePlayFor([state],options).xp,13);assert.deepEqual(state,before);
+ const conflicting=structuredClone(state);conflicting.match.result.winner='white';
+ assert.equal(freePlayFor([state,conflicting],options).xp,0);
+ assert.equal(freePlayFor([],{profileId:'parent',currentState:state}).current_match.status,'ineligible');
+ assert.equal(freePlayAward(state,'outsider'),null);
+});
+test('short, pass-only, incomplete, contradictory and teaching records never earn',()=>{
+ const complete=completed();
+ const variants=[{mode:'lesson'},{ended:false},{initial_board:[[1]]},{moves:complete.moves.slice(0,10)},{moves:complete.moves.map(m=>({color:m.color,pass:true}))}];
+ for(const extra of variants)assert.notEqual(freePlayAward({...complete,...extra},'parent')?.status,'awarded');
+ for(const extra of [{confirmed_by:['parent']},{confirmed_by:['parent','parent']},{confirmed_by:['parent','outsider']},{confirmed_at:'unknown'}]){
+  const state=structuredClone(complete);Object.assign(state.match.result,extra);assert.equal(freePlayAward(state,'parent').points,0);
+ }
+});
+test('resignation is immediate and only the losing human can supply that evidence',()=>{
+ let state=completed();delete state.match.result;state.ended=false;
+ state=action(state,'resign');assert.equal(state.match.result.winner,'white');
+ assert.equal(freePlayAward(state,'parent').points,10);assert.equal(freePlayAward(state,'child').points,13);
+ state.match.result.confirmed_by=['child'];assert.equal(freePlayAward(state,'parent').points,0);
+});
+test('undo retains only final surviving moves, and confirmed games cannot be replayed for points',()=>{
+ let state=completed();delete state.match.result;state.ended=false;
+ state=action(state,'undo');state=action(state,'play',{x:5,y:8});
+ state=action(state,'propose_result',{winner:'black'});state=action(state,'confirm_result',{},'child');
+ assert.equal(freePlayAward(state,'parent').points,13);
+ assert.throws(()=>action(state,'undo'));assert.throws(()=>action(state,'resign'));
+ const resumed=applyAction(blank(),{type:'resume_match'},context('parent',{resumeState:state})).state;
+ assert.equal(freePlayFor([resumed],{profileId:'parent'}).xp,13);
+});
+test('standing-stone area respects edge territory, shared empty points, neutral board and komi',()=>{
+ const empty=blank().board;assert.deepEqual(countArea(empty),{method:'chinese-area-standing-v1',black_area:0,white_area:0,komi:7.5,black_total:0,white_total:7.5,winner:'white'});
+ const board=blank().board;board[0][1]=board[1][0]=1;board[8][8]=2;
+ const score=countArea(board);assert.equal(score.black_area,3);assert.equal(score.white_area,1);assert.equal(score.white_total,8.5);
+ board[0][0]=2;assert.equal(countArea(board).white_area,2);
+ assert.throws(()=>countArea([[0]]));
+});
+test('human-AI ending previews server area, allows continued review, and confirms its actual result',()=>{
+ let state=action(blank(),'new',{match_mode:'human_ai',human_color:1});
+ for(let i=0;i<6;i++) {
+  state=action(state,'play',{x:i,y:0});
+  state=applyAction(state,{type:'ai_move'},context('parent',{aiMove:{x:i,y:8}})).state;
+ }
+ assert.throws(()=>action(state,'count_score'));
+ state=action(state,'pass');state=applyAction(state,{type:'ai_move'},context('parent',{aiMove:{pass:true}})).state;
+ assert.equal(state.match.result,undefined);state=action(state,'count_score');
+ assert.equal(state.match.score_proposal.white_total,13.5);assert.equal(state.match.result,undefined);
+ const preview=structuredClone(state);preview.match.score_proposal.winner='black';assert.throws(()=>action(preview,'confirm_score'));
+ state=action(state,'continue_match');assert.equal(state.ended,false);assert.equal(state.match.score_proposal,undefined);assert.throws(()=>action(state,'confirm_score'));
+ state=action(state,'pass');state=applyAction(state,{type:'ai_move'},context('parent',{aiMove:{pass:true}})).state;
+ state=action(state,'count_score');state=action(state,'confirm_score',{winner:'black'});
+ assert.equal(state.match.result.winner,'white');assert.equal(state.match.result.reason,'area_confirmed');
+ assert.equal(freePlayAward(state,'parent').points,10);assert.throws(()=>action(state,'continue_match'));
+ state.match.result.score.komi=0;assert.equal(freePlayAward(state,'parent').points,0);
+});
+test('computed two-player result still requires a second participant and play clears pending score',()=>{
+ let state=completed();delete state.match.result;state.ended=false;
+ state=action(state,'pass');state=action(state,'pass');state=action(state,'count_score');
+ assert.throws(()=>action(state,'confirm_result'));assert.throws(()=>action(state,'confirm_score'));
+ const agreed=action(state,'confirm_result',{},'child');assert.equal(agreed.match.result.reason,'area_confirmed');
+ assert.equal(freePlayAward(agreed,'parent').points,10);
+ state=action(state,'continue_match');state=action(state,'play',{x:7,y:0});assert.equal(state.match.result_proposal,undefined);assert.equal(state.match.score_proposal,undefined);
+});

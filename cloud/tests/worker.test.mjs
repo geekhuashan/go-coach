@@ -321,3 +321,97 @@ test('pass with reply true preserves the standalone AI request flow',async t=>{
  const passed=await request('/api/action','POST',{type:'pass',reply:true,revision:before.revision});assert.equal(passed.status,200,JSON.stringify(passed.body));assert.equal(passed.body.move_number,1);assert.equal(passed.body.moves[0].pass,true);assert.equal(passed.body.computer_turn,true);assert.equal(calls,0);
  const ai=await request('/api/action','POST',{type:'ai_move',revision:passed.body.revision});assert.equal(ai.status,200,JSON.stringify(ai.body));assert.equal(ai.body.move_number,2);assert.equal(ai.body.computer_turn,false);assert.equal(calls,1);
 });
+
+test('free-play growth is derived once from final shared matches with level and outcome parity',async()=>{
+ const {request,env}=await session();
+ const act=async(type,extra={},profile='parent')=>{
+  const cookie=profile==='child'?'go_profile=child':'';
+  const before=(await request('/api/state','GET',undefined,cookie)).body;
+  const response=await request('/api/action','POST',{type,...extra,revision:before.revision},cookie);
+  assert.equal(response.status,200,JSON.stringify(response.body));return response.body;
+ };
+ const matchIds=[];
+ for(const [index,winner]of ['black','white','draw'].entries()){
+  let state=await act('new',{match_mode:'two_player',size:index===1?19:9});matchIds.push(state.match.id);
+  for(let move=0;move<6;move++){
+   await act('play',{x:move,y:0});state=await act('play',{x:move,y:state.size-1});
+  }
+  if(index===0){await act('undo');await act('play',{x:5,y:8});}
+  state=await act('propose_result',{winner});assert.equal(state.rating.free_play.settled_matches,index);
+  state=await act('resume_match',{match_id:state.match.id},'child');
+  const confirmed=await Promise.all([1,2].map(()=>request('/api/action','POST',{type:'confirm_result',revision:state.revision},'go_profile=child')));
+  assert.deepEqual(confirmed.map(r=>r.status).sort(),[200,409]);
+ }
+ let parent=(await request('/api/state')).body;
+ assert.equal(parent.rating.free_play.xp,34);assert.equal(parent.rating.free_play.level,2);assert.equal(parent.rating.free_play.level_xp,4);assert.equal(parent.rating.practice_xp,0);
+ assert.equal(parent.rating.free_play.settled_matches,3);assert.equal(parent.rating.total_completed_matches,3);
+ assert.equal((await request('/api/state','GET',undefined,'go_profile=child')).body.rating.free_play.xp,34);
+ for(const match_id of matchIds){parent=await act('resume_match',{match_id});assert.equal(parent.rating.free_play.xp,34);}
+ assert.equal((await request('/api/action','POST',{type:'resign',revision:parent.revision})).status,400);
+ assert.equal((await request('/api/state')).body.rating.free_play.xp,34);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM matches').get().n,3);
+});
+
+test('normal human-AI area completion uses server board and concurrent confirmation commits once',async()=>{
+ const {request,env}=await session();let state=(await request('/api/state')).body;
+ const act=async(type,extra={})=>{
+  const response=await request('/api/action','POST',{type,...extra,revision:state.revision});
+  assert.equal(response.status,200,JSON.stringify(response.body));state=response.body;return state;
+ };
+ Object.assign(env,{ENGINE:engineNamespace(async incoming=>{
+  const board=JSON.parse(await incoming.text()).state;
+  return new Response(JSON.stringify(board.moves.at(-1).pass?{pass:true}:{x:board.moves.filter(m=>m.color===2&&!m.pass).length,y:8}));
+ })});
+ await act('new',{match_mode:'human_ai',human_color:1});
+ for(const [x,y]of [[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3]]){await act('play',{x,y});await act('ai_move');}
+ await act('pass');await act('ai_move');assert.equal(state.match.result,undefined);
+ await act('count_score');assert.equal(state.match.score_proposal.winner,'black');assert.equal(state.match.score_proposal.komi,7.5);assert.equal(state.rating.free_play.xp,0);
+ await act('continue_match');assert.equal(state.ended,false);assert.equal(state.match.score_proposal,undefined);
+ assert.equal((await request('/api/action','POST',{type:'confirm_score',revision:state.revision})).status,400);
+ await act('pass');await act('ai_move');await act('count_score');
+ const responses=await Promise.all([1,2].map(()=>request('/api/action','POST',{type:'confirm_score',winner:'white',revision:state.revision})));
+ assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);state=(await request('/api/state')).body;
+ assert.equal(state.match.result.winner,'black');assert.equal(state.match.result.reason,'area_confirmed');
+ assert.equal(state.rating.free_play.xp,13);assert.equal(state.rating.free_play.current_match.points,13);assert.equal(state.rating.matches_played,1);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM ratings').get().n,0);
+ await act('resume_match',{match_id:state.match.id});assert.equal(state.rating.free_play.xp,13);
+ assert.equal((await request('/api/action','POST',{type:'confirm_score',revision:state.revision})).status,400);
+});
+
+test('area-result migration keeps verified completed games and rejects inconsistent imported results atomically',async()=>{
+ const profiles=[{id:'parent',name:'我'},{id:'child',name:'小孩'}];
+ const context={profileId:'parent',profiles,helped:[],runs:{}};
+ let state=applyAction(blank(),{type:'new',match_mode:'human_ai',human_color:1},context).state;
+ for(const [index,[x,y]]of [[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3]].entries()){
+  state=applyAction(state,{type:'play',x,y},context).state;
+  state=applyAction(state,{type:'ai_move'},{...context,aiMove:{x:index,y:8}}).state;
+ }
+ const passPair=()=>{
+  state=applyAction(state,{type:'pass'},context).state;
+  state=applyAction(state,{type:'ai_move'},{...context,aiMove:{pass:true}}).state;
+ };
+ passPair();state=applyAction(state,{type:'count_score'},context).state;
+ state=applyAction(state,{type:'continue_match'},context).state;
+ passPair();state=applyAction(state,{type:'count_score'},context).state;
+ state=applyAction(state,{type:'confirm_score'},context).state;
+ const local=()=>({schema:2,revision:0,active_profile_id:'parent',profiles:Object.fromEntries(profiles.map(profile=>[profile.id,{...profile,state:structuredClone(state),attempts:[],notes:[]}])) ,matches:{[state.match.id]:{id:state.match.id,state:structuredClone(state),updated_at:state.match.result.confirmed_at}}});
+ const {request}=await session();const before=(await request('/api/state')).body;
+ const accepted=await request('/api/migrate','POST',{revision:before.revision,store:local()});assert.equal(accepted.status,200,JSON.stringify(accepted.body));
+ const after=(await request('/api/state')).body;assert.equal(after.match.result.reason,'area_confirmed');assert.equal(after.rating.free_play.xp,13);assert.equal(after.rating.wins,1);
+ const mutations=[
+  game=>game.match.result.score.komi=0,
+  game=>game.match.result.winner='white',
+  game=>game.board[4][4]=1,
+  game=>game.moves.pop(),
+  game=>game.match.result.confirmed_by=['child'],
+  game=>game.match.human_color=2,
+  game=>game.match.result.confirmed_at='unknown'
+ ];
+ for(const mutate of mutations){
+  const item=await session();const start=(await item.request('/api/state')).body;const store=local();
+  mutate(store.matches[state.match.id].state);
+  const rejected=await item.request('/api/migrate','POST',{revision:start.revision,store});assert.equal(rejected.status,400,JSON.stringify(rejected.body));
+  assert.equal(item.env.DB.db.prepare('SELECT COUNT(*) n FROM matches').get().n,0);
+  assert.equal((await item.request('/api/state')).body.revision,start.revision);
+ }
+});

@@ -15,7 +15,7 @@ PROFILE_FIELDS = {'id','name','state','attempts','notes','helped_lesson_ids','le
 MATCH_FIELDS = {'id','mode','players','move_number','ended','updated_at','version','state'}
 STATE_FIELDS = set('last_human_assessment assessment assisted revision size board to_play move_number captures last_move mode lesson message marks history ended feedback passes demo_active lesson_attempted demo_step demo_total initial_board initial_player moves match match_id _match_version lesson_progress _branch_seed inspection'.split())
 NESTED_FIELDS = set('id title prompt hint skill difficulty variant size to_play stones objective targets kind point marks x y color label tree children move explanation sequence source page problem note name text created_at updated_at profile_id lesson_id correct assisted attempt_no summary status completed user_moves total_moves ply path black white type human_color mode ended version move_number revision pass captured liberties count remaining steps available last_human_assessment assessment lessons profile_name model question context_key'.split())
-NESTED_FIELDS |= STATE_FIELDS | {'result','author_verdict'}
+NESTED_FIELDS |= STATE_FIELDS | {'result','author_verdict','winner','reason','confirmed_by','confirmed_at','score','method','black_area','white_area','komi','black_total','white_total','result_proposal','score_proposal'}
 
 
 def sanitize_store(value):
