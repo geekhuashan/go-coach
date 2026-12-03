@@ -128,7 +128,7 @@ function describe(before,after,mv,label,captured,family,solver){
   const near=p=>Math.abs(p[0]-mv.x)<=1&&Math.abs(p[1]-mv.y)<=1;
   const made=ring(after,mv.x,mv.y).map(p=>eyeShape(after,c,p)).find(e=>e&&e.status==='true'&&!isEye(before,c,[e.x,e.y]));
   const areaBefore=walledAreas(before,c).find(a=>a.some(p=>p[0]===mv.x&&p[1]===mv.y));
-  if(areaBefore&&areaBefore.length>=3){const parts2=walledAreas(after,c).filter(a=>a.some(p=>areaBefore.some(q=>q[0]===p[0]&&q[1]===p[1])));if(parts2.length>=2){facts.split=true;parts.push(`下在${who}棋${areaBefore.length}格眼位的要点上，把它分成了${parts2.length}只眼`);}}
+  if(areaBefore&&areaBefore.length>=3){const parts2=walledAreas(after,c).filter(a=>a.some(p=>areaBefore.some(q=>q[0]===p[0]&&q[1]===p[1])));if(parts2.length>=2){facts.split=true;parts.push(`下在${who}棋${areaBefore.length}格眼位的要点上，把相连空处分成了${parts2.length}处`);}}
   // Enemy stones shut inside our wall that cannot be saved: their only liberty is a point the enemy cannot play.
   const trapped=!made&&groupsAround(after,mv.x,mv.y,o).find(g=>g.liberties.length===1&&!tryPlay(after,...g.liberties[0],o)&&walledAreas(after,c).some(a=>g.stones.every(q=>a.some(r=>r[0]===q[0]&&r[1]===q[1]))));
   if(trapped){facts.trapped=trapped.stones.length;parts.push(`${opp}棋${trapped.stones.length}子被关在${who}棋里面，唯一的气（标“气”）${opp}棋自己下不进去，跑不掉，${who}棋随时能提，这里就成了${who}棋的眼`);trapped.stones.forEach(([x,y])=>marks.push({x,y,label:'死'}));}
@@ -190,7 +190,7 @@ export function explainLesson(lesson,{line}={}){
  }else if(family==='live'){
   const eyes=eyeList(after,P);
   if(eyes.length>=2)summary.push(`${NAME[P]}棋现在有${eyes.length}处分开的眼，两只眼就活了`);
-  steps.at(-1).marks.push(...eyes.flatMap((a,i)=>a.filter(([x,y])=>!after[y][x]).slice(0,1).map(([x,y])=>({x,y,label:i?'乙':'眼'}))));
+  steps.at(-1).marks.push(...eyes.flatMap((a,i)=>a.filter(([x,y])=>!after[y][x]).slice(0,1).map(([x,y])=>({x,y,label:'眼'+(i+1)}))));
  }
  return finish({family,steps,demos,summary});
 }

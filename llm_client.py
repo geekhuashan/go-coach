@@ -163,6 +163,29 @@ def _select(data,keys):
     return {k:data[k] for k in keys if k in data} if isinstance(data,dict) else {}
 
 
+def _teacher_evidence(replay):
+    if not replay:
+        return None
+
+    def describe(steps):
+        items = []
+        for index, step in enumerate(steps, 1):
+            item = {**_select(step, ('move','text','marks','legend')), 'index': index}
+            move = step['move']
+            if move and not move.get('pass'):
+                item['coordinate'] = 'ABCDEFGHJKLMNOPQRST'[move['x']] + str(replay['size']-move['y'])
+            items.append(item)
+        return items
+
+    examples = []
+    for line in replay.get('examples', []):
+        example = _select(line, ('title','description','outcome'))
+        if line['initial_board'] != replay['initial_board']:
+            example['initial_board'] = line['initial_board']
+        examples.append({**example, 'steps': describe(line['steps'])})
+    return {**_select(replay, ('source','initial_board','summary')), 'steps': describe(replay['steps']), 'examples': examples}
+
+
 def explain(state, learning, question=''):
     with _LOCK:
         settings = _read()
@@ -194,6 +217,6 @@ def explain(state, learning, question=''):
         engine_moves.append(item)
     engine['moves'] = engine_moves
     replay = teacher_replay(state)
-    payload = {'teaching_replay': {'source': replay['source'], 'initial_board': replay['initial_board'], 'steps': [{'index': index, 'move': step['move'], 'text': step['text'], 'marks': step['marks']} for index, step in enumerate(replay['steps'], 1)]} if replay else None, 'board':board,'size':len(board),'coordinates':f'左上角 A{len(board)}（{len(board)}路），数组 board[y][x]；列 {"ABCDEFGHJKLMNOPQRST"[:len(board)]} 跳过 I；0空1黑2白', 'to_play':state.get('to_play'), 'last_move':_select(state.get('last_move'),('x','y','color')), 'rule_facts':facts, 'recent_moves':recent_moves, 'last_human_assessment':human_assessment, 'human_color':match.get('human_color') if match.get('human_color') in (1,2) else None, 'engine_estimates':engine, 'learning':{'skills':skills,'independent_attempts':learning.get('independent_attempts',0)}, 'question':question}
+    payload = {'teaching_replay': _teacher_evidence(replay), 'board':board,'size':len(board),'coordinates':f'左上角 A{len(board)}（{len(board)}路），数组 board[y][x]；列 {"ABCDEFGHJKLMNOPQRST"[:len(board)]} 跳过 I；0空1黑2白', 'to_play':state.get('to_play'), 'last_move':_select(state.get('last_move'),('x','y','color')), 'rule_facts':facts, 'recent_moves':recent_moves, 'last_human_assessment':human_assessment, 'human_color':match.get('human_color') if match.get('human_color') in (1,2) else None, 'engine_estimates':engine, 'learning':{'skills':skills,'independent_attempts':learning.get('independent_attempts',0)}, 'question':question}
     text = _request(settings,[{'role':'system','content':TEACHER_REPLAY_PROMPT},{'role':'user','content':json.dumps(payload,ensure_ascii=False)}],3500 if replay else 512)
-    return {**teacher_response(text,replay),'source':'llm','model':settings['model'],'revision':revision}
+    return {**teacher_response(text,replay,question),'source':'llm','model':settings['model'],'revision':revision}

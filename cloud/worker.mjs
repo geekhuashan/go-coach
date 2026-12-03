@@ -3,13 +3,13 @@ import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unava
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
 import {growthFor} from './growth.mjs';
 import {freePlayFor,countArea} from './free-play.mjs';
-import {clone,play,key} from './rules.mjs';
+import {clone,play,key,coord} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
 import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion} from './local-reply.mjs';
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
-import {teacherReplay,teacherResponse,TEACHER_REPLAY_PROMPT} from './teacher-replay.mjs';
+import {teacherReplay,teacherResponse,TEACHER_REPLAY_PROMPT,repairLessonExplanation} from './teacher-replay.mjs';
 import {digest,equal,cookies,authenticated,makeSession,sessionCookie,profileCookie,encrypt,decrypt} from './auth.mjs';
 const enc=new TextEncoder(),MAX_STATE_BYTES=1500000;
 const now=()=>new Date().toISOString();
@@ -101,10 +101,38 @@ async function ratingFor(env,ctx) {
 }
 
 function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,updated_at:row.updated_at};}
+// Old answers are keyed to this exact board. Rebuild the visual examples on read
+// so reopening one doesn't ask the model again or write to the learner's record.
+async function savedTeacherAnswer(env,ctx,row){
+ const saved=parse(row?.record_json);
+ if(!saved||saved.replay?.version>=2)return saved;
+ try{
+  const explanation=await lessonExplanation(env,ctx.hh,ctx.state);
+  const replay=teacherReplay(ctx.state,explanation);
+  if(replay)return {...saved,replay,text:saved.question?saved.text:(replay.summary||saved.text)};
+ }catch{
+  // A legacy position that cannot be replayed should still open with its saved answer.
+ }
+ return saved;
+}
+function teacherEvidence(replay){
+ if(!replay)return undefined;
+ const describe=steps=>steps.map(({move,text,marks,legend},index)=>({
+  index:index+1,move,coordinate:move&&!move.pass?coord(move.x,move.y,replay.size):undefined,text,marks,legend
+ }));
+ return {
+  source:replay.source,summary:replay.summary,initial_board:replay.initial_board,
+  steps:describe(replay.steps),
+  examples:(replay.examples||[]).map(example=>({
+   title:example.title,description:example.description,outcome:example.outcome,
+   initial_board:key(example.initial_board)===key(replay.initial_board)?undefined:example.initial_board,steps:describe(example.steps)
+  }))
+ };
+}
 async function publicContext(env,ctx){const key=await contextKey(ctx.state);const [matches,explanation,rating,growthLessons]=await Promise.all([
  rows(env.DB.prepare('SELECT * FROM matches WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?) ORDER BY updated_at DESC LIMIT 5').bind(ctx.hh,ctx.profileId,ctx.profileId)),
  env.DB.prepare('SELECT record_json FROM llm_explanations WHERE household_id=? AND profile_id=? AND context_key=? ORDER BY id DESC LIMIT 1').bind(ctx.hh,ctx.profileId,key).first(),ratingFor(env,ctx),growthCatalog(env,ctx.hh,ctx.catalog,ctx.evidence)]);
- return {...publicState(ctx.state),sync:ctx.sync,practice_mode:ctx.runs._practice_mode||'recommended',practice_progress:practice(ctx,ctx.state.lesson?.id,ctx.runs._practice_mode||'recommended',true),revision:ctx.revision,profile:ctx.profile,profiles:ctx.profiles,learning:ctx.learning,completed_lesson_ids:ctx.completed||[],growth:growthFor(growthLessons,ctx.evidence,{profileId:ctx.profileId}),recent_attempts:ctx.recent.slice(0,10),recent_matches:matches.map(matchSummary),computer_turn:computerTurn(ctx.state),context_key:key,llm_explanation:parse(explanation?.record_json),rating,engine:engineConfiguration(env,ctx.state)};
+ return {...publicState(ctx.state),sync:ctx.sync,practice_mode:ctx.runs._practice_mode||'recommended',practice_progress:practice(ctx,ctx.state.lesson?.id,ctx.runs._practice_mode||'recommended',true),revision:ctx.revision,profile:ctx.profile,profiles:ctx.profiles,learning:ctx.learning,completed_lesson_ids:ctx.completed||[],growth:growthFor(growthLessons,ctx.evidence,{profileId:ctx.profileId}),recent_attempts:ctx.recent.slice(0,10),recent_matches:matches.map(matchSummary),computer_turn:computerTurn(ctx.state),context_key:key,llm_explanation:await savedTeacherAnswer(env,ctx,explanation),rating,engine:engineConfiguration(env,ctx.state)};
 }
 function guard(){return 'EXISTS(SELECT 1 FROM households WHERE id=? AND op_token=?)';}
 async function commit(env,ctx,build){const token=crypto.randomUUID(),expectedCatalog=snapshotVersion(ctx.catalog),statements=build(token);
@@ -165,7 +193,17 @@ async function resultChanges(env,ctx,state){if(!state.match?.result||ctx.state.m
  return changes;
 }
 // Explanations contain answers, so one is read only for the lesson being answered or explained.
-async function lessonExplanation(env,hh,s){const id=s.mode==='lesson'&&s.lesson?.id;if(!id||id==='custom')return null;try{const row=await env.DB.prepare('SELECT explanation_json FROM lesson_explanations WHERE household_id=? AND lesson_id=? AND version=?').bind(hh,id,EXPLAIN_VERSION).first();return parse(row?.explanation_json)||null;}catch{return null}}
+async function lessonExplanation(env,hh,s){
+ const id=s.mode==='lesson'&&s.lesson?.id;
+ if(!id||id==='custom')return null;
+ let saved=null;
+ try{
+  const row=await env.DB.prepare('SELECT explanation_json FROM lesson_explanations WHERE household_id=? AND lesson_id=? AND version=?')
+   .bind(hh,id,EXPLAIN_VERSION).first();
+  saved=parse(row?.explanation_json);
+  return saved?repairLessonExplanation(s.lesson,saved):null;
+ }catch{return saved;}
+}
 async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!ctx.profiles.some(p=>p.id===a.profile_id))fail('找不到这位学习者。');return json(await publicContext(env,await load(env,request,a.profile_id)),200,{'Set-Cookie':profileCookie(a.profile_id)});}
  if(a.type==='add_profile'){const name=String(a.name||'').trim();if(!name||name.length>30||ctx.profiles.length>=20||ctx.profiles.some(p=>p.name===name))fail('称呼需要1至30字且不能重复，最多20人。');const id='learner-'+crypto.randomUUID().slice(0,12);const ok=await commit(env,ctx,token=>[env.DB.prepare(`INSERT INTO profiles(household_id,id,name,state_json) SELECT ?,?,?,? WHERE ${guard()}`).bind(ctx.hh,id,name,JSON.stringify(lessonState(builtinLessons.find(l=>l.id==='escape-1-1')||builtinLessons[0])),ctx.hh,token)]);if(!ok)return conflict(env,request);return json(await publicContext(env,await load(env,request,id)),200,{'Set-Cookie':profileCookie(id)});}
  if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
@@ -213,9 +251,9 @@ async function llmRoute(env,request,path,a,ctx){let settings=await llmSettings(e
  if(ctx.state.mode==='lesson'&&!ctx.state.lesson_attempted&&ctx.state.lesson?.id){await env.DB.prepare('INSERT OR IGNORE INTO helped_lessons(household_id,profile_id,lesson_id) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM households WHERE id=? AND revision=?)').bind(ctx.hh,ctx.profileId,ctx.state.lesson.id,ctx.hh,ctx.revision).run();}
  const lesson=ctx.state.mode==='lesson'&&ctx.state.lesson?{title:ctx.state.lesson.title,prompt:ctx.state.lesson.prompt,concept:ctx.state.lesson.concept}:undefined,savedExplanation=lesson?await lessonExplanation(env,ctx.hh,ctx.state):null,ex=ctx.state.lesson_attempted?savedExplanation:null;
  const replay=teacherReplay(ctx.state,savedExplanation);
- const key=await contextKey(ctx.state);const payload={lesson,teaching_replay:replay?{source:replay.source,initial_board:replay.initial_board,steps:replay.steps.map((step,index)=>({index:index+1,move:step.move,text:step.text,marks:step.marks}))}:undefined,checked_explanation:ex?{why:ex.why,steps:ex.steps.map(f=>f.text)}:undefined,size:ctx.state.size,board:ctx.state.board,to_play:ctx.state.to_play,recent_moves:ctx.state.moves.slice(-8),rule_facts:ctx.state.assessment,last_human_assessment:ctx.state.last_human_assessment,learning:{skills:ctx.learning.skills,independent_attempts:ctx.learning.independent_attempts},question};
+ const key=await contextKey(ctx.state);const payload={lesson,teaching_replay:teacherEvidence(replay),checked_explanation:ex?{why:ex.why,steps:ex.steps.map(f=>f.text)}:undefined,size:ctx.state.size,board:ctx.state.board,to_play:ctx.state.to_play,recent_moves:ctx.state.moves.slice(-8),rule_facts:ctx.state.assessment,last_human_assessment:ctx.state.last_human_assessment,learning:{skills:ctx.learning.skills,independent_attempts:ctx.learning.independent_attempts},question};
  const content=await callModel(env,settings,[{role:'system',content:TEACHER_REPLAY_PROMPT}, {role:'user',content:JSON.stringify(payload)}],replay?3500:600);
- const answer=teacherResponse(content,replay);
+ const answer=teacherResponse(content,replay,question);
  const record={...answer,source:'llm',model:settings.model,revision:ctx.revision,profile_id:ctx.profileId,context_key:key,question,created_at:now()};await env.DB.prepare('INSERT INTO llm_explanations(household_id,profile_id,context_key,record_json,created_at) VALUES(?,?,?,?,?)').bind(ctx.hh,ctx.profileId,key,JSON.stringify(record),record.created_at).run();const fresh=await load(env,request);return json({...record,stale:fresh.profileId!==ctx.profileId||fresh.revision!==ctx.revision||await contextKey(fresh.state)!==key});
 }
 async function importRoute(env,request,a,ctx){

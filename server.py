@@ -14,6 +14,7 @@ from urllib.parse import urlparse, parse_qs
 from go_rules import group, key, play
 import curriculum
 from free_play import count_area, free_play_for
+from teacher_replay import refresh_teacher_record
 from study_path import study_path, study_progress
 
 ROOT = Path(__file__).resolve().parent
@@ -309,6 +310,8 @@ def public_store(store):
     current_key=context_key(out)
     out['context_key']=current_key
     out['llm_explanation']=next((copy.deepcopy(e) for e in reversed(profile.get('llm_explanations',[])) if e.get('context_key')==current_key),None)
+    if out['llm_explanation']:
+        out['llm_explanation']=refresh_teacher_record(out['llm_explanation'],active_state(store))
     out['practice_mode']=profile.get('practice_mode','recommended')
     out['practice_progress']=practice_progress(profile,(out.get('lesson') or {}).get('id'),True)
     out['computer_turn']=computer_turn(out)

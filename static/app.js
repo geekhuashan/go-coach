@@ -880,58 +880,126 @@ function clearTeacherReplay(){
  const dialog=$('teacher-dialog');
  if(dialog.open)dialog.close();
  $('teacher-board').replaceChildren();
- for(const id of ['teacher-answer','teacher-progress','teacher-move','teacher-reason'])$(id).textContent='';
+ $('teacher-variations').replaceChildren();
+ $('teacher-legend').replaceChildren();
+ for(const id of ['teacher-answer','teacher-progress','teacher-move','teacher-reason','teacher-outcome'])$(id).textContent='';
 }
 function openTeacherReplay(result){
  const replay=result?.replay;
  if(!replay?.steps?.length||!state)return;
- const points=replay.steps.flatMap(step=>[...(step.marks||[]),...(step.move?[step.move]:[])]);
- const bounds=lessonBoardBounds({...state,initial_board:replay.initial_board,board:replay.initial_board,
-  size:replay.size,moves:[],marks:points});
- teacherPlayback={replay,bounds,index:1,playing:false,key:explanationContext(),revision:state.revision};
+ teacherPlayback={replay,example:0,index:1,playing:false,key:explanationContext(),revision:state.revision};
  $('teacher-title').textContent=replay.title||'棋盘讲解';
  $('teacher-answer').textContent=result.text||'';
  $('teacher-summary').hidden=!result.text;
  $('teacher-summary').open=false;
+ const variations=[{title:'这样下'},...(replay.examples||[])];
+ $('teacher-variations').hidden=variations.length<2;
+ $('teacher-variations').replaceChildren(...variations.map((variation,index)=>{
+  const button=textEl('button',variation.title,'secondary');
+  button.type='button';
+  button.onclick=()=>selectTeacherExample(index);
+  return button;
+ }));
  if(!$('teacher-dialog').open)$('teacher-dialog').showModal();
+ selectTeacherExample(0);
+}
+function teacherLine(){
+ const {replay,example}=teacherPlayback;
+ return example===0?replay:replay.examples[example-1];
+}
+function selectTeacherExample(example){
+ clearTimeout(teacherTimer);
+ if(!teacherPlayback)return;
+ teacherPlayback.example=example;
+ teacherPlayback.index=1;
+ teacherPlayback.playing=false;
+ teacherPlayback.original=false;
+ const line=teacherLine(),size=teacherPlayback.replay.size;
+ const points=line.steps.flatMap(step=>[...(step.marks||[]),...(step.move?[step.move]:[])]);
+ teacherPlayback.bounds=lessonBoardBounds({...state,initial_board:line.initial_board,board:line.initial_board,
+  size,moves:[],marks:points});
+ Array.from($('teacher-variations').children).forEach((button,index)=>{
+  button.setAttribute('aria-pressed',String(index===example));
+ });
  renderTeacherStep();
+}
+function renderTeacherLegend(step){
+ const entries=step?.legend?.length?step.legend:[];
+ if(!entries.length){
+  const marks=new Map();
+  for(const mark of step?.marks||[]){
+   const label=mark.label||'标记';
+   if(/^\d+$/.test(label))continue;
+   if(!marks.has(label))marks.set(label,[]);
+   marks.get(label).push(cols[mark.x]+(teacherPlayback.replay.size-mark.y));
+  }
+  for(const [label,points]of marks){
+   entries.push({label,text:label==='气'?'“气”是与棋子上下左右相邻的空点。':points.join('、')+' 的标记。'});
+  }
+ }
+ $('teacher-legend').hidden=!entries.length;
+ $('teacher-legend').replaceChildren(...entries.map(entry=>{
+  const item=document.createElement('li'),label=textEl('strong',entry.label||'标记');
+  const eye=/^眼\d+$/.test(entry.label),mark=eye?step.marks?.find(mark=>mark.label===entry.label):null;
+  const text=mark?cols[mark.x]+(teacherPlayback.replay.size-mark.y):entry.text;
+  if(mark)item.className='eye-marker';
+  item.append(label,document.createTextNode(' '+text));
+  return item;
+ }));
 }
 function renderTeacherStep(){
  clearTimeout(teacherTimer);
  if(!teacherPlayback)return;
- const {replay,bounds,index}=teacherPlayback;
- const step=replay.steps[index-1],move=step?.move,last=index===replay.steps.length;
- const color=move?.color===1?'黑':'白';
+ const line=teacherLine(),{replay,bounds,index,original}=teacherPlayback;
+ const showOriginal=original||index===0;
+ const step=showOriginal?null:line.steps[index-1],move=step?.move,last=index===line.steps.length;
+ const color=move?.color===1?'黑':'白',single=line.steps.length===1;
  const position=move?(move.pass?'停一手':cols[move.x]+(replay.size-move.y)):'';
- $('teacher-progress').textContent=index?'第 '+index+' / '+replay.steps.length+' 步':'摆棋前';
- $('teacher-move').textContent=move?color+'棋 · '+position:index?'看棋形':'起始局面';
- $('teacher-reason').textContent=step?.text||'先看看棋子的位置，再往下走一步。';
- $('teacher-prev').disabled=index===0;
+ $('teacher-outcome').textContent=line.outcome||'';
+ $('teacher-outcome').hidden=!line.outcome||last&&!showOriginal;
+ $('teacher-progress').textContent=showOriginal?'落子前':single?'落子后':'第 '+index+' / '+line.steps.length+' 步';
+ $('teacher-move').textContent=move?color+'棋 · '+position:showOriginal?'先看原来的棋形':'看棋形';
+ $('teacher-reason').textContent=step?.text||line.description||'先看看原来的空点和棋子，再看这一手改变了哪里。';
+ $('teacher-original').textContent=showOriginal?'回到讲解':'看原局';
+ $('teacher-original').setAttribute('aria-pressed',String(showOriginal));
+ $('teacher-prev').hidden=single||showOriginal;
+ $('teacher-next').hidden=single||showOriginal;
+ $('teacher-auto').hidden=single||showOriginal;
+ $('teacher-prev').disabled=index<=1;
  $('teacher-next').disabled=last;
  if(last)teacherPlayback.playing=false;
  $('teacher-auto').textContent=teacherPlayback.playing?'Ⅱ 暂停':last?'↻ 再看一次':'▶ 自动演示';
  $('teacher-auto').setAttribute('aria-pressed',String(teacherPlayback.playing));
- const view={size:replay.size,board:step?.board||replay.initial_board,marks:step?.marks||[]};
+ renderTeacherLegend(step);
+ const view={size:replay.size,board:step?.board||line.initial_board,marks:step?.marks||[]};
  renderBoard({view,bounds,move,index});
  if(teacherPlayback.playing){
-  const delay=index===0?1000:Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
+  const delay=Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
   teacherTimer=setTimeout(()=>{if(teacherPlayback&&$('teacher-dialog').open){teacherPlayback.index++;renderTeacherStep();}},delay);
  }
 }
 function teacherStepBy(delta){
  if(!teacherPlayback)return;
  teacherPlayback.playing=false;
- teacherPlayback.index=Math.max(0,Math.min(teacherPlayback.replay.steps.length,teacherPlayback.index+delta));
+ teacherPlayback.original=false;
+ teacherPlayback.index=Math.max(1,Math.min(teacherLine().steps.length,teacherPlayback.index+delta));
  renderTeacherStep();
 }
 $('llm-replay').onclick=()=>openTeacherReplay(currentExplanation());
+$('teacher-original').onclick=()=>{
+ if(!teacherPlayback)return;
+ teacherPlayback.playing=false;
+ teacherPlayback.original=!teacherPlayback.original;
+ renderTeacherStep();
+};
 $('teacher-prev').onclick=()=>teacherStepBy(-1);
 $('teacher-next').onclick=()=>teacherStepBy(1);
 $('teacher-auto').onclick=()=>{
  if(!teacherPlayback)return;
- const restart=teacherPlayback.index===teacherPlayback.replay.steps.length;
+ const restart=teacherPlayback.index===teacherLine().steps.length;
  teacherPlayback.playing=!teacherPlayback.playing;
- if(restart)teacherPlayback.index=0;
+ teacherPlayback.original=false;
+ if(restart)teacherPlayback.index=1;
  else if(teacherPlayback.playing)teacherPlayback.index++;
  renderTeacherStep();
 };

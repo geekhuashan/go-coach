@@ -425,3 +425,20 @@ test('manual board explanation persists verified frames and counts later success
  const saved=(await request('/api/state')).body;assert.equal(saved.revision,s.revision);assert.deepEqual(saved.board,s.board);assert.deepEqual(saved.llm_explanation.replay,explained.body.replay);
  const answer=await request('/api/action','POST',{type:'play',x:2,y:4,revision:s.revision});assert.equal(answer.status,200);assert.equal(answer.body.recent_attempts[0].assisted,true);assert.equal(answer.body.rating.practice_xp,0);
 });
+
+test('reopening a saved v1 answer upgrades its board examples without writing or requesting the model',async t=>{
+ const {request,env}=await session();
+ const initial=(await request('/api/state')).body;
+ const legacy={profile_id:initial.profile.id,revision:initial.revision,context_key:initial.context_key,text:'以前的回答',replay:{version:1}};
+ const sql=env.DB.db;
+ sql.prepare('INSERT INTO llm_explanations(household_id,profile_id,context_key,record_json,created_at) VALUES(?,?,?,?,?)')
+  .run('test-home',initial.profile.id,initial.context_key,JSON.stringify(legacy),new Date().toISOString());
+ t.mock.method(globalThis,'fetch',()=>assert.fail('Reopening an answer must not call the model'));
+ const {body:current,status}=await request('/api/state');
+ assert.equal(status,200);
+ assert.equal(current.llm_explanation.replay.version,2);
+ assert.ok(current.llm_explanation.replay.steps.length);
+ assert.deepEqual(current.board,initial.board);
+ assert.equal(current.revision,initial.revision);
+ assert.deepEqual(JSON.parse(sql.prepare('SELECT record_json FROM llm_explanations').get().record_json),legacy);
+});
