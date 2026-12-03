@@ -13,7 +13,7 @@ document.querySelectorAll('[data-open-view]').forEach(button=>button.addEventLis
 function closeDrawers(){stopTeachingPlayback();[...document.querySelectorAll('.app-drawer[open]')].reverse().forEach(dialog=>dialog.close());}
 function openDrawer(id){closeDrawers();$(id).showModal();document.body.classList.add('drawer-open');}
 $('open-menu').onclick=()=>openDrawer('menu-drawer');
-$('open-coach').onclick=()=>{if($('open-coach').dataset.aiReady==='true')$('explain-panel').open=true;else if(state?.mode==='lesson'&&state.lesson_attempted)$('lesson-videos').open=true;openDrawer('coach-drawer');};
+$('open-coach').onclick=()=>{if($('open-coach').dataset.aiReady==='true'||llmSettings.enabled)$('explain-panel').open=true;else if(state?.mode==='lesson'&&state.lesson_attempted)$('lesson-videos').open=true;openDrawer('coach-drawer');};
 document.querySelectorAll('[data-close-dialog]').forEach(button=>button.onclick=()=>{if(button.dataset.closeDialog==='video-player-dialog')stopTeachingPlayback();$(button.dataset.closeDialog).close();});
 document.querySelectorAll('.app-drawer').forEach(dialog=>{
  dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();});
@@ -38,6 +38,7 @@ let matchGrowthReceipt=null;
 let selectedMode='lesson', selectionPending=false, aiAttemptKey=null, aiFailedKey=null;
 let llmSettings={enabled:false},llmBusy=false,llmAutoSeen=new Set(),llmResult=null,llmError=null,llmSettingsBusy=false;
 let llmRequest=null,llmAutoTimer=null;
+let teacherPlayback=null,teacherTimer=null;
 const svgNS = 'http://www.w3.org/2000/svg';
 function svg(tag, attrs={}, text='') { const el=document.createElementNS(svgNS,tag); Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v)); if(text)el.textContent=text;return el; }
 function toast(text){([...document.querySelectorAll('.app-drawer[open]')].at(-1)||document.body).append($('toast'));$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4200)}
@@ -143,7 +144,7 @@ async function lightSync(){
  })();
  pending.epoch=epoch;syncRequest=pending;try{return await pending;}finally{if(syncRequest===pending)syncRequest=null;}
 }
-function clearPrivateUI(){matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;libraryOpenKey=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
+function clearPrivateUI(){clearTeacherReplay();matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;libraryOpenKey=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
 function lockSession(){authEpoch++;authenticated=false;resetSessionRecovery();refresh.renderPending=false;clearTimeout(pollTimer);clearPrivateUI();$('login-panel').hidden=false;$('logout').hidden=true;navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_PRIVATE_CACHE'});}
 function schedulePoll(){clearTimeout(pollTimer);const epoch=authEpoch;if(authenticated&&!document.hidden)pollTimer=setTimeout(async()=>{if(epoch!==authEpoch||document.hidden)return;if(!busy)await lightSync();if(epoch===authEpoch)schedulePoll()},Math.max(12000,syncRetryAt-Date.now()));}
 function setState(next,{inspectionAck=false,growthAction=null}={}){
@@ -495,41 +496,58 @@ function lessonBoardBounds(s){
  if(Math.max(maxX-minX,maxY-minY)>=size-1)return null;
  return {minX,maxX,minY,maxY};
 }
-function renderBoard(){
- const view=typeof boardView==='function'?boardView():state;
- const root=$('board'),size=view.size||9;
- const focusKey=JSON.stringify([view.profile?.id,view.lesson?.id,size,view.initial_board]);
- if(focusKey!==boardFocusKey){boardFocusKey=focusKey;boardFocusFull=false;}
- const proposed=lessonBoardBounds(view),focused=!!proposed&&!boardFocusFull;
- const optimisticMove=actionRequest?.move?.revision===view.revision&&actionRequest.move.profileId===view.profile?.id?actionRequest.move:null;
- const renderKey=JSON.stringify([typeof sandbox!=='undefined'&&!!sandbox,typeof sandbox!=='undefined'&&!!sandbox?.busy,view.to_play,focusKey,view.board,view.last_move,view.marks,inspection,pendingMove,optimisticMove,selectedPoints,boardZoom,focused,proposed]);
- if(renderKey===boardRenderKey&&root.childElementCount)return;
- boardRenderKey=renderKey;
- const {minX,maxX,minY,maxY}=focused?proposed:{minX:0,maxX:size-1,minY:0,maxY:size-1};
+function renderBoard(preview=null){
+ const view=preview?.view||(typeof boardView==='function'?boardView():state);
+ const root=preview?$('teacher-board'):$('board'),size=view.size||9;
+ let focused=false,bounds=null,optimisticMove=null;
+ if(preview){
+  bounds=preview.bounds;
+  focused=!!bounds;
+ }else{
+  const focusKey=JSON.stringify([view.profile?.id,view.lesson?.id,size,view.initial_board]);
+  if(focusKey!==boardFocusKey){boardFocusKey=focusKey;boardFocusFull=false;}
+  const proposed=lessonBoardBounds(view);focused=!!proposed&&!boardFocusFull;
+  optimisticMove=actionRequest?.move?.revision===view.revision&&actionRequest.move.profileId===view.profile?.id?actionRequest.move:null;
+  const renderKey=JSON.stringify([typeof sandbox!=='undefined'&&!!sandbox,typeof sandbox!=='undefined'&&!!sandbox?.busy,view.to_play,focusKey,view.board,view.last_move,view.marks,inspection,pendingMove,optimisticMove,selectedPoints,boardZoom,focused,proposed]);
+  if(renderKey===boardRenderKey&&root.childElementCount)return;
+  boardRenderKey=renderKey;
+  const focusButton=$('board-focus');focusButton.hidden=!proposed;focusButton.textContent=focused?'查看全盘':'放大棋题局部';focusButton.setAttribute('aria-pressed',String(focused));focusButton.onclick=()=>{boardFocusFull=!boardFocusFull;renderBoard()};
+  const {minX,minY,maxX,maxY}=proposed||{};
+  const note=$('board-focus-note');note.hidden=!focused;note.textContent=focused?`当前显示 ${cols[minX]}${size-minY} 至 ${cols[maxX]}${size-maxY} 的局部，仍是 ${size} 路棋盘。虚线外仍有棋盘，虚线不是棋盘边缘。`:'';
+  $('board-zoom').hidden=size!==19||focused;document.querySelector('.board-shell').classList.toggle('board-focused',focused);document.querySelector('.board-shell').classList.toggle('board-zoomed',size===19&&boardZoom&&!focused);
+  bounds=focused?proposed:null;
+ }
+ const {minX,maxX,minY,maxY}=bounds||{minX:0,maxX:size-1,minY:0,maxY:size-1};
  const width=maxX-minX,height=maxY-minY,step=432/Math.max(width,height);
  const startX=54+(432-width*step)/2,startY=54+(432-height*step)/2;
  const atX=x=>startX+(x-minX)*step,atY=y=>startY+(y-minY)*step;
- const focusButton=$('board-focus');focusButton.hidden=!proposed;focusButton.textContent=focused?'查看全盘':'放大棋题局部';focusButton.setAttribute('aria-pressed',String(focused));focusButton.onclick=()=>{boardFocusFull=!boardFocusFull;renderBoard()};
- const note=$('board-focus-note');note.hidden=!focused;note.textContent=focused?`当前显示 ${cols[minX]}${size-minY} 至 ${cols[maxX]}${size-maxY} 的局部，仍是 ${size} 路棋盘。虚线外仍有棋盘，虚线不是棋盘边缘。`:'';
- $('board-zoom').hidden=size!==19||focused;document.querySelector('.board-shell').classList.toggle('board-focused',focused);document.querySelector('.board-shell').classList.toggle('board-zoomed',size===19&&boardZoom&&!focused);
- root.setAttribute('aria-label',`${size} 路围棋棋盘`);root.dataset.focused=String(focused);root.dataset.visibleBounds=[minX,minY,maxX,maxY].join(',');if(focused)root.setAttribute('aria-describedby','board-focus-note');else root.removeAttribute('aria-describedby');
+ root.setAttribute('aria-label',`${size} 路围棋棋盘`);root.dataset.focused=String(focused);root.dataset.visibleBounds=[minX,minY,maxX,maxY].join(',');if(focused&&!preview)root.setAttribute('aria-describedby','board-focus-note');else root.removeAttribute('aria-describedby');
  root.replaceChildren();const defs=svg('defs');
- for(const [id,c1,c2]of[['blackStone','#48504a','#151c19'],['whiteStone','#fffefa','#d7d8cc']]){const g=svg('radialGradient',{id,cx:'33%',cy:'26%',r:'75%'});g.append(svg('stop',{offset:'0%','stop-color':c1}),svg('stop',{offset:'100%','stop-color':c2}));defs.append(g)}root.append(defs);
+ for(const [id,c1,c2]of[['blackStone','#48504a','#151c19'],['whiteStone','#fffefa','#d7d8cc']]){const g=svg('radialGradient',{id:preview?'teacher-'+id:id,cx:'33%',cy:'26%',r:'75%'});g.append(svg('stop',{offset:'0%','stop-color':c1}),svg('stop',{offset:'100%','stop-color':c2}));defs.append(g)}root.append(defs);
  const left=atX(minX)-(minX>0?step*.3:0),right=atX(maxX)+(maxX<size-1?step*.3:0),top=atY(minY)-(minY>0?step*.3:0),bottom=atY(maxY)+(maxY<size-1?step*.3:0);
  for(let y=minY;y<=maxY;y++){root.append(svg('line',{x1:left,y1:atY(y),x2:right,y2:atY(y),class:'board-line'+(y===0||y===size-1?' board-real-edge':'')}));for(const x of [atX(minX)-30,atX(maxX)+30])root.append(svg('text',{x,y:atY(y),class:'coord'},String(size-y)));}
  for(let x=minX;x<=maxX;x++){root.append(svg('line',{x1:atX(x),y1:top,x2:atX(x),y2:bottom,class:'board-line'+(x===0||x===size-1?' board-real-edge':'')}));for(const y of [atY(minY)-30,atY(maxY)+30])root.append(svg('text',{x:atX(x),y,class:'coord'},cols[x]));}
  if(focused){for(const [show,x1,y1,x2,y2]of[[minX>0,left,top,left,bottom],[maxX<size-1,right,top,right,bottom],[minY>0,left,top,right,top],[maxY<size-1,left,bottom,right,bottom]])if(show)root.append(svg('line',{x1,y1,x2,y2,class:'board-crop-boundary'}));}
  for(const [x,y]of(size===19?[3,9,15].flatMap(x=>[3,9,15].map(y=>[x,y])):[[2,2],[6,2],[4,4],[2,6],[6,6]]))if(x>=minX&&x<=maxX&&y>=minY&&y<=maxY)root.append(svg('circle',{cx:atX(x),cy:atY(y),r:Math.min(3.1,step*.09),fill:'#6c583c'}));
  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
-  const color=view.board[y][x],cx=atX(x),cy=atY(y),g=svg('g',{class:'intersection',role:view.lesson?.interaction==='choose_answer'?'img':'button',tabindex:view.lesson?.interaction==='choose_answer'?'-1':'0','aria-label':`${cols[x]}${size-y} ${color===1?'黑子':color===2?'白子':'空位'}`});
+  const color=view.board[y][x],cx=atX(x),cy=atY(y),g=svg('g',{class:'intersection',role:preview||view.lesson?.interaction==='choose_answer'?'img':'button',tabindex:preview||view.lesson?.interaction==='choose_answer'?'-1':'0','aria-label':`${cols[x]}${size-y} ${color===1?'黑子':color===2?'白子':'空位'}`});
   g.append(svg('rect',{x:cx-step/2,y:cy-step/2,width:step,height:step,fill:'transparent',rx:7,class:'hit'}));
-  if(color){g.append(svg('ellipse',{cx:cx+1,cy:cy+3,rx:step*.445,ry:step*.43,fill:'#5c48243a'}),svg('circle',{cx,cy,r:step*.435,fill:`url(#${color===1?'blackStone':'whiteStone'})`,stroke:color===1?'#1c2620':'#b7b6a4','stroke-width':.6}));if(view.last_move?.x===x&&view.last_move?.y===y)g.append(svg('circle',{cx,cy,r:Math.min(5,step*.13),fill:'none',stroke:color===1?'#f1e7cc':'#526957','stroke-width':2}));}
-  if(inspection?.stones?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:step*.46,fill:'none',stroke:'#58896d','stroke-width':3}));
-  if(inspection?.liberties?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:Math.min(9,step*.2),fill:'#f4fbdb',stroke:'#597a42','stroke-width':2}));
-  if(pendingMove?.x===x&&pendingMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.4,fill:view.to_play===1?'#253b34':'#fffdf7',opacity:.55,stroke:'#b7853c','stroke-width':2,'stroke-dasharray':'3 2'}));
-  if(!color&&optimisticMove?.x===x&&optimisticMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.435,fill:`url(#${optimisticMove.color===1?'blackStone':'whiteStone'})`,opacity:.65,stroke:'#b7853c','stroke-width':2,class:'optimistic-stone'}));
-  if(selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
-  const mark=view.marks?.find(m=>m.x===x&&m.y===y);if(mark&&!(mark.label==='气'&&inspection)){g.append(svg('circle',{cx,cy,r:Math.min(16,step*.32),fill:color?'#b7853cd9':'#f4eee0e8',stroke:'#a17635','stroke-width':2}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));}
+  if(color){g.append(svg('ellipse',{cx:cx+1,cy:cy+3,rx:step*.445,ry:step*.43,fill:'#5c48243a'}),svg('circle',{cx,cy,r:step*.435,fill:`url(#${preview?'teacher-':''}${color===1?'blackStone':'whiteStone'})`,stroke:color===1?'#1c2620':'#b7b6a4','stroke-width':.6}));if(view.last_move?.x===x&&view.last_move?.y===y)g.append(svg('circle',{cx,cy,r:Math.min(5,step*.13),fill:'none',stroke:color===1?'#f1e7cc':'#526957','stroke-width':2}));}
+  if(!preview){
+   if(inspection?.stones?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:step*.46,fill:'none',stroke:'#58896d','stroke-width':3}));
+   if(inspection?.liberties?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:Math.min(9,step*.2),fill:'#f4fbdb',stroke:'#597a42','stroke-width':2}));
+   if(pendingMove?.x===x&&pendingMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.4,fill:view.to_play===1?'#253b34':'#fffdf7',opacity:.55,stroke:'#b7853c','stroke-width':2,'stroke-dasharray':'3 2'}));
+   if(!color&&optimisticMove?.x===x&&optimisticMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.435,fill:`url(#${optimisticMove.color===1?'blackStone':'whiteStone'})`,opacity:.65,stroke:'#b7853c','stroke-width':2,class:'optimistic-stone'}));
+   if(selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
+  }
+  const mark=view.marks?.find(m=>m.x===x&&m.y===y);if(mark&&!(preview?.move?.x===x&&preview.move.y===y)&&!(mark.label==='气'&&inspection&&!preview)){g.append(svg('circle',{cx,cy,r:Math.min(16,step*.32),fill:color?'#b7853cd9':'#f4eee0e8',stroke:'#a17635','stroke-width':2}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));}
+  if(preview){
+   if(preview.move?.x===x&&preview.move?.y===y){
+    g.append(svg('circle',{cx,cy,r:step*.35,fill:color===1?'#243c36':'#fffdf7',stroke:'#bf8839','stroke-width':2}),
+     svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color===1?'white':'#243c36','font-size':step*.44,'font-weight':700},String(preview.index)));
+   }
+   root.append(g);continue;
+  }
   const onClick=()=>{
    if(typeof sandbox!=='undefined'&&sandbox){if(color)inspectLocal(x,y);else if(sandbox.busy)toast('电脑正在算杀招，请稍候…');else sandboxPlay(x,y);return;}
    if(view.lesson?.interaction==='choose_answer')return;
@@ -818,11 +836,16 @@ function cancelExplanation(){
  const previous=llmRequest;if(!previous)return;
  llmRequest=null;llmBusy=false;llmAutoSeen.delete(previous.key);previous.controller.abort();
 }
+function currentExplanation(){
+ const saved=state.llm_explanation;
+ return llmResult?.profile_id===state.profile?.id&&llmResult.revision===state.revision?llmResult:saved?.profile_id===state.profile?.id&&!saved.stale?saved:null;
+}
 function renderLLM(){
  if(!state)return;
- const saved=state.llm_explanation;
- const result=llmResult?.profile_id===state.profile?.id&&llmResult.revision===state.revision?llmResult:saved?.profile_id===state.profile?.id&&!saved.stale?saved:null;
- $('explain-panel').hidden=!llmSettings.enabled;
+ const result=currentExplanation();
+ if(teacherPlayback&&(teacherPlayback.key!==explanationContext()||teacherPlayback.revision!==state.revision))clearTeacherReplay();
+ $('llm-replay').hidden=!result?.replay?.steps?.length;
+ $('explain-panel').hidden=!llmSettings.enabled&&!result;
  $('explain-indicator').textContent=llmBusy?'正在讲解…':result?'有讲解，展开看':llmError?'讲解未完成':llmSettings.enabled?'可提问':'未启用';
  $('llm-mode').textContent=llmSettings.enabled?`已启用 · ${llmSettings.model||'语言模型'}`:'本地反馈模式';
  $('llm-answer').textContent=result?.text||(llmSettings.enabled?'点击“请老师讲解”才会请求 AI。可以留空讲解当前棋局，也可以输入问题。':'尚未启用语言模型。你可以继续做题，使用本地规则反馈。');
@@ -842,14 +865,82 @@ async function explainCurrent(question){
  const current={key,revision,controller:new AbortController()};llmRequest=current;
  llmAutoSeen.add(key);llmBusy=true;llmError=null;renderLLM();
  try{
-  const result=await request('/api/llm/explain',{method:'POST',body:JSON.stringify({revision,trigger:'manual',...(question?{question}:{})}),timeoutMs:45000,signal:current.controller.signal});
-  if(llmRequest===current&&state&&!result.stale&&explanationContext()===key&&state.revision===revision&&result.revision===revision&&result.profile_id===profile_id){llmResult=result;$('llm-question').value=''}
+  const result=await request('/api/llm/explain',{method:'POST',body:JSON.stringify({revision,trigger:'manual',...(question?{question}:{})}),timeoutMs:70000,signal:current.controller.signal});
+  if(llmRequest===current&&state&&!result.stale&&explanationContext()===key&&state.revision===revision&&result.revision===revision&&result.profile_id===profile_id){llmResult=result;$('llm-question').value='';
+   if(result.replay?.steps?.length&&$('coach-drawer').open&&$('explain-panel').open)openTeacherReplay(result);}
  }catch(error){
   if(!error.cancelled&&llmRequest===current&&state&&explanationContext()===key&&state.revision===revision)llmError={revision,profile_id,message:error.status===400?error.message:'这次模型讲解暂时没有完成，请重试。'};
  }finally{
   if(llmRequest===current){llmRequest=null;llmBusy=false;renderLLM()}
  }
 }
+function clearTeacherReplay(){
+ clearTimeout(teacherTimer);
+ teacherPlayback=null;
+ const dialog=$('teacher-dialog');
+ if(dialog.open)dialog.close();
+ $('teacher-board').replaceChildren();
+ for(const id of ['teacher-answer','teacher-progress','teacher-move','teacher-reason'])$(id).textContent='';
+}
+function openTeacherReplay(result){
+ const replay=result?.replay;
+ if(!replay?.steps?.length||!state)return;
+ const points=replay.steps.flatMap(step=>[...(step.marks||[]),...(step.move?[step.move]:[])]);
+ const bounds=lessonBoardBounds({...state,initial_board:replay.initial_board,board:replay.initial_board,
+  size:replay.size,moves:[],marks:points});
+ teacherPlayback={replay,bounds,index:1,playing:false,key:explanationContext(),revision:state.revision};
+ $('teacher-title').textContent=replay.title||'棋盘讲解';
+ $('teacher-answer').textContent=result.text||'';
+ $('teacher-summary').hidden=!result.text;
+ $('teacher-summary').open=false;
+ if(!$('teacher-dialog').open)$('teacher-dialog').showModal();
+ renderTeacherStep();
+}
+function renderTeacherStep(){
+ clearTimeout(teacherTimer);
+ if(!teacherPlayback)return;
+ const {replay,bounds,index}=teacherPlayback;
+ const step=replay.steps[index-1],move=step?.move,last=index===replay.steps.length;
+ const color=move?.color===1?'黑':'白';
+ const position=move?(move.pass?'停一手':cols[move.x]+(replay.size-move.y)):'';
+ $('teacher-progress').textContent=index?'第 '+index+' / '+replay.steps.length+' 步':'摆棋前';
+ $('teacher-move').textContent=move?color+'棋 · '+position:index?'看棋形':'起始局面';
+ $('teacher-reason').textContent=step?.text||'先看看棋子的位置，再往下走一步。';
+ $('teacher-prev').disabled=index===0;
+ $('teacher-next').disabled=last;
+ if(last)teacherPlayback.playing=false;
+ $('teacher-auto').textContent=teacherPlayback.playing?'Ⅱ 暂停':last?'↻ 再看一次':'▶ 自动演示';
+ $('teacher-auto').setAttribute('aria-pressed',String(teacherPlayback.playing));
+ const view={size:replay.size,board:step?.board||replay.initial_board,marks:step?.marks||[]};
+ renderBoard({view,bounds,move,index});
+ if(teacherPlayback.playing){
+  const delay=index===0?1000:Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
+  teacherTimer=setTimeout(()=>{if(teacherPlayback&&$('teacher-dialog').open){teacherPlayback.index++;renderTeacherStep();}},delay);
+ }
+}
+function teacherStepBy(delta){
+ if(!teacherPlayback)return;
+ teacherPlayback.playing=false;
+ teacherPlayback.index=Math.max(0,Math.min(teacherPlayback.replay.steps.length,teacherPlayback.index+delta));
+ renderTeacherStep();
+}
+$('llm-replay').onclick=()=>openTeacherReplay(currentExplanation());
+$('teacher-prev').onclick=()=>teacherStepBy(-1);
+$('teacher-next').onclick=()=>teacherStepBy(1);
+$('teacher-auto').onclick=()=>{
+ if(!teacherPlayback)return;
+ const restart=teacherPlayback.index===teacherPlayback.replay.steps.length;
+ teacherPlayback.playing=!teacherPlayback.playing;
+ if(restart)teacherPlayback.index=0;
+ else if(teacherPlayback.playing)teacherPlayback.index++;
+ renderTeacherStep();
+};
+$('teacher-dialog').addEventListener('close',()=>{if(!$('teacher-dialog').open)clearTeacherReplay();});
+$('teacher-summary').addEventListener('toggle',()=>{
+ if($('teacher-summary').open&&teacherPlayback?.playing)teacherStepBy(0);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&teacherPlayback?.playing)teacherStepBy(0);});
+
 function fillLLMSettings(){
  $('llm-base').value=llmSettings.base_url||'';$('llm-model').value=llmSettings.model||'';$('llm-enabled').checked=!!llmSettings.enabled;
  $('llm-key').value='';$('llm-key-status').textContent=llmSettings.has_api_key?'已保存密钥，留空可保留；更换服务地址后需重新填写。':'尚未保存 API Key。';renderLLM();
@@ -1051,11 +1142,10 @@ function renderBoardChrome(){
  $('current-mode').textContent=state.mode==='lesson'?(practiceNames[state.practice_mode]||'智能推荐'):state.match?.mode==='human_ai'?'人机对弈':state.match?.mode==='two_player'?'双人对弈':'自由对弈';
  renderFinishedMatch();
  const hasFeedback=!$('inline-assessment').hidden;
- const saved=state.llm_explanation;
- const aiReady=!!(llmResult?.profile_id===state.profile?.id&&llmResult.revision===state.revision?llmResult:saved?.profile_id===state.profile?.id&&!saved.stale?saved:null);
+ const aiReady=!!currentExplanation();
  $('open-coach').dataset.aiReady=String(aiReady);
- const drawer=state.mode!=='lesson'?(hasFeedback?'讲解 · 有反馈':'讲解'):!state.lesson_attempted?'提示':llmSettings.enabled?'问老师':'看视频';
- $('coach-title').textContent={'提示':'提示与视频','问老师':'视频与提问','看视频':'视频讲解'}[drawer]||'这一手的讲解';
+ const drawer=state.mode!=='lesson'?(hasFeedback?'讲解 · 有反馈':'讲解'):llmSettings.enabled?'问老师':!state.lesson_attempted?'提示':'看视频';
+ $('coach-title').textContent={'提示':'提示与视频','问老师':'问问围棋老师','看视频':'视频讲解'}[drawer]||'这一手的讲解';
  $('open-coach').textContent=aiReady?'老师讲解已就绪':llmBusy?'老师讲解中…':drawer;
  $('open-coach').classList.toggle('has-feedback',aiReady||state.mode!=='lesson'&&hasFeedback);
  $('open-coach').setAttribute('aria-label',aiReady?'老师讲解已就绪':`打开${$('coach-title').textContent}`);

@@ -859,6 +859,16 @@ class Handler(SimpleHTTPRequestHandler):
                 question=action.get('question','')
                 if not isinstance(question,str) or len(question)>2000:raise ValueError('问题格式无效。')
                 import llm_client
+                if candidate['mode']=='lesson' and not candidate.get('lesson_attempted') and candidate.get('lesson') and llm_client.settings_public().get('enabled'):
+                    with LOCK:
+                        updated=copy.deepcopy(STORE)
+                        profile=updated['profiles'][profile_id]
+                        helped=profile.setdefault('helped_lesson_ids',[])
+                        if candidate['lesson']['id'] not in helped:helped.append(candidate['lesson']['id'])
+                        if context_key(profile['state'])==context_key(candidate):profile['state']['assisted']=True
+                        save(updated)
+                        STORE=updated
+                        STATE=active_state(STORE)
                 if candidate['mode']=='free' and llm_client.settings_public().get('enabled'):
                     try:
                         import engine
@@ -868,6 +878,7 @@ class Handler(SimpleHTTPRequestHandler):
                         pass
                 result=llm_client.explain(candidate,learning,question)
                 record={'revision':candidate['revision'],'profile_id':profile_id,'question':question,'text':str(result['text']),'model':str(result.get('model','')),'source':'llm','created_at':now(),'context_key':context_key(candidate)}
+                if isinstance(result.get('replay'),dict):record['replay']=result['replay']
                 with LOCK:
                     updated=copy.deepcopy(STORE)
                     updated['profiles'][profile_id].setdefault('llm_explanations',[]).append(record)

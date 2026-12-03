@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261202-free-play-8",
-  "sha256": "a028adfe96662e911a22990037d024d8806b16da8229f19e9e96c57c60a53b68"
+  "v": "20261203-board-teacher-3",
+  "sha256": "320248ac09e4292b7dec20c1216f8fc97f60ea4ea9d1c2168cba171d2254f7de"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261202-free-play-8",
-  "sha256": "7de351234ca0f436344f411a9bf9ec9394bf788e86ba5961eb57239e066a8159"
+  "v": "20261203-board-teacher-3",
+  "sha256": "9195bd13251392148e6b6084b26758a92817e3f5de690eff16446217fb243fe0"
  }
 }

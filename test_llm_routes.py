@@ -42,6 +42,21 @@ class LLMRoutesTest(unittest.TestCase):
         server.STORE=server.load_store();server.STATE=server.active_state(server.STORE)
         code,history=self.request('GET','/api/history?profile_id=parent')
         self.assertEqual(history['llm_explanations'][0]['question'],'为什么要连起来？')
+    def test_board_explanation_persists_and_marks_unanswered_lesson_assisted(self):
+        from teacher_replay import teacher_replay
+        self.client.settings_public.return_value['enabled']=True
+        initial=self.state()
+        replay=teacher_replay(server.STATE)
+        self.client.explain.return_value.update(replay=replay)
+        code,result=self.request('POST','/api/llm/explain',{'revision':initial['revision']})
+        self.assertEqual(code,200)
+        self.assertEqual(result['replay'],replay)
+        state=self.state()
+        self.assertEqual(state['revision'],initial['revision'])
+        self.assertEqual(state['board'],initial['board'])
+        self.assertEqual(state['llm_explanation']['replay'],replay)
+        self.assertTrue(state['assisted'])
+        self.assertIn(initial['lesson']['id'],server.STORE['profiles']['parent']['helped_lesson_ids'])
     def test_slow_explanation_stays_with_original_profile(self):
         entered=threading.Event();release=threading.Event();results=[]
         def slow(*args):

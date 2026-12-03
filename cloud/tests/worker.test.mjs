@@ -415,3 +415,13 @@ test('area-result migration keeps verified completed games and rejects inconsist
   assert.equal((await item.request('/api/state')).body.revision,start.revision);
  }
 });
+
+test('manual board explanation persists verified frames and counts later success as assisted',async t=>{
+ const {request}=await session();let s=(await request('/api/state')).body;
+ await request('/api/llm/settings','POST',{revision:s.revision,base_url:'https://model.example/v1',model:'example',api_key:'EXAMPLE_ONLY',enabled:true});
+ s=(await request('/api/state')).body;
+ let sent;t.mock.method(globalThis,'fetch',async(url,init)=>{sent=JSON.parse(JSON.parse(init.body).messages[1].content);return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({text:'向外长，让黑棋增加气。',steps:[{index:1,text:'沿着最后一口气向外长，黑棋就有更多气。'}]})}}]}));});
+ const explained=await request('/api/llm/explain','POST',{revision:s.revision,trigger:'manual'});assert.equal(explained.status,200);assert.equal(explained.body.replay.source,'rules');assert.equal(sent.teaching_replay.steps[0].index,1);assert.match(explained.body.replay.steps[0].text,/向外长/);
+ const saved=(await request('/api/state')).body;assert.equal(saved.revision,s.revision);assert.deepEqual(saved.board,s.board);assert.deepEqual(saved.llm_explanation.replay,explained.body.replay);
+ const answer=await request('/api/action','POST',{type:'play',x:2,y:4,revision:s.revision});assert.equal(answer.status,200);assert.equal(answer.body.recent_attempts[0].assisted,true);assert.equal(answer.body.rating.practice_xp,0);
+});

@@ -259,3 +259,26 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
 @media(min-width:900px){.play-launcher[data-play-mode=lesson]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.play-launcher[data-play-mode=lesson] .practice-controls{margin:0;max-width:360px}.play-launcher .primary-modes{max-width:360px}}
 
 .finished-match #inline-assessment{white-space:normal}.finished-match .inline-assessment-detail{display:block;margin-top:6px;font-size:12px;line-height:1.6}
+
+#teacher-dialog{width:min(880px,96vw);max-width:96vw;height:fit-content;max-height:94vh;max-height:94dvh;inset:0;margin:auto;padding:0 20px 20px;border-radius:18px;overflow:auto}
+.teacher-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(200px,.8fr);gap:22px;align-items:start}
+.teacher-board{border:1px solid #b39764;background:#e6c78e;border-radius:12px;overflow:hidden}
+#teacher-board{display:block;width:100%;height:auto;pointer-events:none}
+.teacher-notes{min-width:0}
+#teacher-progress{color:var(--muted);font-size:13px}
+#teacher-move{font-size:21px;margin:5px 0 8px}
+#teacher-reason,#teacher-answer{line-height:1.7;font-size:16px;margin:0 0 13px;white-space:pre-line;overflow-wrap:anywhere}
+.teacher-controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.teacher-controls button{min-height:44px}
+#teacher-summary{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+#teacher-summary summary{cursor:pointer;padding:6px 0;color:var(--green)}
+#llm-replay{margin-top:8px}
+@media(max-width:640px) and (orientation:portrait){
+ #teacher-dialog{padding:0 12px 14px}
+ .teacher-layout{grid-template-columns:1fr;gap:12px}
+ .teacher-board{width:min(100%,48vh);width:min(100%,48dvh);margin:auto}
+ #teacher-move{font-size:18px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .teacher-board{max-width:70vh}
+}
