@@ -62,7 +62,7 @@ test('level-up feedback requires a newly confirmed award in this profile and gam
 test('a finished game keeps one next-game action and replaces move feedback with confirmed scoring',()=>{
  const data=state();data.ended=true;data.match.result={winner:'white',reason:'area_confirmed',score:{black_total:33,white_total:43.5,komi:7.5}};
  const {context,elements}=client(data);
- vm.runInContext(code('renderFinishedMatch'),context);
+ vm.runInContext(code('aiSettlementText')+code('renderFinishedMatch'),context);
  context.renderPlayLauncher();assert.equal(elements.get('match-settings').hidden,true);
  context.renderMatchGrowth();assert.equal(elements.get('match-growth-summary').children.filter(node=>node.textContent==='再下一局').length,1);
  context.renderFinishedMatch();assert.match(text(elements.get('inline-assessment')),/白方胜.*数子确认.*43.5/);assert.equal(elements.get('inspection').textContent,'');

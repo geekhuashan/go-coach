@@ -266,7 +266,7 @@ function renderMoveReview(assessment){
 }
 function renderActionStatus(){
  if(inspection||pendingInspectionHelp.has(inspectionHelpKey(state)))renderInspectionText();
- const reviewing=busy&&state?.mode==='lesson'&&busyAction==='review_move',submitting=busy&&['submit_selection','submit_answer'].includes(busyAction),thinking=busy&&(busyAction==='ai_move'||busyAction==='play'&&actionRequest?.reply&&state.engine?.available&&(state.match?.mode==='human_ai'||state.mode==='lesson'));
+ const reviewing=busy&&state?.mode==='lesson'&&busyAction==='review_move',submitting=busy&&['submit_selection','submit_answer'].includes(busyAction),thinking=busy&&(busyAction==='ai_move'||busyAction==='play'&&actionRequest?.reply&&computerAvailable()&&(state.match?.mode==='human_ai'||state.mode==='lesson'));
  const thinkingText=state.mode==='lesson'?'陪练思考中…':'电脑思考中…';
  $('board-action-status').hidden=!reviewing&&!submitting&&!thinking&&!writeRecovery;
  $('board-action-status').textContent=writeRecovery?'正在确认上次操作是否已保存…':thinking?thinkingText:reviewing?'正在重新复核…':submitting?'正在核对选择…':'';
@@ -647,7 +647,8 @@ $('lesson-import-form').onsubmit=async e=>{
  finally{busy=false;$('import-lesson').disabled=false;}
 };
 function computerKey(){return state?.computer_turn?`${state.profile?.id||'profile'}:${state.match?.id||state.match_id||state.lesson?.id||state.mode}:${state.revision}:${state.move_number}:${state.to_play}`:null}
-function scheduleComputer(){setTimeout(()=>{const key=computerKey();if(!busy&&key&&!state.demo_active&&!state.ended&&state.engine?.available&&!(typeof playoutPaused==='function'&&playoutPaused())&&`${key}:${state.revision}`!==aiAttemptKey&&key!==aiFailedKey)act('ai_move')},0)}
+function computerAvailable(){return !!state?.engine?.available||state?.mode==='free'&&state?.match?.mode==='human_ai'&&state?.engine?.adaptive_available===true}
+function scheduleComputer(){setTimeout(()=>{const key=computerKey();if(!busy&&key&&!state.demo_active&&!state.ended&&computerAvailable()&&!(typeof playoutPaused==='function'&&playoutPaused())&&`${key}:${state.revision}`!==aiAttemptKey&&key!==aiFailedKey)act('ai_move')},0)}
 function selectMode(mode){if(busy||!state)return;selectedMode=mode;selectionPending=true;if(mode==='lesson'){if(state.mode!=='lesson')act('next_lesson');else {selectionPending=false;renderMatch()}}else renderMatch()}
 function resumableMatch(){
  if(state?.mode==='free'&&state.match?.id&&!state.ended&&!state.match.result)return {...state.match,size:state.size,move_number:state.move_number};
@@ -692,11 +693,29 @@ function startMatch(useCurrent=false){
   act('new',{match_mode:mode,size,black_profile_id:black,white_profile_id:white});
  }
 }
+function aiSettlementText(){
+ const settlement=state?.match?.ai_settlement;
+ if(!state?.match?.result||!Number.isFinite(settlement?.delta))return '';
+ const delta=settlement.delta;
+ return `本局对战分 ${delta>0?'+':''}${delta} 分`;
+}
+function renderAiMatchmaking(){
+ const size=Number($('board-size').value)||9,rating=state.rating?.ai_by_size?.[size];
+ const setup=$('ai-matchmaking');
+ setup.hidden=selectedMode!=='human_ai'||!rating;
+ setup.textContent=rating?`${size} 路对战分 ${rating.points} · 自动匹配${rating.label}。${rating.games<5?'前几局先从入门开始，逐步找到合适强度。':'获胜后逐步提高难度，落败后适当放缓。'}`:'';
+ const pairing=state.match?.ai_pairing,opponent=$('ai-opponent');
+ opponent.hidden=state.mode!=='free'||state.match?.mode!=='human_ai'||!pairing;
+ opponent.textContent=pairing?`本局 AI · ${pairing.label} · ${pairing.points} 分`:'';
+ const rows=Object.entries(state.rating?.ai_by_size||{});
+ $('rating-ai').hidden=!rows.length;
+ $('rating-ai').textContent=rows.map(([size,row])=>`${size} 路对战分 ${row.points} · ${row.label} · 已评定 ${row.games} 局`).join(' / ');
+}
 function renderMatch(){
  $('review-match-patterns').hidden=!state.match?.id||state.demo_active;
  $('pattern-return').hidden=!patternReturn||patternReturn.profileId!==state.profile?.id||state.mode!=='lesson';
  if($('next-practice'))$('next-practice').hidden=state.mode!=='lesson'||!!state.lesson_attempted;
- renderPlayLauncher();
+ renderPlayLauncher();renderAiMatchmaking();
  const match=state.match,profiles=state.profiles||[];
  for(const [id,mode] of [['mode-lesson','lesson'],['mode-human-ai','human_ai'],['mode-two-player','two_player']]){$(id).classList.toggle('selected',selectedMode===mode);$(id).setAttribute('aria-pressed',String(selectedMode===mode))}
  $('practice-controls').hidden=selectedMode!=='lesson';
@@ -717,7 +736,7 @@ function renderMatch(){
   $('pass').disabled=state.ended||state.demo_active||state.computer_turn;
   $('ai-move').hidden=!state.computer_turn||state.demo_active||state.ended;
   $('ai-move').textContent=busy?'电脑思考中…':aiFailedKey===computerKey()?'重试电脑落子':'电脑准备落子…';
-  $('ai-move').disabled=busy||!state.engine?.available;
+  $('ai-move').disabled=busy||!computerAvailable();
   if(state.computer_turn&&!inspection)$('inspection').textContent=aiFailedKey===computerKey()?'电脑暂时没有完成落子。可点击“重试电脑落子”，或悔棋后继续。':'现在轮到电脑，落子后会自动回到你。';
  }else if(state.mode==='lesson'){
   const playout=!!state.lesson_playout;$('ai-move').hidden=!playout||!state.computer_turn||state.demo_active||state.ended;const paused=playoutPaused();$('ai-move').textContent=busy?'陪练思考中…':aiFailedKey===computerKey()?'重试 KataGo 应手':paused?'看对手怎么下':'KataGo 准备落子…';$('ai-move').disabled=busy||!state.engine?.available;$('pass').disabled=!playout||state.ended||state.demo_active||state.computer_turn;
@@ -725,7 +744,7 @@ function renderMatch(){
  }
  const backend=state.engine_backend||state.match?.engine_backend;
   $('engine-source').hidden=state.match?.mode!=='human_ai'||!['cloudflare','vps'].includes(backend);$('engine-source').textContent=backend==='cloudflare'?'最近一次 AI 落子：Cloudflare 计算服务':backend==='vps'?'最近一次 AI 落子：VPS 后备通道':'';
- if(cloudMode){const engine=state.engine||{},configured=[];if(engine.cloudflare_configured)configured.push('Cloudflare 计算服务已配置');if(engine.vps_configured)configured.push('VPS 后备通道已配置');$('engine-note').textContent=(configured.length?configured.join(' · ')+'。可用性以实际应手为准。':engine.available?'KataGo 计算服务已配置，可用性以实际应手为准。':'计算服务尚未配置。')+' 做题与双人对弈仍可使用。';}
+ if(cloudMode){const engine=state.engine||{},configured=[];if(engine.cloudflare_configured)configured.push('Cloudflare 计算服务已配置');if(engine.vps_configured)configured.push('VPS 后备通道已配置');$('engine-note').textContent=(configured.length?configured.join(' · ')+'。可用性以实际应手为准。':engine.available?'KataGo 计算服务已配置，可用性以实际应手为准。':engine.adaptive_available?'自动陪练已就绪。':'计算服务尚未配置。')+' 做题与双人对弈仍可使用。';}
  else $('engine-note').textContent=state.engine?.available?`KataGo · ${state.engine.status||'已配置'}。人机模式自动应手，双人模式不调用引擎。${state.engine.error?' 引擎提示：'+state.engine.error:''}`:'陪练引擎尚未配置 · 仍可做题与双人对弈。';
  $('matches-title').textContent=`${state.profile?.name||'我'}的对局`;
  const matches=(state.recent_matches||[]).slice(0,5);
@@ -756,6 +775,7 @@ $('review-match-patterns').onclick=()=>{if(state?.match?.id)openMatchPatterns(st
 $('return-pattern-match').onclick=()=>{if(patternReturn?.profileId===state?.profile?.id)act('resume_match',{match_id:patternReturn.matchId});};
 $('mode-free').onclick=selectFreePlay;$('resume-current-match').onclick=resumeCurrentMatch;
 $('mode-lesson').onclick=()=>{selectMode('lesson');showView('board');};$('mode-human-ai').onclick=()=>selectMode('human_ai');$('mode-two-player').onclick=()=>selectMode('two_player');$('match-form').onsubmit=e=>{e.preventDefault();startMatch()};
+$('board-size').onchange=()=>{if(state)renderAiMatchmaking()};
 
 function renderMatchScore(){
  const match=state.match,proposal=match?.score_proposal;
@@ -786,7 +806,8 @@ function renderFinishedMatch(){
  if(!result)return;
  const winner=result.winner==='black'?'黑方胜':result.winner==='white'?'白方胜':'和棋';
  const score=result.score;
- const method=score?`数子确认 · 黑棋 ${score.black_total} 子 / 白棋 ${score.white_total} 子（含贴 ${score.komi} 子）`:result.reason==='resign'?`${result.winner==='black'?'白方':'黑方'}认输`:'双方确认结果';
+ const resultMethod=score?`数子确认 · 黑棋 ${score.black_total} 子 / 白棋 ${score.white_total} 子（含贴 ${score.komi} 子）`:result.reason==='resign'?`${result.winner==='black'?'白方':'黑方'}认输`:'双方确认结果';
+ const method=[resultMethod,aiSettlementText()].filter(Boolean).join(' · ');
  $('inline-assessment').replaceChildren(textEl('strong',winner,'inline-assessment-summary'),textEl('span',method,'inline-assessment-detail'));
  $('inline-assessment').className='inline-assessment neutral';$('inline-assessment').hidden=false;
  $('assessment-summary').textContent=winner;$('assessment-explanation').textContent=method;$('assessment').hidden=false;
@@ -818,7 +839,7 @@ function renderRating(){
  const growth=rating?.free_play;$('rating-free-play').hidden=growth?.method!=='family-go-free-play-v1';$('rating-free-play').textContent=growth?.method==='family-go-free-play-v1'?`下棋成长 Lv.${growth.level} · ${growth.xp} 积分 · 距离下一级还差 ${growth.xp_to_next} 分 · 已完成 ${growth.settled_matches} 局`:'';
  $('rating-summary').textContent=ratingScope+(count?`已确认 ${count} 局 · ${rating.wins||0} 胜 / ${rating.losses||0} 负 / ${rating.draws||0} 和`:'对局样本不足，胜率待评估。');
  $('rating-sizes').replaceChildren(...(rating?.by_size||[]).map(row=>{const line=textEl('p','','quiet');const played=row.matches_played||0;const rate=played?Math.round(100*(row.wins||0)/played):0;line.textContent=`${row.size} 路 · ${row.mode==='human_ai'?'人机':'双人'} · ${played} 局${played?' · 胜率 '+rate+'%':' · 胜率待评估'}${row.rating!==undefined?' · 站内评分 '+Math.round(row.rating)+(row.rated_games<5?'（暂定）':''):''}`;return line}));
- $('rating-note').textContent='练习等级记录独立完成新题的积累，不对应围棋段位。站内评分仅参考同尺寸、双方确认的人类对局；少于 5 局为暂定。人机成绩单列，AI 棋力尚未校准。';
+ $('rating-note').textContent='练习等级记录独立完成新题的积累，不对应围棋段位。站内评分仅参考同尺寸、双方确认的人类对局；少于 5 局为暂定。人机对战分按棋盘分别记录，随确认的对局胜负调整并匹配 AI 强度。双方各落子至少 6 手后结算。自动匹配档位仍在积累实战反馈。';
  $('match-result-panel').hidden=!cloudMode||!inMatch||!!match?.result;
  const result=match?.result,proposal=match?.result_proposal||match?.proposal;const winnerText=value=>value==='black'?'黑方胜':value==='white'?'白方胜':value==='draw'?'和棋':'待确认';
  $('match-result-status').textContent=result?`已登记结果：${winnerText(result.winner||result)}`:proposal?`待另一位学习者确认：${winnerText(proposal.winner)}`:'当前尚无已确认结果。请核对棋盘后登记。';

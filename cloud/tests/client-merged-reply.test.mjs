@@ -24,7 +24,7 @@ function client(initial=position()){
   connected(){},lockSession(){throw new Error('Unexpected lock')},needsInspectionHelp:()=>false,inspectionHelpKey:()=>'',cancelExplanation(){},clearInspection(){},
   renderPending(){},renderPractice(){},renderInspectionText(){},scheduleExplanation(){},schedulePoll(){},showView(){},feedbackText:()=>'',toast:text=>toasts.push(text),
  });
- vm.runInContext(['svg','transientError','timedFetch','request','refresh','reconcilePendingWrite','canNavigatePractice','navigationAction','act','renderActionStatus','lessonBoardBounds','renderBoard','computerKey','scheduleComputer'].map(code).join('\n'),c);
+ vm.runInContext(['svg','transientError','timedFetch','request','refresh','reconcilePendingWrite','canNavigatePractice','navigationAction','act','renderActionStatus','lessonBoardBounds','renderBoard','computerKey','computerAvailable','scheduleComputer'].map(code).join('\n'),c);
  c.render=()=>{c.renderBoard();c.renderActionStatus()};
  c.setState=next=>{c.state=next;c.render();c.scheduleComputer()};
  const runScheduled=async()=>{for(const [id,timer]of [...timers])if(timer.delay===0){timers.delete(id);timer.callback()}await tick()};

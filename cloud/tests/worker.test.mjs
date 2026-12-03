@@ -68,7 +68,7 @@ test('migration includes shared matches and compact history without SQL partial 
  const parent=(await request('/api/state')).body,child=(await request('/api/state','GET',undefined,'go_profile=child')).body;assert.equal(parent.size,19);assert.equal(child.board[18][18],1);assert.equal(child.recent_matches.length,1);
 });
 test('a sleeping Cloudflare engine hands the move to the VPS and records the actual backend',async t=>{
- const {request,env}=await session();const engine=engineNamespace(()=>new Response('{}',{status:503}));Object.assign(env,{ENGINE:engine,ENGINE_URL:'https://vps.example',ENGINE_TOKEN:'fallback'});let s=(await request('/api/state')).body;assert.equal(s.engine.cloudflare_configured,true);assert.equal(s.engine.vps_configured,true);assert.equal(s.engine.last_backend,null);s=(await request('/api/action','POST',{type:'new',match_mode:'human_ai',human_color:2,size:19,revision:s.revision})).body;
+ const {request,env}=await session();const engine=engineNamespace(()=>new Response('{}',{status:503}));Object.assign(env,{ENGINE:engine,ENGINE_URL:'https://vps.example',ENGINE_TOKEN:'fallback'});let s=(await request('/api/state')).body;assert.equal(s.engine.cloudflare_configured,true);assert.equal(s.engine.vps_configured,true);assert.equal(s.engine.last_backend,null);s=await legacyHumanMatch(request,env,{size:19,human_color:2});
  const calls=[];t.mock.method(globalThis,'fetch',async url=>{calls.push(String(url));return new Response(JSON.stringify({x:15,y:3}));});
  const response=await request('/api/action','POST',{type:'ai_move',revision:s.revision});assert.equal(response.status,200);s=response.body;assert.equal(s.move_number,1);assert.equal(s.engine_backend,'vps');assert.equal(s.engine.last_backend,'vps');assert.match(s.engine.status,/最近一次/);assert.equal(engine.calls.length,1);assert.equal(engine.calls[0].headers.get('x-engine-warm-only'),'1');assert.deepEqual(calls,['https://vps.example/move']);assert.equal(s.moves.length,1);
 });
@@ -100,7 +100,7 @@ test('legacy D1 history cannot retain playout after undo',async()=>{
  s=(await request('/api/action','POST',{type:'undo',revision:s.revision})).body;assert.equal(s.lesson_playout,false);assert.equal(s.lesson_attempted,false);assert.equal(s.computer_turn,false);assert.equal(s.move_number,0);
 });
 test('state remains unchanged if both engines fail and late engine output loses CAS',async t=>{
- const {request,env}=await session();Object.assign(env,{ENGINE:engineNamespace(()=>new Response('{}',{status:503})),ENGINE_URL:'https://vps.example',ENGINE_TOKEN:'fallback'});let s=(await request('/api/state')).body;s=(await request('/api/action','POST',{type:'new',match_mode:'human_ai',human_color:2,size:19,revision:s.revision})).body;
+ const {request,env}=await session();Object.assign(env,{ENGINE:engineNamespace(()=>new Response('{}',{status:503})),ENGINE_URL:'https://vps.example',ENGINE_TOKEN:'fallback'});let s=(await request('/api/state')).body;s=await legacyHumanMatch(request,env,{size:19,human_color:2});
  t.mock.method(globalThis,'fetch',async()=>new Response('{}',{status:503}));assert.equal((await request('/api/action','POST',{type:'ai_move',revision:s.revision})).status,503);let latest=(await request('/api/state')).body;assert.equal(latest.revision,s.revision);assert.equal(latest.move_number,0);t.mock.restoreAll();
  t.mock.method(globalThis,'fetch',async()=>{const changed=await request('/api/action','POST',{type:'inspect',x:0,y:0,revision:s.revision});assert.equal(changed.status,200);return new Response(JSON.stringify({x:3,y:3}));});const lost=await request('/api/action','POST',{type:'ai_move',revision:s.revision});assert.equal(lost.status,409);latest=(await request('/api/state')).body;assert.equal(latest.move_number,0);assert.equal(latest.engine_backend,undefined);
 });
@@ -232,10 +232,17 @@ function mergedRecords(env){
  return {profiles:db.prepare('SELECT id,state_json,helped_json,runs_json FROM profiles ORDER BY id').all().map(row=>({...row,state_json:JSON.parse(row.state_json),helped_json:JSON.parse(row.helped_json),runs_json:JSON.parse(row.runs_json)})),matches:db.prepare('SELECT * FROM matches ORDER BY id').all().map(row=>({...row,state_json:JSON.parse(row.state_json)})),attempts:db.prepare('SELECT * FROM attempts ORDER BY id').all(),evidence:db.prepare('SELECT * FROM evidence ORDER BY lesson_id').all(),helped:db.prepare('SELECT * FROM helped_lessons ORDER BY lesson_id').all()};
 }
 function withoutVersions(value){return Array.isArray(value)?value.map(withoutVersions):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([name])=>!['revision','version'].includes(name)).map(([name,item])=>[name,withoutVersions(item)])):value;}
-async function humanMatch(request){let s=(await request('/api/state')).body;const r=await request('/api/action','POST',{type:'new',match_mode:'human_ai',human_color:1,size:9,revision:s.revision});assert.equal(r.status,200,JSON.stringify(r.body));return r.body;}
+// Games saved before adaptive matching continue to use their original engine.
+async function legacyHumanMatch(request,env,{size=9,human_color=1}={}){
+ const before=(await request('/api/state')).body;
+ const ctx={profiles:before.profiles,profileId:'parent',helped:[],runs:{}};
+ const original=applyAction(blank(size),{type:'new',size,human_color,match_mode:'human_ai'},ctx).state;
+ env.DB.db.prepare("UPDATE profiles SET state_json=? WHERE id='parent'").run(JSON.stringify(original));
+ return (await request('/api/state')).body;
+}
 
 test('merged human play replies once on the new board and commits both moves in one revision',async t=>{
- const calls=[];const {request,env}=await session();Object.assign(env,{ENGINE:engineNamespace(async incoming=>{assert.equal(new URL(incoming.url).pathname,'/move');assert.equal(incoming.headers.get('x-engine-warm-only'),'1');const state=JSON.parse(await incoming.text()).state;calls.push(state);assert.equal(state.board[4][4],1);assert.equal(state.moves.length,1);assert.equal(state.to_play,2);return new Response(JSON.stringify({x:5,y:4}));})});const before=await humanMatch(request);
+ const calls=[];const {request,env}=await session();Object.assign(env,{ENGINE:engineNamespace(async incoming=>{assert.equal(new URL(incoming.url).pathname,'/move');assert.equal(incoming.headers.get('x-engine-warm-only'),'1');const state=JSON.parse(await incoming.text()).state;calls.push(state);assert.equal(state.board[4][4],1);assert.equal(state.moves.length,1);assert.equal(state.to_play,2);return new Response(JSON.stringify({x:5,y:4}));})});const before=await legacyHumanMatch(request,env);
  t.mock.method(globalThis,'fetch',async()=>{throw new Error('no public engine request expected');});
  const result=await request('/api/action','POST',{type:'play',x:4,y:4,reply:true,revision:before.revision});assert.equal(result.status,200,JSON.stringify(result.body));const s=result.body;
  assert.equal(calls.length,1);assert.equal(s.revision,before.revision+1);assert.equal(s.move_number,2);assert.equal(s.board[4][4],1);assert.equal(s.board[4][5],2);assert.equal(s.computer_turn,false);assert.equal(s.engine_backend,'cloudflare');assert.equal(s.engine.last_backend,'cloudflare');assert.equal(s.history.length,2);assert.equal(s.history[1].board[4][4],1);assert.equal(s.last_human_assessment.summary,'黑棋落在E5。');
@@ -258,7 +265,7 @@ test('merged and separate replies have identical public state and saved records 
 test('merged reply failures save the human move with Chinese ai_error and allow a manual AI retry',async t=>{
  const failures=[{name:'network',fetch:()=>{throw new Error('private internal failure')}},{name:'unavailable',fetch:()=>new Response('{}',{status:503})},{name:'rejected',fetch:()=>new Response('{}',{status:401})},{name:'invalid JSON',fetch:()=>new Response('invalid')},{name:'invalid coordinates',fetch:()=>new Response(JSON.stringify({x:99,y:0}))},{name:'occupied point',fetch:()=>new Response(JSON.stringify({x:4,y:4}))},{name:'invalid configured URL',url:'not a URL',fetch:()=>{throw new Error('must not fetch')}}];
  for(const failure of failures){
-  const {request,env}=await session();Object.assign(env,{ENGINE_URL:failure.url||'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await humanMatch(request);
+  const {request,env}=await session();Object.assign(env,{ENGINE_URL:failure.url||'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await legacyHumanMatch(request,env);
   t.mock.method(globalThis,'fetch',failure.fetch);let result=await request('/api/action','POST',{type:'play',x:4,y:4,reply:true,revision:before.revision});assert.equal(result.status,200,failure.name+JSON.stringify(result.body));let s=result.body;
   assert.equal(s.revision,before.revision+1);assert.equal(s.board[4][4],1);assert.equal(s.move_number,1);assert.equal(s.history.length,1);assert.equal(s.computer_turn,true);assert.match(s.ai_error,/落子已保存/);assert.match(s.ai_error,/[\u4e00-\u9fff]/);assert.ok(!s.ai_error.includes('private internal failure'));assert.equal(s.engine_backend,undefined);assert.equal(JSON.parse(env.DB.db.prepare('SELECT state_json FROM matches WHERE id=?').get(s.match.id).state_json).moves.length,1);
   t.mock.restoreAll();env.ENGINE_URL='https://engine.example';t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({x:5,y:4})));
@@ -267,7 +274,7 @@ test('merged reply failures save the human move with Chinese ai_error and allow 
 });
 test('play without reply stays compatible and play without an engine keeps the computer turn',async t=>{
  for(const configured of [false,true]){
-  const {request,env}=await session();if(configured)Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await humanMatch(request);let calls=0;
+  const {request,env}=await session();if(configured)Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await legacyHumanMatch(request,env);let calls=0;
   t.mock.method(globalThis,'fetch',async()=>{calls++;throw new Error('must not fetch')});
   const result=await request('/api/action','POST',{type:'play',x:4,y:4,...(!configured?{reply:true}:{}),revision:before.revision});assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.move_number,1);assert.equal(result.body.computer_turn,true);assert.equal(result.body.ai_error,undefined);assert.equal(calls,0);t.mock.restoreAll();
  }
@@ -295,7 +302,7 @@ test('merged graded mistakes preserve one attempt and evidence through further p
 });
 test('undo after a merged reply returns free play and lesson playout to the human decision point',async t=>{
  for(const lesson of [null,'escape-1-1','ggg-easy-01']){
-  const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});let before=lesson?(await request('/api/state')).body:await humanMatch(request);
+  const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});let before=lesson?(await request('/api/state')).body:await legacyHumanMatch(request,env);
   if(lesson==='ggg-easy-01')before=(await request('/api/action','POST',{type:'lesson',id:lesson,revision:before.revision})).body;
   t.mock.method(globalThis,'fetch',async(url,init)=>new Response(JSON.stringify(legalPoint(JSON.parse(init.body).state))));
   const merged=await request('/api/action','POST',{type:'play',...(lesson?{x:0,y:0}:{x:4,y:4}),reply:true,revision:before.revision});assert.equal(merged.status,200,JSON.stringify(merged.body));assert.equal(merged.body.moves.length,2);
@@ -310,14 +317,14 @@ test('a lesson change during a merged reply wins CAS without saving the old move
  const lost=await pending;assert.equal(lost.status,409);assert.equal(lost.body.state.lesson.id,'capture-1-1');const latest=(await request('/api/state')).body;assert.equal(latest.revision,before.revision+1);assert.equal(latest.lesson.id,'capture-1-1');assert.equal(latest.move_number,0);assert.equal(latest.engine_backend,undefined);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM evidence').get().n,0);
 });
 test('an engine outage during a merged reply cannot overwrite a newer device state',async t=>{
- const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await humanMatch(request);
+ const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await legacyHumanMatch(request,env);
  let reply;const started=new Promise(resolve=>t.mock.method(globalThis,'fetch',()=>new Promise(r=>{reply=r;resolve();})));
  const pending=request('/api/action','POST',{type:'play',x:4,y:4,reply:true,revision:before.revision});await started;
  const changed=await request('/api/action','POST',{type:'inspect',x:0,y:0,revision:before.revision});assert.equal(changed.status,200);const saved=env.DB.db.prepare("SELECT state_json FROM profiles WHERE id='parent'").get().state_json;reply(new Response('{}',{status:503}));
  const lost=await pending;assert.equal(lost.status,409);assert.equal(lost.body.ai_error,undefined);const latest=(await request('/api/state')).body;assert.equal(latest.move_number,0);assert.equal(latest.board[4][4],0);assert.equal(latest.revision,before.revision+1);assert.equal(env.DB.db.prepare("SELECT state_json FROM profiles WHERE id='parent'").get().state_json,saved);
 });
 test('pass with reply true preserves the standalone AI request flow',async t=>{
- const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await humanMatch(request);let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;return new Response(JSON.stringify({x:4,y:4}));});
+ const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=await legacyHumanMatch(request,env);let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;return new Response(JSON.stringify({x:4,y:4}));});
  const passed=await request('/api/action','POST',{type:'pass',reply:true,revision:before.revision});assert.equal(passed.status,200,JSON.stringify(passed.body));assert.equal(passed.body.move_number,1);assert.equal(passed.body.moves[0].pass,true);assert.equal(passed.body.computer_turn,true);assert.equal(calls,0);
  const ai=await request('/api/action','POST',{type:'ai_move',revision:passed.body.revision});assert.equal(ai.status,200,JSON.stringify(ai.body));assert.equal(ai.body.move_number,2);assert.equal(ai.body.computer_turn,false);assert.equal(calls,1);
 });
@@ -362,7 +369,7 @@ test('normal human-AI area completion uses server board and concurrent confirmat
   const board=JSON.parse(await incoming.text()).state;
   return new Response(JSON.stringify(board.moves.at(-1).pass?{pass:true}:{x:board.moves.filter(m=>m.color===2&&!m.pass).length,y:8}));
  })});
- await act('new',{match_mode:'human_ai',human_color:1});
+ state=await legacyHumanMatch(request,env);
  for(const [x,y]of [[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3]]){await act('play',{x,y});await act('ai_move');}
  await act('pass');await act('ai_move');assert.equal(state.match.result,undefined);
  await act('count_score');assert.equal(state.match.score_proposal.winner,'black');assert.equal(state.match.score_proposal.komi,7.5);assert.equal(state.rating.free_play.xp,0);
@@ -441,4 +448,45 @@ test('reopening a saved v1 answer upgrades its board examples without writing or
  assert.deepEqual(current.board,initial.board);
  assert.equal(current.revision,initial.revision);
  assert.deepEqual(JSON.parse(sql.prepare('SELECT record_json FROM llm_explanations').get().record_json),legacy);
+});
+
+test('matched AI plays both colors, resumes at its opening strength and settles once per learner and board size',async()=>{
+ const {request,env}=await session();
+ let state=(await request('/api/state')).body;
+ const act=async(type,extra={})=>{
+  const result=await request('/api/action','POST',{type,...extra,revision:state.revision});
+  assert.equal(result.status,200,JSON.stringify(result.body));
+  return state=result.body;
+ };
+ assert.equal(state.rating.ai_by_size[9].points,500);
+ await act('new',{match_mode:'human_ai',human_color:2,size:9,ai_pairing:{version:1,level:5,points:900}});
+ const matchId=state.match.id,opponent=state.match.ai_pairing;
+ assert.equal(opponent.player_points,500);assert.equal(opponent.level,2);
+ assert.ok(state.engine.adaptive_available);assert.ok(!state.engine.available);
+ await act('ai_move');
+ assert.equal(state.moves[0].color,1);
+ for(let n=0;n<6;n++)await act('play',{...legalPoint(state),reply:true});
+ assert.equal(state.moves.length,13);
+ assert.equal(state.engine_backend,'adaptive');
+ await act('new',{match_mode:'human_ai',human_color:1,size:19});
+ await act('resume_match',{match_id:matchId});
+ assert.deepEqual(state.match.ai_pairing,opponent);
+ const end=await Promise.all([1,2].map(()=>request('/api/action','POST',{type:'resign',revision:state.revision})));
+ assert.deepEqual(end.map(result=>result.status).sort(),[200,409]);
+ state=(await request('/api/state')).body;
+ const receipt=state.match.ai_settlement;
+ assert.equal(receipt.delta,-24);
+ assert.equal(state.rating.ai_by_size[9].points,476);assert.equal(state.rating.ai_by_size[9].games,1);
+ assert.equal(state.rating.ai_by_size[19].points,500);
+ assert.equal(state.rating.free_play.current_match.points,10);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM ratings').get().n,0);
+ await act('resume_match',{match_id:matchId});
+ assert.deepEqual(state.match.ai_settlement,receipt);
+ await act('new',{match_mode:'human_ai',size:9,human_color:1});
+ assert.equal(state.match.ai_pairing.level,1);
+ await act('resign');
+ assert.equal(state.match.ai_settlement,undefined);
+ assert.equal(state.rating.ai_by_size[9].points,476);
+ const child=(await request('/api/state','GET',undefined,'go_profile=child')).body;
+ assert.equal(child.rating.ai_by_size[9].points,500);
 });

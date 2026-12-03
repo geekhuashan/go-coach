@@ -1,3 +1,5 @@
+import {adaptiveMove} from './adaptive-move.mjs';
+import {aiPairing,aiRatings,aiSettlement} from './ai-rating.mjs';
 import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
@@ -50,13 +52,9 @@ async function loadOnce(env,request,forcedId=null){const hh=household(env),famil
  return {hh,sync,revision:family.revision,profileId:id,profile:{id,name:row.name},profiles,state,matchRow,catalog,evidence:independent,recent:latest,learning:stats,helped,completed:completedRows.map(r=>r.lesson_id),runs:parse(row.runs_json,{}),row};
 }
 export async function contextKey(s){return digest(JSON.stringify({size:s.size,board:s.board,moves:s.moves,to_play:s.to_play,mode:s.mode,lesson:s.lesson?.id||null,match:s.match_id||null,demo:!!s.demo_active,...(s.assessment?.review?{review:s.assessment.review}:{})}));}
-async function ratingFor(env,ctx) {
- const [stats,ratings,completedMatches]=await Promise.all([
-  rows(env.DB.prepare('SELECT * FROM match_stats WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId)),
-  rows(env.DB.prepare('SELECT size,rating,games FROM ratings WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId)),
-  // Keep the stored undo history and private feedback out of this projection.
-  // These fields are used only on the server to derive a compact growth total.
-  rows(env.DB.prepare(`SELECT json_object(
+async function completedMatchStates(env,ctx) {
+ // Project only the fields needed to verify scored games, excluding undo history and notes.
+ const result=await rows(env.DB.prepare(`SELECT json_object(
    'mode',json_extract(state_json,'$.mode'),
    'size',size,
    'match_id',json_extract(state_json,'$.match_id'),
@@ -68,11 +66,16 @@ async function ratingFor(env,ctx) {
    'moves',json_extract(state_json,'$.moves')
   ) AS scoring_json FROM matches
   WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?)
-  AND result_json IS NOT NULL`).bind(ctx.hh,ctx.profileId,ctx.profileId))
+  AND result_json IS NOT NULL`).bind(ctx.hh,ctx.profileId,ctx.profileId));
+ return result.map(row=>parse(row.scoring_json));
+}
+async function ratingFor(env,ctx) {
+ const [stats,ratings,completed]=await Promise.all([
+  rows(env.DB.prepare('SELECT * FROM match_stats WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId)),
+  rows(env.DB.prepare('SELECT size,rating,games FROM ratings WHERE household_id=? AND profile_id=?').bind(ctx.hh,ctx.profileId)),
+  completedMatchStates(env,ctx)
  ]);
- const freePlay=freePlayFor(completedMatches.map(row=>parse(row.scoring_json)),{
-  profileId:ctx.profileId,currentState:ctx.state
- });
+ const freePlay=freePlayFor(completed,{profileId:ctx.profileId,currentState:ctx.state});
  const byId=new Map(ctx.catalog.map(lesson=>[lesson.id,lesson]));
  const xp=ctx.evidence.filter(attempt=>attempt.correct&&!attempt.assisted&&(attempt.attempt_no||1)===1)
   .reduce((sum,attempt)=>sum+10*(byId.get(attempt.lesson_id)?.difficulty||1),0);
@@ -90,13 +93,13 @@ async function ratingFor(env,ctx) {
  const summary=stats.find(stat=>stat.size===ctx.state.size&&stat.mode===summaryMode);
  const played=summary?.played||0,wins=summary?.wins||0;
  return {
-  free_play:freePlay,summary_size:ctx.state.size,summary_mode:summaryMode,
+  free_play:freePlay,ai_by_size:aiRatings(completed,ctx.profileId),summary_size:ctx.state.size,summary_mode:summaryMode,
   total_completed_matches:stats.reduce((total,stat)=>total+stat.played,0),
   practice_level:1+Math.floor(xp/100),practice_xp:xp,
   matches_played:played,wins,losses:summary?.losses||0,draws:summary?.draws||0,
   win_rate:played?wins/played:null,rating:current?Math.round(current.rating):null,
   provisional:!current||current.games<5,by_size:bySize,
-  rating_note:'站内暂定等级，仅同尺寸双人人类明确结果计Elo；AI棋力未校准，胜率另列。练习等级不是围棋段位。'
+  rating_note:'人机对战分按棋盘大小匹配下一局对手。双人等级分单独计算。'
  };
 }
 
@@ -146,7 +149,14 @@ function engineBackends(env){
  const vps=env.ENGINE_URL&&env.ENGINE_TOKEN?{url:env.ENGINE_URL,token:env.ENGINE_TOKEN,label:'VPS',backend:'vps'}:null;
  return {cloudflare,vps};
 }
-function engineConfiguration(env,state){const {cloudflare,vps}=engineBackends(env);const last=['cloudflare','vps'].includes(state.engine_backend)?state.engine_backend:null;return {available:!!(cloudflare||vps),cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,name:'KataGo · 计算服务',status:last?`最近一次AI应手来自${last==='cloudflare'?'Cloudflare计算服务':'VPS后备通道'}`:cloudflare||vps?'已配置计算服务，尚无成功应手记录':'未连接计算服务',note:'Cloudflare计算服务闲置10分钟后休眠；休眠时这一手先由VPS应手，同时唤醒Cloudflare。上次成功来源不代表此刻在线。',error:''};}
+function isMatchedGame(state){
+ return state.mode==='free'&&state.match?.mode==='human_ai'&&state.match.ai_pairing?.version===1;
+}
+function computerMove(env,state){
+ const engineMove=()=>bridge(env,'move',state);
+ return isMatchedGame(state)?adaptiveMove(state,state.match.ai_pairing,engineMove):engineMove();
+}
+function engineConfiguration(env,state){const {cloudflare,vps}=engineBackends(env);const last=['cloudflare','vps'].includes(state.engine_backend)?state.engine_backend:null;return {available:!!(cloudflare||vps),adaptive_available:isMatchedGame(state),cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,name:'KataGo · 计算服务',status:last?`最近一次AI应手来自${last==='cloudflare'?'Cloudflare计算服务':'VPS后备通道'}`:cloudflare||vps?'已配置计算服务，尚无成功应手记录':'未连接计算服务',note:'Cloudflare计算服务闲置10分钟后休眠；休眠时这一手先由VPS应手，同时唤醒Cloudflare。上次成功来源不代表此刻在线。',error:''};}
 function backendError(label,message,retryable){return Object.assign(new Error(label+'计算服务'+message),{retryable,status:502});}
 function backendURL(config,path){let target;try{target=new URL(path,config.url.replace(/\/$/,'')+'/')}catch{fail(config.label+'计算服务地址无效。',503)}if(target.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(target.hostname))fail('引擎连接必须使用HTTPS。',503);if(target.username||target.password)fail('计算服务地址不能包含明文凭据。',503);return target;}
 function withDeadline(promise,ms){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new DOMException('Timed out','TimeoutError')),ms)})]).finally(()=>clearTimeout(timer));}
@@ -206,7 +216,7 @@ async function lessonExplanation(env,hh,s){
 }
 async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!ctx.profiles.some(p=>p.id===a.profile_id))fail('找不到这位学习者。');return json(await publicContext(env,await load(env,request,a.profile_id)),200,{'Set-Cookie':profileCookie(a.profile_id)});}
  if(a.type==='add_profile'){const name=String(a.name||'').trim();if(!name||name.length>30||ctx.profiles.length>=20||ctx.profiles.some(p=>p.name===name))fail('称呼需要1至30字且不能重复，最多20人。');const id='learner-'+crypto.randomUUID().slice(0,12);const ok=await commit(env,ctx,token=>[env.DB.prepare(`INSERT INTO profiles(household_id,id,name,state_json) SELECT ?,?,?,? WHERE ${guard()}`).bind(ctx.hh,id,name,JSON.stringify(lessonState(builtinLessons.find(l=>l.id==='escape-1-1')||builtinLessons[0])),ctx.hh,token)]);if(!ok)return conflict(env,request);return json(await publicContext(env,await load(env,request,id)),200,{'Set-Cookie':profileCookie(id)});}
- if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
+ if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await computerMove(env,ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
  if(a.type==='resume_match'){const row=await env.DB.prepare('SELECT state_json FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(ctx.hh,a.match_id,ctx.profileId,ctx.profileId).first();ctx.resumeState=parse(row?.state_json);}
  if(['lesson','retry','next_lesson','practice_mode'].includes(a.type)){
   let id;try{id=navigationLessonId(ctx.state,a,ctx)}catch(error){fail(error.message)}
@@ -214,6 +224,13 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
  }
  if(['play','submit_answer','submit_selection','solution'].includes(a.type))ctx.explanation=await lessonExplanation(env,ctx.hh,ctx.state);
  let changed;try{changed=a.type==='review_move'?{state:clone(ctx.state),helped:[...ctx.helped],runs:clone(ctx.runs),event:null,note:null}:applyAction(ctx.state,a,ctx)}catch(e){fail(e.message)}let state=changed.state,aiError=null;if(a.type==='ai_move')state.engine_backend=ctx.aiBackend;
+ if(a.type==='new'&&state.match?.mode==='human_ai'){
+  const completed=await completedMatchStates(env,ctx);
+  const pairing=aiPairing(aiRatings(completed,ctx.profileId)[state.size]);
+  state.match.ai_pairing=pairing;
+  const side=state.match.human_color===1?'white':'black';
+  state.match[side].name=pairing.label;
+ }
  if(a.type==='review_move'||(a.type==='play'&&state.lesson_progress?.status==='unlisted')){
   let before;try{before=reviewPosition(state);before.revision=ctx.revision;}catch(e){fail(e.message)}
   let review=ruleReview(state)||authorReview(state,builtinLessons.find(l=>l.id===state.lesson.id));
@@ -222,12 +239,19 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   setReview(state,review);state.assisted=true;if(!changed.helped.includes(state.lesson.id))changed.helped.push(state.lesson.id);
   if(['rules','author'].includes(review.source))changed.event={lesson_id:state.lesson.id,title:state.lesson.title,skill:state.lesson.skill,difficulty:state.lesson.difficulty,correct:review.source==='rules',assisted:true,move:clone(state.moves.at(-1)),summary:review.summary,created_at:now(),profile_id:ctx.profileId};
  }
- if(a.type==='play'&&a.reply===true&&computerTurn(state)&&engineConfiguration(env,state).available){
-  try{const aiMove=await bridge(env,'move',state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;state.engine_backend=aiMove.engine_backend;}
+ if(a.type==='play'&&a.reply===true&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
+  try{const aiMove=await computerMove(env,state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;state.engine_backend=aiMove.engine_backend;}
   catch(e){aiError='落子已保存。'+(e?.status&&e.message?e.message:'计算服务暂时未完成应手，请稍后重试。');}
  }
  let event=changed.event;if(event){const count=await env.DB.prepare('SELECT COUNT(*) AS count FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=?').bind(ctx.hh,ctx.profileId,event.lesson_id).first();event.attempt_no=count.count+1;}
- const ratings=['resign','confirm_result','confirm_score'].includes(a.type)?await resultChanges(env,ctx,state):[];const stateText=persistState(state);
+ const finishing=['resign','confirm_result','confirm_score'].includes(a.type);
+ const ratings=finishing?await resultChanges(env,ctx,state):[];
+ if(finishing&&isMatchedGame(state)){
+  const current=aiRatings(await completedMatchStates(env,ctx),ctx.profileId)[state.size];
+  const receipt=aiSettlement(state,ctx.profileId,current);
+  if(receipt)state.match.ai_settlement=receipt;
+ }
+ const stateText=persistState(state);
  const ok=await commit(env,ctx,token=>{const queries=[env.DB.prepare(`UPDATE profiles SET state_json=?,helped_json=?,runs_json=? WHERE household_id=? AND id=? AND ${guard()}`).bind(stateText,JSON.stringify(changed.helped),JSON.stringify(changed.runs),ctx.hh,ctx.profileId,ctx.hh,token),...matchStatements(env,ctx,state,token)];
  for(const id of changed.helped)if(!ctx.helped.includes(id))queries.push(env.DB.prepare(`INSERT OR IGNORE INTO helped_lessons(household_id,profile_id,lesson_id) SELECT ?,?,? WHERE ${guard()}`).bind(ctx.hh,ctx.profileId,id,ctx.hh,token));
  if(event){const value=JSON.stringify(event),assisted=`CASE WHEN EXISTS(SELECT 1 FROM helped_lessons WHERE household_id=? AND profile_id=? AND lesson_id=?) THEN 1 ELSE ? END`;

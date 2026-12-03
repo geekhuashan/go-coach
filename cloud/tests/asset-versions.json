@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261203-teacher-examples-4",
-  "sha256": "2b98b25dfdc94fd6a2b0fea2b28177d4acd0ac4737ec94467fa5b3e556d76065"
+  "v": "20261203-adaptive-ai-3",
+  "sha256": "c37c3bdb9bafac4f00697a11cc60ff69fdd7d52ba7733efe4396daa18612571b"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261203-teacher-examples-4",
-  "sha256": "e5ba0fec82f6df3df12604bcb5056fb7d731e3b256774a50d6b0dee77de93a78"
+  "v": "20261203-adaptive-ai-3",
+  "sha256": "230625dd36cca83ccc60741b3a11f737696eb72d86a6380d04a85f460191f8fe"
  }
 }

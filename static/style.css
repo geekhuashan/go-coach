@@ -304,3 +304,5 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
 .teacher-legend li{flex-basis:100%;margin:0}
 .teacher-legend li+li{margin-top:0}
 .teacher-legend li.eye-marker{display:inline-flex;flex-basis:auto;gap:4px}
+
+#human-settings{flex-wrap:wrap}.play-launcher .ai-matchmaking{font-size:13px;flex-basis:100%;max-width:38em;margin:8px 0 0;line-height:1.7}.ai-opponent{margin:8px 0 0;color:var(--green);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
