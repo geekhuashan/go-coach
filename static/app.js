@@ -697,19 +697,27 @@ function aiSettlementText(){
  const settlement=state?.match?.ai_settlement;
  if(!state?.match?.result||!Number.isFinite(settlement?.delta))return '';
  const delta=settlement.delta;
- return `本局对战分 ${delta>0?'+':''}${delta} 分`;
+ const title=state.rating?.ai_by_size?.[state.size]?.match_title;
+ const promotion=title?.unlocked?` · 解锁新称号「${title.label}」`:'';
+ return `本局对战分 ${delta>0?'+':''}${delta} 分`+promotion;
 }
 function renderAiMatchmaking(){
  const size=Number($('board-size').value)||9,rating=state.rating?.ai_by_size?.[size];
  const setup=$('ai-matchmaking');
  setup.hidden=selectedMode!=='human_ai'||!rating;
- setup.textContent=rating?`${size} 路对战分 ${rating.points} · 自动匹配${rating.label}。${rating.games<5?'前几局先从入门开始，逐步找到合适强度。':'获胜后逐步提高难度，落败后适当放缓。'}`:'';
+ const title=rating?.player_title?`我的称号「${rating.player_title}」 · `:'';
+ const next=rating?.next_player_title;
+ const target=next?`下个称号「${next.label}」在 ${next.points} 分解锁。`:'';
+ setup.textContent=rating?.player_title?`${title}${size} 路对战分 ${rating.points} · 对手「${rating.label}」。${target}`:rating?`${size} 路对战分 ${rating.points} · 自动匹配${rating.label}。${rating.games<5?'前几局先从入门开始，逐步找到合适强度。':'获胜后逐步提高难度，落败后适当放缓。'}`:'';
  const pairing=state.match?.ai_pairing,opponent=$('ai-opponent');
  opponent.hidden=state.mode!=='free'||state.match?.mode!=='human_ai'||!pairing;
- opponent.textContent=pairing?`本局 AI · ${pairing.label} · ${pairing.points} 分`:'';
+ const boardRating=state.rating?.ai_by_size?.[state.size];
+ const boardTitle=state.match?.result?boardRating?.match_title?.label:boardRating?.player_title;
+ const player=boardTitle?`我的称号「${boardTitle}」 · `:'';
+ opponent.textContent=pairing?`${player}本局 AI · ${pairing.label} · ${pairing.points} 分`:'';
  const rows=Object.entries(state.rating?.ai_by_size||{});
  $('rating-ai').hidden=!rows.length;
- $('rating-ai').textContent=rows.map(([size,row])=>`${size} 路对战分 ${row.points} · ${row.label} · 已评定 ${row.games} 局`).join(' / ');
+ $('rating-ai').textContent=rows.map(([size,row])=>`${size} 路对战分 ${row.points} · ${row.player_title?'我的称号「'+row.player_title+'」':'对手「'+row.label+'」'} · 已评定 ${row.games} 局`).join(' / ');
 }
 function renderMatch(){
  $('review-match-patterns').hidden=!state.match?.id||state.demo_active;

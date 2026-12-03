@@ -53,3 +53,16 @@ test('AI playing black starts without KataGo when adaptive play is ready and ret
  c.state.engine.available=true;assert.equal(c.computerAvailable(),true);
  c.state.mode='lesson';c.state.engine={adaptive_available:true};assert.equal(c.computerAvailable(),false);
 });
+
+test('players see their own title and next milestone separately from the opponent',()=>{
+ const state=match(),r=state.rating.ai_by_size[9];
+ Object.assign(r,{points:548,player_title:'小小棋手',next_player_title:{points:650,label:'棋盘巧手'}});
+ const {c,e}=client(state);c.renderAiMatchmaking();
+ assert.match(e('ai-matchmaking').textContent,/我的称号「小小棋手」.*对手「入门陪练」.*棋盘巧手.*650/);
+ assert.match(e('ai-opponent').textContent,/我的称号「小小棋手」.*本局 AI/);
+ assert.match(e('rating-ai').textContent,/我的称号「小小棋手」/);
+ state.match.result={winner:'black'};state.match.ai_settlement={delta:24};
+ r.match_title={label:'小小棋手',unlocked:true};assert.match(c.aiSettlementText(),/解锁新称号「小小棋手」/);
+ r.match_title={label:'围棋新芽',unlocked:false};c.renderAiMatchmaking();
+ assert.match(e('ai-opponent').textContent,/我的称号「围棋新芽」/);assert.doesNotMatch(c.aiSettlementText(),/解锁/);
+});

@@ -93,7 +93,7 @@ async function ratingFor(env,ctx) {
  const summary=stats.find(stat=>stat.size===ctx.state.size&&stat.mode===summaryMode);
  const played=summary?.played||0,wins=summary?.wins||0;
  return {
-  free_play:freePlay,ai_by_size:aiRatings(completed,ctx.profileId),summary_size:ctx.state.size,summary_mode:summaryMode,
+  free_play:freePlay,ai_by_size:aiRatings(completed,ctx.profileId,ctx.state.match?.id),summary_size:ctx.state.size,summary_mode:summaryMode,
   total_completed_matches:stats.reduce((total,stat)=>total+stat.played,0),
   practice_level:1+Math.floor(xp/100),practice_xp:xp,
   matches_played:played,wins,losses:summary?.losses||0,draws:summary?.draws||0,

@@ -125,3 +125,25 @@ test('validated server sequences preserve simultaneous settlements despite rever
  invalid.match.ai_settlement={...aiSettlement(invalid,'child',{points:500,games:0}),delta:10000,after_points:10500};
  assert.equal(aiRatings([invalid],'child')[9].points,524);
 });
+
+test('player titles unlock by peak score per size and match replays show their original promotion',()=>{
+ const win=completed(),loss=completed({loss:true});
+ const games=[];
+ const milestones=new Map([[2,'小小棋手'],[7,'棋盘巧手'],[13,'对弈能手'],[21,'棋院之星']]);
+ for(let i=1;i<=21;i++){
+  const state=datedCopy(win,'win-'+i,i);games.push(state);
+  if(milestones.has(i)){
+   const row=aiRatings(games,'child',state.match.id)[9];
+   assert.equal(row.player_title,milestones.get(i));
+   assert.deepEqual(row.match_title,{label:row.player_title,unlocked:true});
+  }
+ }
+ games.push(datedCopy(loss,'loss',22));
+ const all=aiRatings(games,'child','win-2');
+ assert.equal(all[9].player_title,'棋院之星');assert.equal(all[9].next_player_title,null);
+ assert.deepEqual(all[9].match_title,{label:'小小棋手',unlocked:true});
+ assert.equal(aiRatings(games,'child','loss')[9].match_title.unlocked,false);
+ assert.equal(all[19].player_title,'围棋新芽');
+ assert.deepEqual(all[19].next_player_title,{points:540,label:'小小棋手'});
+ assert.equal(aiRatings(games,'parent')[9].player_title,'围棋新芽');
+});

@@ -11,6 +11,18 @@ const LEVELS=[
  {level:5,min:800,points:900,label:'挑战对手'}
 ];
 
+const PLAYER_TITLES=[
+ {points:START_POINTS,label:'围棋新芽'},
+ {points:540,label:'小小棋手'},
+ {points:650,label:'棋盘巧手'},
+ {points:800,label:'对弈能手'},
+ {points:1000,label:'棋院之星'}
+];
+
+function titleFor(peak){
+ return PLAYER_TITLES.findLast(title=>peak>=title.points);
+}
+
 function validPoints(points){
  return Number.isInteger(points)&&points>=MIN_POINTS&&points<=MAX_POINTS;
 }
@@ -60,7 +72,7 @@ function receiptSequence(state,settlement){
  return receipt.sequence;
 }
 
-export function aiRatings(completedStates,profileId){
+export function aiRatings(completedStates,profileId,viewedMatchId=null){
  const unique=new Map(),conflicts=new Set();
  for(const state of completedStates||[]){
   const id=state?.match?.id;
@@ -78,17 +90,24 @@ export function aiRatings(completedStates,profileId){
    // result. It preserves commit order when timestamps share a millisecond.
    .map((entry,index)=>({...entry,order:receiptSequence(entry.state,entry.settlement)??index+1}))
    .sort((a,b)=>a.order-b.order||Date.parse(a.settlement.confirmed_at)-Date.parse(b.settlement.confirmed_at)||a.settlement.id.localeCompare(b.settlement.id));
-  let points=START_POINTS;
+  let points=START_POINTS,peak=START_POINTS,matchTitle=null;
   const games=entries.map((entry,index)=>{
    // Recompute amounts from the result and opening strength, even when a
    // stored receipt supplies the order. Legacy rows use time and match ID.
    const settlement=applyDelta(entry.settlement,points,index);
    points=settlement.after_points;
+   const previousPeak=peak;
+   peak=Math.max(peak,points);
+   if(settlement.id===viewedMatchId){
+    const title=titleFor(peak);
+    matchTitle={label:title.label,unlocked:previousPeak<title.points};
+   }
    return settlement;
   });
   const {level,label}=levelFor(points),next=LEVELS[level];
   return [size,{
-   points,games:games.length,level,label,provisional:games.length<5,
+   player_title:titleFor(peak).label,next_player_title:PLAYER_TITLES.find(title=>title.points>peak)??null,
+   match_title:matchTitle,points,games:games.length,level,label,provisional:games.length<5,
    wins:games.filter(game=>game.outcome==='win').length,
    losses:games.filter(game=>game.outcome==='loss').length,
    draws:games.filter(game=>game.outcome==='draw').length,
