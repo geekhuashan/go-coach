@@ -1,6 +1,6 @@
 import {clone,group,play,key,coord,boardFor} from './rules.mjs';
 import {grade,publicLesson,recommend,practice} from './curriculum.mjs';
-import {countArea} from './free-play.mjs';
+import {countArea,scoringRequested} from './free-play.mjs';
 export function blank(size=9){if(![9,19].includes(size))throw new Error('请选择9路或19路棋盘。');const board=Array.from({length:size},()=>Array(size).fill(0));return {size,board,initial_board:clone(board),to_play:1,initial_player:1,move_number:0,moves:[],captures:{black:0,white:0},last_move:null,mode:'free',lesson:null,marks:[],message:'黑棋先行。',history:[],ended:false,passes:0,feedback:[],demo_active:false,demo_step:0,demo_total:0,lesson_attempted:false,lesson_playout:false,assisted:false,assessment:null,last_human_assessment:null};}
 export function lessonState(lesson){const s=blank(lesson.size||9);s.mode='lesson';s.lesson=clone(lesson);s.board=boardFor(lesson);s.initial_board=clone(s.board);s.to_play=s.initial_player=lesson.to_play||1;s.message=lesson.prompt;s.marks=clone(lesson.marks||[]);if(lesson.sequence)s.lesson_progress={status:'playing',ply:0,message:'连续计算题：你落子后，对手会按收录变化自动应手。'};else if(lesson.objective?.kind==='choose_answer')s.lesson_progress={status:'choosing',ply:0,message:'选择一个答案，再提交判断。'};else if(lesson.objective?.kind==='select_stones')s.lesson_progress={status:'selecting',ply:0,message:'点选符合题意的白子，再提交答案。'};return s;}
 export function lessonPlayoutActive(s){const lesson=s.lesson||{};if(s.mode!=='lesson'||!s.lesson||!s.lesson_attempted||['select_stones','choose_answer'].includes(lesson.objective?.kind))return false;const status=s.lesson_progress?.status,valid=lesson.sequence?['unlisted','failed','exploring','ended'].includes(status):lesson.id==='custom'||s.assessment?.correct===false||['exploring','ended'].includes(status);return !!valid&&(s.lesson_playout===true||s.lesson_playout===undefined);}
@@ -65,7 +65,7 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
   if(s.demo_active)throw new Error('请先返回原局面。');const sequence=s.lesson?.sequence,paired=sequence||s.lesson_playout,human=s.match?.mode==='human_ai'?s.match.human_color:null;
   if(s.match?.result)throw new Error('已确认结果的对局不能悔棋，请新开一局。');
   if(human&&!s.moves.some(m=>m.color===human))throw new Error('你还没有落子，没有可悔的决定。');
-  if(s.match){delete s.match.result_proposal;delete s.match.score_proposal;}undoOne(s);while(s.history.length&&((paired&&s.to_play!==s.initial_player)||(human&&s.to_play!==human)))undoOne(s);
+  if(s.match){delete s.match.result_proposal;delete s.match.score_proposal;delete s.match.score_request;}undoOne(s);while(s.history.length&&((paired&&s.to_play!==s.initial_player)||(human&&s.to_play!==human)))undoOne(s);
   if(sequence){s.assisted=true;helped.add(lessonId);}s.message='已退回上次落子前。';
  }
  else if(type==='retry'||type==='lesson'||type==='next_lesson'||type==='practice_mode'){
@@ -126,24 +126,28 @@ function finishMatch(s,a,profileId) {
  if(!side)throw new Error('当前学习者不是对局参与者。');
  if(a.type==='continue_match') {
   if(!s.ended)throw new Error('这盘棋仍在进行中。');
-  s.ended=false;s.passes=0;delete s.match.result_proposal;delete s.match.score_proposal;
-  s.message='已继续对局，可以复核盘上棋子后再次停一手数子。';return;
+  const passes=scoringRequested(s)?s.match.score_request.passes:0;
+  s.ended=false;s.passes=passes;delete s.match.result_proposal;delete s.match.score_proposal;delete s.match.score_request;
+  s.message='已继续对局，可以继续落子，或点下完了重新数子。';return;
  }
  if(a.type==='count_score') {
-  if(!s.ended||s.passes<2)throw new Error('请先由双方连续停一手，再复核数子。');
+  if(s.match.score_proposal)return;
+  if(!s.ended&&!s.board.some(row=>row.some(Boolean)))throw new Error('先落子开始对局，再点下完了。');
+  if(!s.ended)s.match.score_request={version:1,move_number:s.moves.length,passes:s.passes,to_play:s.to_play,board:key(s.board),profile_id:profileId};
+  s.ended=true;
   const score=countArea(s.board);s.match.score_proposal=score;
   if(s.match.mode==='two_player')s.match.result_proposal={winner:score.winner,score,confirmed_by:[profileId]};
   s.message='按盘上棋子和只邻一方的空点数子，白贴7.5目。请先复核死子；有疑问可继续下，确认后保存结果。';return;
  }
  if(a.type==='confirm_score') {
-  if(s.match.mode!=='human_ai'||!s.ended||s.passes<2||!s.match.score_proposal)throw new Error('请先在停着后复核人机数子结果。');
+  if(s.match.mode!=='human_ai'||!s.ended||(s.passes<2&&!scoringRequested(s))||!s.match.score_proposal)throw new Error('请先点下完了，复核人机数子结果。');
   const score=countArea(s.board);
   if(Object.keys(score).some(key=>s.match.score_proposal[key]!==score[key]))throw new Error('棋盘已变化，请重新数子。');
   s.match.result={winner:score.winner,score,reason:'area_confirmed',confirmed_by:[profileId],confirmed_at:new Date().toISOString()};
  } else if(a.type==='resign') {
   s.match.result={winner:side==='black'?'white':'black',reason:'resign',confirmed_by:[profileId],confirmed_at:new Date().toISOString()};s.ended=true;
  } else {
-  if(s.match.mode!=='two_player')throw new Error('人机对局请使用停着后的数子确认，或本人认输。');
+  if(s.match.mode!=='two_player')throw new Error('人机对局请使用数子确认，或本人认输。');
   if(a.type==='propose_result') {
    if(!['black','white','draw'].includes(a.winner))throw new Error('结果需为黑胜、白胜或和棋。');
    delete s.match.score_proposal;s.match.result_proposal={winner:a.winner,confirmed_by:[profileId]};
@@ -152,7 +156,7 @@ function finishMatch(s,a,profileId) {
    if(!proposal||proposal.confirmed_by.includes(profileId))throw new Error('需要另一位参与者确认相同结果。');
    if(proposal.score) {
     const score=countArea(s.board);
-    if(!s.ended||s.passes<2||Object.keys(score).some(key=>proposal.score[key]!==score[key]))throw new Error('棋盘已变化，请重新数子。');
+    if(!s.ended||(s.passes<2&&!scoringRequested(s))||Object.keys(score).some(key=>proposal.score[key]!==score[key]))throw new Error('棋盘已变化，请重新数子。');
    }
    s.match.result={...proposal,reason:proposal.score?'area_confirmed':'both_confirmed',confirmed_by:[...proposal.confirmed_by,profileId],confirmed_at:new Date().toISOString()};s.ended=true;
   }

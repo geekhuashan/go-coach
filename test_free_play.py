@@ -52,6 +52,28 @@ class FreePlayTest(unittest.TestCase):
         self.assertEqual(count_area(board)['white_area'],2)
         with self.assertRaises(ValueError):count_area([[0]])
 
+    def test_explicit_two_player_confirmation_preserves_pass_turn_and_first_requester(self):
+        state=completed()
+        state['match'].pop('result')
+        state['ended']=False
+        state['moves'].append(dict(color=1,**{'pass':True}))
+        state.update(passes=1,to_play=2,move_number=len(state['moves']))
+        before=copy.deepcopy(state)
+        server.finish_match(state,dict(type='count_score'),'parent')
+        server.finish_match(state,dict(type='count_score'),'child')
+        self.assertEqual(state['match']['result_proposal']['confirmed_by'],['parent'])
+        with self.assertRaises(ValueError):
+            server.finish_match(state,dict(type='confirm_result'),'parent')
+        server.finish_match(state,dict(type='continue_match'),'child')
+        self.assertEqual(state['passes'],1)
+        self.assertEqual(state['moves'],before['moves'])
+        self.assertEqual(state['to_play'],before['to_play'])
+        server.finish_match(state,dict(type='count_score'),'parent')
+        server.finish_match(state,dict(type='confirm_result'),'child')
+        self.assertEqual(free_play_award(state,'parent')['status'],'awarded')
+        state['match'].pop('score_request')
+        self.assertEqual(free_play_award(state,'parent')['points'],0)
+
 
 class FreePlayHTTPTest(unittest.TestCase):
     setUp=test_profiles.ProfilesHTTPTest.setUp
@@ -108,6 +130,38 @@ class FreePlayHTTPTest(unittest.TestCase):
         self.assertEqual(s['match']['result']['reason'],'area_confirmed')
         self.assertEqual(s['rating']['free_play']['xp'],13)
         self.assertEqual(self.request('POST','/api/action',{'type':'confirm_score','revision':s['revision']})[0],400)
+
+    def test_explicit_finish_resume_and_confirm_without_passes(self):
+        self.action('new',match_mode='human_ai',human_color=1)
+        for i in range(6):
+            self.action('play',x=i,y=0)
+            with patch('engine.choose_move',return_value={'x':i,'y':8}):
+                self.action('ai_move')
+        before=self.state()
+        preview=self.action('count_score')
+        self.assertTrue(preview['ended'])
+        self.assertEqual(preview['moves'],before['moves'])
+        self.assertEqual(preview['passes'],0)
+        self.assertEqual(preview['rating']['free_play']['xp'],0)
+        recent=next(row for row in preview['recent_matches'] if row['id']==preview['match']['id'])
+        self.assertTrue(recent['awaiting_score'])
+        self.assertIsNone(recent['result'])
+        self.assertNotIn('state',recent)
+        resumed=self.action('continue_match')
+        self.assertEqual(resumed['to_play'],before['to_play'])
+        self.assertEqual(resumed['moves'],before['moves'])
+        self.assertNotIn('score_request',resumed['match'])
+        self.action('count_score')
+        confirmed=self.action('confirm_score')
+        self.assertEqual(confirmed['rating']['free_play']['xp'],10)
+        recent=next(row for row in confirmed['recent_matches'] if row['id']==confirmed['match']['id'])
+        self.assertFalse(recent['awaiting_score'])
+        self.assertEqual(recent['result'],confirmed['match']['result'])
+        self.assertEqual(confirmed['moves'],before['moves'])
+        changed=copy.deepcopy(confirmed)
+        changed['match']['score_request']['move_number']-=1
+        self.assertEqual(free_play_award(changed,'parent')['points'],0)
+        self.assertEqual(free_play_for([confirmed,confirmed],'parent')['settled_matches'],1)
 
 
 if __name__=='__main__':unittest.main()

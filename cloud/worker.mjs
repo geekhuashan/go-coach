@@ -4,7 +4,7 @@ import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
 import {growthFor} from './growth.mjs';
-import {freePlayFor,countArea} from './free-play.mjs';
+import {freePlayFor,countArea,scoringRequested} from './free-play.mjs';
 import {clone,play,key,coord} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
@@ -63,6 +63,7 @@ async function completedMatchStates(env,ctx) {
    'initial_board',json_extract(state_json,'$.initial_board'),
    'board',json_extract(state_json,'$.board'),
    'passes',json_extract(state_json,'$.passes'),
+   'to_play',json_extract(state_json,'$.to_play'),
    'moves',json_extract(state_json,'$.moves')
   ) AS scoring_json FROM matches
   WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?)
@@ -103,7 +104,7 @@ async function ratingFor(env,ctx) {
  };
 }
 
-function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,updated_at:row.updated_at};}
+function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,awaiting_score:!!row.ended&&!row.result_json,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,updated_at:row.updated_at};}
 // Old answers are keyed to this exact board. Rebuild the visual examples on read
 // so reopening one doesn't ask the model again or write to the learner's record.
 async function savedTeacherAnswer(env,ctx,row){
@@ -353,7 +354,8 @@ function validateMigratedArea(state,result) {
   const humanSide=match.human_color===1?'black':'white';
   if(humanIds.length!==1||match[humanSide].type!=='human'||match[humanSide==='black'?'white':'black'].type!=='ai'||confirmed.length!==1||confirmed[0]!==match[humanSide].profile_id)fail('迁移人机数子结果缺少本人确认。');
  }
- if(state.mode!=='free'||!state.ended||state.passes<2||state.initial_player!==1||state.initial_board.some(row=>row.some(Boolean))||!Number.isFinite(Date.parse(result.confirmed_at)))fail('迁移数子记录缺少完整自由对局证据。');
+ const requested=scoringRequested(state);
+ if(state.mode!=='free'||!state.ended||(!requested&&state.passes<2)||state.initial_player!==1||state.initial_board.some(row=>row.some(Boolean))||!Number.isFinite(Date.parse(result.confirmed_at)))fail('迁移数子记录缺少完整自由对局证据。');
  let board=clone(state.initial_board),toPlay=1,passes=0;
  const seen=[key(board)];
  for(const move of state.moves) {
@@ -367,7 +369,10 @@ function validateMigratedArea(state,result) {
   }
   toPlay=3-toPlay;
  }
- if(passes<2||JSON.stringify(board)!==JSON.stringify(state.board))fail('迁移数子棋盘与最终棋谱不一致。');
+ const validEnd=requested
+  ?state.moves.length>0&&state.to_play===toPlay&&(state.passes===passes||passes===2&&state.passes===0)
+  :passes>=2;
+ if(!validEnd||JSON.stringify(board)!==JSON.stringify(state.board))fail('迁移数子棋盘与最终棋谱不一致。');
  const score=countArea(board);
  if(score.winner!==result.winner||!result.score||Object.keys(score).some(key=>result.score[key]!==score[key]))fail('迁移数子结果与棋盘不一致。');
  return score;
@@ -378,6 +383,16 @@ function migrationState(raw,catalog,profileIds){if(!raw||typeof raw!=='object')f
  if(raw.match){const m=raw.match;if(!['human_ai','two_player'].includes(m.mode)||typeof m.id!=='string'||m.id.length>100)fail('迁移对局格式无效。');s.match={id:m.id,mode:m.mode};for(const side of ['black','white']){const p=m[side];if(p?.type==='ai')s.match[side]={type:'ai',name:'KataGo'};else{if(!profileIds.has(p?.profile_id))fail('迁移对局引用未知学习者。');s.match[side]={type:'human',profile_id:p.profile_id,name:String(p.name||p.profile_id).slice(0,30)};}}
  if(m.mode==='human_ai'){s.match.human_color=m.human_color;if(![1,2].includes(m.human_color))fail('迁移人机颜色无效。');}
  if(m.result){if(!['black','white','draw'].includes(m.result.winner)||!['resign','both_confirmed','area_confirmed'].includes(m.result.reason))fail('迁移结果必须是明确认输或双方确认。');const ids=[...new Set(m.result.confirmed_by||[])];const participants=[s.match.black.profile_id,s.match.white.profile_id].filter(Boolean);if(ids.some(id=>!participants.includes(id))||!ids.length||(m.result.reason==='both_confirmed'&&(m.mode!=='two_player'||ids.length!==2)))fail('迁移结果缺少有效参与者确认。');s.match.result={winner:m.result.winner,reason:m.result.reason,confirmed_by:ids,confirmed_at:String(m.result.confirmed_at||now())};}
+ if(m.score_request){
+  const {version,move_number,passes,to_play,board,profile_id}=m.score_request;
+  s.match.score_request={version,move_number,passes,to_play,board,profile_id};
+  if(!scoringRequested(s))fail('迁移数子请求与棋局不一致。');
+  if(!m.result){
+   const score=countArea(s.board);
+   s.match.score_proposal=score;
+   if(m.mode==='two_player')s.match.result_proposal={score,winner:score.winner,confirmed_by:[profile_id]};
+  }
+ }
  if(s.match.result?.reason==='area_confirmed')s.match.result.score=validateMigratedArea(s,m.result);
  s.match_id=m.id;
  }else{s.match_id=null;}

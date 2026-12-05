@@ -490,3 +490,36 @@ test('matched AI plays both colors, resumes at its opening strength and settles 
  const child=(await request('/api/state','GET',undefined,'go_profile=child')).body;
  assert.equal(child.rating.ai_by_size[9].points,500);
 });
+
+test('finish from a live AI game survives reload, resume, concurrent confirmation and rating reconstruction',async()=>{
+ const {request}=await session();
+ let s=(await request('/api/state')).body;
+ const act=async(type,extra={})=>{
+  const response=await request('/api/action','POST',{type,...extra,revision:s.revision});
+  assert.equal(response.status,200,JSON.stringify(response.body));
+  s=response.body;
+ };
+ await act('new',{match_mode:'human_ai',human_color:1,size:9});
+ for(let i=0;i<6;i++)await act('play',{...legalPoint(s),reply:true});
+ const original=s;
+ await act('count_score');
+ s=(await request('/api/state')).body;
+ assert.equal(s.ended,true);assert.equal(s.passes,0);assert.deepEqual(s.moves,original.moves);
+ assert.equal(s.rating.ai_by_size[9].games,0);
+ assert.equal(s.recent_matches[0].awaiting_score,true);
+ await act('continue_match');
+ assert.equal(s.ended,false);assert.equal(s.to_play,original.to_play);assert.deepEqual(s.board,original.board);
+ await act('count_score');
+ const winner=s.match.score_proposal.winner;
+ const responses=await Promise.all([1,2].map(()=>request('/api/action','POST',{type:'confirm_score',revision:s.revision})));
+ assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+ s=(await request('/api/state')).body;
+ assert.equal(s.match.result.winner,winner);assert.deepEqual(s.moves,original.moves);
+ assert.equal(s.rating.free_play.settled_matches,1);assert.equal(s.rating.ai_by_size[9].games,1);
+ assert.equal(s.rating.ai_by_size[9].points,s.match.ai_settlement.after_points);
+ const store={schema:2,active_profile_id:'parent',profiles:{parent:{id:'parent',name:'测试',state:s,attempts:[],notes:[]}},matches:{[s.match.id]:{id:s.match.id,state:s,updated_at:s.match.result.confirmed_at}}};
+ const other=await session(),start=(await other.request('/api/state')).body;
+ const migrated=await other.request('/api/migrate','POST',{revision:start.revision,store});
+ assert.equal(migrated.status,200,JSON.stringify(migrated.body));
+ assert.equal((await other.request('/api/state')).body.rating.free_play.settled_matches,1);
+});

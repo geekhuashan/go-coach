@@ -1,3 +1,4 @@
+import {key} from './rules.mjs';
 export const FREE_PLAY_METHOD = 'family-go-free-play-v1';
 const MIN_MOVES = 6;
 const LEVEL_XP = 30;
@@ -33,9 +34,18 @@ export function countArea(board) {
  };
 }
 
+export function scoringRequested(state) {
+ const request=state.match?.score_request;
+ return state.ended&&request?.version===1&&typeof request.profile_id==='string'&&Array.isArray(state.board)&&request.move_number===state.moves?.length&&
+  request.passes===state.passes&&request.to_play===state.to_play&&
+  request.board===key(state.board)&&
+  ['black','white'].some(side=>state.match[side]?.profile_id===request.profile_id);
+}
+
 function validAreaResult(state,result) {
- if(state.passes<2 || !result.score || !state.moves?.at(-1)?.pass || !state.moves?.at(-2)?.pass) return false;
  try {
+  const twoPasses=state.passes>=2&&state.moves?.at(-1)?.pass&&state.moves?.at(-2)?.pass;
+  if(!result.score||!twoPasses&&!scoringRequested(state))return false;
   const expected=countArea(state.board);
   return Object.keys(expected).every(key=>result.score[key]===expected[key]) && result.winner===expected.winner;
  } catch {return false;}

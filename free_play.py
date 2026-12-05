@@ -37,11 +37,22 @@ def count_area(board):
     return dict(method='chinese-area-standing-v1', black_area=area[1], white_area=area[2], komi=7.5, black_total=black, white_total=white, winner='draw' if black == white else 'black' if black > white else 'white')
 
 
+def scoring_requested(state):
+    request = (state.get('match') or {}).get('score_request') or {}
+    return bool(state.get('ended') and request.get('version') == 1 and isinstance(request.get('profile_id'), str) and
+                request.get('move_number') == len(state.get('moves', [])) and
+                request.get('passes') == state.get('passes') and
+                request.get('to_play') == state.get('to_play') and
+                request.get('board') == ''.join(str(cell) for row in state['board'] for cell in row) and
+                any((state.get('match') or {}).get(side, {}).get('profile_id') == request.get('profile_id') for side in ('black', 'white')))
+
+
 def valid_area_result(state, result):
     try:
         expected = count_area(state.get('board'))
         score=result.get('score')
-        return state.get('passes', 0) >= 2 and len(state.get('moves', [])) >= 2 and all(move.get('pass') is True for move in state['moves'][-2:]) and isinstance(score,dict) and all(score.get(key)==value for key,value in expected.items()) and result.get('winner') == expected['winner']
+        two_passes = state.get('passes', 0) >= 2 and len(state.get('moves', [])) >= 2 and all(move.get('pass') is True for move in state['moves'][-2:])
+        return (two_passes or scoring_requested(state)) and isinstance(score,dict) and all(score.get(key)==value for key,value in expected.items()) and result.get('winner') == expected['winner']
     except (ValueError, TypeError):
         return False
 

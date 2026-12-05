@@ -306,3 +306,78 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
 .teacher-legend li.eye-marker{display:inline-flex;flex-basis:auto;gap:4px}
 
 #human-settings{flex-wrap:wrap}.play-launcher .ai-matchmaking{font-size:13px;flex-basis:100%;max-width:38em;margin:8px 0 0;line-height:1.7}.ai-opponent{margin:8px 0 0;color:var(--green);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+
+/* A live match has its own centered table. The controls keep their places as
+   scoring and confirmation replace ordinary play. */
+body[data-board-mode="free"][data-play-mode="free"] .play-launcher{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;padding:6px 12px;margin-bottom:8px}
+body[data-board-mode="free"][data-play-mode="free"] .play-mode-row{flex:1;min-width:0}
+body[data-board-mode="free"][data-play-mode="free"] .primary-modes{max-width:300px}
+body[data-board-mode="free"][data-play-mode="free"] .primary-modes button{min-height:44px}
+body[data-board-mode="free"][data-play-mode="free"] #resume-match-card{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #free-play-controls{flex:0 0 auto}
+body[data-board-mode="free"][data-play-mode="free"] #free-play-controls:has(#match-settings[open]){flex-basis:100%}
+body[data-board-mode="free"][data-play-mode="free"] #match-settings{margin:0;border:0}
+body[data-board-mode="free"][data-play-mode="free"] #match-settings>summary{padding:0 10px}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{padding:12px}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-context{max-height:none;overflow:visible;padding:0}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading h2{font-size:16px;line-height:1.6;margin:0}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading .eyebrow{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .turn-pill{max-width:none;white-space:normal;line-height:1.5}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #ai-opponent{font-size:12px;line-height:1.7;margin:8px 0 0}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls{height:auto;max-height:none;overflow:visible;padding:0}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #inspection,
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card:not(.finished-match) #inline-assessment{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .finished-match #inline-assessment{display:block;white-space:normal;overflow:visible}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{display:grid;margin:0;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions button{min-height:46px;font-size:14px;padding:8px}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #finish-game{grid-column:1 / -1;order:-2;font-weight:700}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #pass{order:-1}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-options{margin:10px 0 0;padding:0;border-top:0}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .match-score-panel{margin-top:12px;padding:12px}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .score-actions{flex-direction:column}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .score-actions button{flex:auto;min-height:46px}
+body[data-board-mode="free"][data-play-mode="free"][data-match-state="playing"] #view-board #match-growth-summary{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot{margin-top:10px;display:flex;flex-direction:column;gap:4px;line-height:1.5}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot>span:last-child{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #review-match-patterns{margin-top:10px;min-height:44px;width:100%}
+@media(min-width:900px) and (min-height:500px) and (orientation:landscape){
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .workspace{max-width:none}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{
+  --board-room:min(calc(100dvh - 168px),calc(100vw - 386px),900px);
+  display:grid;grid-template-columns:minmax(140px,1fr) var(--board-room) minmax(140px,1fr);
+  grid-template-rows:auto;grid-template-areas:"context board controls";gap:14px;align-items:start;
+ }
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card>.board-shell{grid-area:board;width:100%;max-width:none;margin:0}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-context{grid-area:context;padding:8px 0}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board #board-title{white-space:pre-line}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls{grid-area:controls;max-height:var(--board-room);overflow-y:auto;overscroll-behavior:contain;padding:0 2px 8px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .inline-assessment{margin-top:0}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{order:-1}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls:has(#pending-move:not([hidden])) .board-actions{order:0}
+}
+@media(max-width:899px),(orientation:portrait),(max-height:499px){
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{display:flex;flex-direction:column;gap:10px;max-width:740px;margin:auto}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-context,
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls{width:100%}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading h2{font-size:14px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-shell{max-width:100%;width:100%;margin:0 0 6px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board #ai-opponent{margin:4px 0 0;font-size:11px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board #finish-game{grid-column:auto;order:-3}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-actions{flex-direction:row}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot{flex-direction:row;justify-content:space-between}
+}
+@media(max-width:560px){
+ body[data-board-mode="free"][data-play-mode="free"] .play-launcher{padding:4px 8px;gap:0 6px}
+ body[data-board-mode="free"][data-play-mode="free"] .play-mode-row{gap:4px}
+ body[data-board-mode="free"][data-play-mode="free"] .primary-modes button{min-height:42px;padding:6px;font-size:12px}
+ body[data-board-mode="free"][data-play-mode="free"] .growth-shortcut{font-size:11px;padding:4px;min-height:42px}
+ body[data-board-mode="free"][data-play-mode="free"] #match-settings>summary{font-size:12px;min-height:42px;padding:0 4px}
+}
+
+body[data-play-mode="free"][data-board-mode="lesson"] #view-board{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #match-result-panel{margin-top:8px;padding-top:8px}
+body[data-board-mode="free"][data-play-mode="free"][data-match-state="scoring"] #view-board #match-growth-summary{display:none}
+body[data-board-mode="free"][data-play-mode="free"] #view-board :is(#finish-game,#confirm-match-score,#confirm-scored-result):not(:disabled){background:var(--green);border-color:var(--green);color:#fffdf8}

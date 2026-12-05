@@ -9,13 +9,13 @@ function code(name){const i=declarations.findIndex(match=>match[1]===name);retur
 function element(){return {children:[],hidden:false,dataset:{},classList:{toggle(){}},setAttribute(){},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;}};}
 function client(state){
  const elements=new Map(),calls=[],launcher=element(),body=element();
- const context=vm.createContext({state,selectedMode:'lesson',selectionPending:false,busy:false,cloudMode:true,matchGrowthReceipt:null,
+ const context=vm.createContext({state,selectedMode:'lesson',selectionPending:false,busy:false,pendingMove:null,cloudMode:true,matchGrowthReceipt:null,
   $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);},
   document:{body,querySelector:()=>launcher,createElement:()=>element()},
   textEl:(tag,text,cls)=>Object.assign(element(),{textContent:text,className:cls}),
   act:(...args)=>calls.push(args),showView:(...args)=>calls.push(['view',...args]),renderMatch(){},
  });
- vm.runInContext(['selectMode','resumableMatch','selectFreePlay','resumeCurrentMatch','renderPlayLauncher','renderMatchScore','observeMatchGrowth','beginNextMatch','renderMatchGrowth'].map(code).join('\n'),context);
+ vm.runInContext(['renderPending','selectMode','resumableMatch','selectFreePlay','resumeCurrentMatch','renderPlayLauncher','renderMatchScore','observeMatchGrowth','beginNextMatch','renderMatchGrowth'].map(code).join('\n'),context);
  return {context,elements,calls,launcher,body};
 }
 const match={id:'local-game',mode:'two_player',size:9,move_number:14,black:{name:'测试黑方'},white:{name:'测试白方'}};
@@ -38,7 +38,7 @@ test('mode dataset distinguishes a free-play preview from the still-active pract
  const data=state();data.mode='lesson';const {context,body,elements}=client(data);context.selectedMode='human_ai';context.renderPlayLauncher();
  assert.equal(body.dataset.playMode,'free');assert.equal(body.dataset.boardMode,'lesson');assert.equal(elements.get('free-play-controls').hidden,false);
 });
-test('score controls require a free game with both passes and hide confirmation for two-player',()=>{
+test('score controls support natural passes and hide unilateral confirmation for two-player',()=>{
  const data=state(),{context,elements}=client(data);context.renderMatchScore();assert.equal(elements.get('match-score-panel').hidden,true);
  data.ended=true;data.passes=2;data.match.score_proposal={black_total:37,white_total:44.5,komi:7.5,winner:'white'};
  context.renderMatchScore();assert.equal(elements.get('match-score-panel').hidden,false);assert.equal(elements.get('confirm-match-score').hidden,true);
@@ -68,4 +68,27 @@ test('a finished game keeps one next-game action and replaces move feedback with
  context.renderFinishedMatch();assert.match(text(elements.get('inline-assessment')),/白方胜.*数子确认.*43.5/);assert.equal(elements.get('inspection').textContent,'');
  context.selectionPending=true;context.renderPlayLauncher();context.renderMatchGrowth();
  assert.equal(elements.get('match-settings').hidden,false);assert.equal(elements.get('match-growth-summary').children.filter(node=>node.textContent==='再下一局').length,0);
+});
+
+test('finish opens an unscored review without passes and stays available on resumed games',()=>{
+ const data=state(),{context,elements,body}=client(data);
+ context.selectedMode='human_ai';data.match.mode='human_ai';
+ context.renderPlayLauncher();context.renderMatchScore();
+ context.renderPending();
+ assert.equal(body.dataset.matchState,'playing');
+ assert.equal(elements.get('finish-game').hidden,false);
+ assert.equal(elements.get('finish-game').disabled,false);
+ data.ended=true;data.passes=0;
+ data.match.score_proposal={black_total:50,white_total:38.5,komi:7.5,winner:'black'};
+ context.renderPlayLauncher();context.renderMatchScore();
+ assert.equal(body.dataset.matchState,'scoring');
+ assert.equal(elements.get('finish-game').hidden,true);
+ assert.equal(elements.get('match-score-panel').hidden,false);
+ assert.match(elements.get('match-score-detail').textContent,/黑棋领先 11.5/);
+ assert.equal(elements.get('confirm-match-score').hidden,false);
+ data.match.result={winner:'black'};context.renderPlayLauncher();context.renderMatchScore();
+ assert.equal(body.dataset.matchState,'finished');
+ assert.equal(elements.get('match-score-panel').hidden,true);
+ data.match=null;data.mode='lesson';context.renderMatchScore();
+ assert.equal(elements.get('finish-game').hidden,true);
 });

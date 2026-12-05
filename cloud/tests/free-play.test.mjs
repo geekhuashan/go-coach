@@ -73,7 +73,8 @@ test('human-AI ending previews server area, allows continued review, and confirm
   state=action(state,'play',{x:i,y:0});
   state=applyAction(state,{type:'ai_move'},context('parent',{aiMove:{x:i,y:8}})).state;
  }
- assert.throws(()=>action(state,'count_score'));
+ const early=action(state,'count_score');assert.equal(early.ended,true);assert.equal(early.moves.length,state.moves.length);
+ assert.equal(action(early,'continue_match').passes,0);
  state=action(state,'pass');state=applyAction(state,{type:'ai_move'},context('parent',{aiMove:{pass:true}})).state;
  assert.equal(state.match.result,undefined);state=action(state,'count_score');
  assert.equal(state.match.score_proposal.white_total,13.5);assert.equal(state.match.result,undefined);
@@ -92,4 +93,44 @@ test('computed two-player result still requires a second participant and play cl
  const agreed=action(state,'confirm_result',{},'child');assert.equal(agreed.match.result.reason,'area_confirmed');
  assert.equal(freePlayAward(agreed,'parent').points,10);
  state=action(state,'continue_match');state=action(state,'play',{x:7,y:0});assert.equal(state.match.result_proposal,undefined);assert.equal(state.match.score_proposal,undefined);
+});
+
+test('explicit finish preserves actual moves and whose turn it is, supports resume and awards only after confirmation',()=>{
+ let state=completed();delete state.match.result;state.ended=false;
+ state=action(state,'pass');
+ const before=structuredClone(state);
+ state=action(state,'count_score');
+ assert.equal(state.ended,true);assert.deepEqual(state.moves,before.moves);
+ assert.equal(state.to_play,before.to_play);assert.equal(state.passes,1);
+ assert.equal(freePlayAward(state,'parent').status,'awaiting_confirmation');
+ assert.throws(()=>action(state,'play',{x:7,y:7}));
+ const repeated=action(state,'count_score',{},'child');
+ assert.deepEqual(repeated.match.result_proposal.confirmed_by,['parent']);
+ const resumed=action(repeated,'continue_match',{},'child');
+ assert.equal(resumed.passes,1);assert.equal(resumed.to_play,before.to_play);
+ assert.deepEqual(resumed.moves,before.moves);assert.equal(resumed.match.score_request,undefined);
+ assert.throws(()=>action(resumed,'confirm_result',{},'child'));
+ state=action(resumed,'count_score');
+ const confirmed=action(state,'confirm_result',{},'child');
+ assert.equal(freePlayAward(confirmed,'parent').status,'awarded');
+ const tampered=structuredClone(confirmed);tampered.match.score_request.move_number--;
+ assert.equal(freePlayAward(tampered,'parent').points,0);
+ const legacy=structuredClone(confirmed);delete legacy.match.score_request;
+ assert.equal(freePlayAward(legacy,'parent').points,0);
+ assert.equal(freePlayFor([confirmed,confirmed],{profileId:'parent'}).settled_matches,1);
+});
+test('human-AI explicit finish confirms without fabricated pass moves and leaves short games unawarded',()=>{
+ let state=action(blank(),'new',{match_mode:'human_ai',human_color:1});
+ for(let i=0;i<6;i++){
+  state=action(state,'play',{x:i,y:0});
+  state=applyAction(state,{type:'ai_move'},context('parent',{aiMove:{x:i,y:8}})).state;
+ }
+ const before=structuredClone(state);
+ state=action(state,'count_score');state=action(state,'confirm_score');
+ assert.deepEqual(state.moves,before.moves);assert.equal(state.passes,0);
+ assert.equal(freePlayAward(state,'parent').status,'awarded');
+ const zero=action(blank(),'new',{match_mode:'human_ai',human_color:1});
+ assert.throws(()=>action(zero,'count_score'),/先落子/);
+ const short=action(action(action(zero,'play',{x:4,y:4}),'count_score'),'confirm_score');
+ assert.equal(freePlayAward(short,'parent').points,0);
 });

@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from go_rules import group, key, play
 import curriculum
-from free_play import count_area, free_play_for
+from free_play import scoring_requested, count_area, free_play_for
 from teacher_replay import refresh_teacher_record
 from study_path import study_path, study_progress
 
@@ -237,21 +237,27 @@ def finish_match(s, action, profile_id):
     if kind == 'continue_match':
         if not s['ended']:
             raise ValueError('这盘棋仍在进行中。')
-        s.update(ended=False, passes=0)
-        match.pop('result_proposal',None);match.pop('score_proposal',None)
-        s['message']='已继续对局，可以复核盘上棋子后再次停一手数子。'
+        passes=match['score_request']['passes'] if scoring_requested(s) else 0
+        s.update(ended=False, passes=passes)
+        match.pop('result_proposal',None);match.pop('score_proposal',None);match.pop('score_request',None)
+        s['message']='已继续对局，可以继续落子，或点下完了重新数子。'
         return
     if kind == 'count_score':
-        if not s['ended'] or s['passes'] < 2:
-            raise ValueError('请先由双方连续停一手，再复核数子。')
+        if match.get('score_proposal'):
+            return
+        if not s['ended'] and not any(cell for row in s['board'] for cell in row):
+            raise ValueError('先落子开始对局，再点下完了。')
+        if not s['ended']:
+            match['score_request']=dict(version=1, move_number=len(s['moves']), passes=s['passes'], to_play=s['to_play'], board=''.join(str(cell) for row in s['board'] for cell in row), profile_id=profile_id)
+        s['ended']=True
         score=count_area(s['board']);match['score_proposal']=score
         if match['mode']=='two_player':
             match['result_proposal']=dict(winner=score['winner'],score=score,confirmed_by=[profile_id])
         s['message']='按盘上棋子和只邻一方的空点数子，白贴7.5目。请先复核死子；有疑问可继续下，确认后保存结果。'
         return
     if kind == 'confirm_score':
-        if match['mode']!='human_ai' or not s['ended'] or s['passes']<2 or not match.get('score_proposal'):
-            raise ValueError('请先在停着后复核人机数子结果。')
+        if match['mode']!='human_ai' or not s['ended'] or (s['passes']<2 and not scoring_requested(s)) or not match.get('score_proposal'):
+            raise ValueError('请先点下完了，复核人机数子结果。')
         score=count_area(s['board'])
         if match['score_proposal']!=score:
             raise ValueError('棋盘已变化，请重新数子。')
@@ -261,7 +267,7 @@ def finish_match(s, action, profile_id):
         s['ended']=True
     else:
         if match['mode']!='two_player':
-            raise ValueError('人机对局请使用停着后的数子确认，或本人认输。')
+            raise ValueError('人机对局请使用数子确认，或本人认输。')
         if kind=='propose_result':
             if action.get('winner') not in ('black','white','draw'):
                 raise ValueError('结果需为黑胜、白胜或和棋。')
@@ -271,7 +277,7 @@ def finish_match(s, action, profile_id):
             proposal=match.get('result_proposal')
             if not proposal or profile_id in proposal['confirmed_by']:
                 raise ValueError('需要另一位参与者确认相同结果。')
-            if proposal.get('score') and (not s['ended'] or s['passes']<2 or proposal['score']!=count_area(s['board'])):
+            if proposal.get('score') and (not s['ended'] or (s['passes']<2 and not scoring_requested(s)) or proposal['score']!=count_area(s['board'])):
                 raise ValueError('棋盘已变化，请重新数子。')
             match['result']=dict(proposal,reason='area_confirmed' if proposal.get('score') else 'both_confirmed',confirmed_by=proposal['confirmed_by']+[profile_id],confirmed_at=now())
             s['ended']=True
@@ -316,7 +322,14 @@ def public_store(store):
     out['practice_progress']=practice_progress(profile,(out.get('lesson') or {}).get('id'),True)
     out['computer_turn']=computer_turn(out)
     out['rating']={'free_play':free_play_for([record['state'] for record in match_list(store,profile['id'])],profile['id'],out)}
-    out['recent_matches']=[{k:copy.deepcopy(v) for k,v in r.items() if k not in ('state','version')} for r in match_list(store,profile['id'])[:5]]
+    out['recent_matches']=[]
+    for record in match_list(store,profile['id'])[:5]:
+        summary={key:copy.deepcopy(value) for key,value in record.items() if key not in ('state','version')}
+        saved=record.get('state') or {}
+        match=saved.get('match') or {}
+        summary.update(result=copy.deepcopy(match.get('result')), result_proposal=copy.deepcopy(match.get('result_proposal')),
+                       awaiting_score=bool(saved.get('ended') and not match.get('result')))
+        out['recent_matches'].append(summary)
     return out
 
 
@@ -469,7 +482,7 @@ def move(s,x,y,color=None):
     before=copy.deepcopy(s['board'])
     board,captured=play(s['board'],x,y,color,seen)
     if s.get('match'):
-        s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None)
+        s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None);s['match'].pop('score_request',None)
     s['history'].append(snapshot(s))
     s.update(board=board,to_play=3-color,move_number=s['move_number']+1,last_move={'x':x,'y':y},passes=0,marks=[])
     s.setdefault('moves',[]).append({'color':color,'x':x,'y':y,'pass':False})
@@ -610,7 +623,7 @@ def apply(s,a):
         if s['demo_active'] or (s['mode']=='lesson' and not s.get('lesson_playout')): raise ValueError('教学题与演示中不需要停一手。')
         if s['ended']: raise ValueError('对局已结束。')
         if s.get('match'):
-            s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None)
+            s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None);s['match'].pop('score_request',None)
         s['history'].append(snapshot(s))
         s.setdefault('moves',[]).append({'color':s['to_play'],'pass':True})
         s.update(to_play=3-s['to_play'],move_number=s['move_number']+1,last_move=None,passes=s['passes']+1)
@@ -631,7 +644,7 @@ def apply(s,a):
         feedback=copy.deepcopy(s.get('feedback',[]))
         s.clear();s.update(old,history=hist,revision=revision,feedback=feedback)
         if s.get('match'):
-            s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None)
+            s['match'].pop('result_proposal',None);s['match'].pop('score_proposal',None);s['match'].pop('score_request',None)
         if sequence: s['assisted']=True
         s['message']='已撤回上一步。'
     elif t=='retry':
