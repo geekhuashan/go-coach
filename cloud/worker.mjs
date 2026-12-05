@@ -1,4 +1,3 @@
-import {adaptiveMove} from './adaptive-move.mjs';
 import {aiPairing,aiRatings,aiSettlement,aiLevels} from './ai-rating.mjs';
 import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
@@ -153,11 +152,7 @@ function engineBackends(env){
 function isMatchedGame(state){
  return state.mode==='free'&&state.match?.mode==='human_ai'&&[1,2].includes(state.match.ai_pairing?.version);
 }
-function computerMove(env,state){
- const engineMove=()=>bridge(env,'move',state);
- return isMatchedGame(state)?adaptiveMove(state,state.match.ai_pairing,engineMove):engineMove();
-}
-function engineConfiguration(env,state){const {cloudflare,vps}=engineBackends(env);const last=['cloudflare','vps'].includes(state.engine_backend)?state.engine_backend:null;return {available:!!(cloudflare||vps),adaptive_available:isMatchedGame(state),cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,name:'KataGo · 计算服务',status:last?`最近一次AI应手来自${last==='cloudflare'?'Cloudflare计算服务':'VPS后备通道'}`:cloudflare||vps?'已配置计算服务，尚无成功应手记录':'未连接计算服务',note:'Cloudflare计算服务闲置10分钟后休眠；休眠时这一手先由VPS应手，同时唤醒Cloudflare。上次成功来源不代表此刻在线。',error:''};}
+function engineConfiguration(env,state){const {cloudflare,vps}=engineBackends(env);const last=['cloudflare','vps'].includes(state.engine_backend)?state.engine_backend:null;return {available:!!(cloudflare||vps),adaptive_available:false,cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,name:'KataGo · 计算服务',status:last?`最近一次AI应手来自${last==='cloudflare'?'Cloudflare计算服务':'VPS后备通道'}`:cloudflare||vps?'已配置计算服务，尚无成功应手记录':'未连接计算服务',note:'匹配对局整局使用同一档KataGo陪练。计算通道切换保持档位不变；服务唤醒时可能需要稍等。上次成功来源不代表此刻在线。',error:''};}
 function backendError(label,message,retryable){return Object.assign(new Error(label+'计算服务'+message),{retryable,status:502});}
 function backendURL(config,path){let target;try{target=new URL(path,config.url.replace(/\/$/,'')+'/')}catch{fail(config.label+'计算服务地址无效。',503)}if(target.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(target.hostname))fail('引擎连接必须使用HTTPS。',503);if(target.username||target.password)fail('计算服务地址不能包含明文凭据。',503);return target;}
 function withDeadline(promise,ms){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new DOMException('Timed out','TimeoutError')),ms)})]).finally(()=>clearTimeout(timer));}
@@ -168,10 +163,10 @@ async function backendRequest(config,path,payload,timeout,warmOnly=false){
   else{const target=backendURL(config,path);response=await fetch(target,{method:'POST',headers:{Authorization:'Bearer '+config.token,'Content-Type':'application/json'},body:JSON.stringify({state:payload}),signal:AbortSignal.timeout(timeout),redirect:'manual'});}
  }catch(e){if(e?.status)throw e;throw backendError(config.label,'暂时无法连接或已超时。',true)}
  if(response.status>=300&&response.status<400)throw backendError(config.label,'要求跳转，已停止且未转发凭据。',false);
- if(!response.ok){if(response.status>=400&&response.status<500)throw backendError(config.label,`拒绝请求（HTTP ${response.status}），请检查服务配置；未自动改用另一服务。`,false);throw backendError(config.label,`暂时不可用（HTTP ${response.status}）。`,true);}
+ if(!response.ok){if(response.status>=400&&response.status<500)throw backendError(config.label,`拒绝请求（HTTP ${response.status}），请检查服务配置；未自动改用另一服务。`,false);throw Object.assign(backendError(config.label,`暂时不可用（HTTP ${response.status}）。`,true),{warming:response.status===503});}
  let result;try{result=await response.json()}catch{throw backendError(config.label,'返回了无效数据。',true)}
  if(!result||typeof result!=='object'||Array.isArray(result))throw backendError(config.label,'返回了无效数据。',true);
- if(path==='move'){if(result.pass!==true&&(!Number.isInteger(result.x)||!Number.isInteger(result.y)||result.x<0||result.y<0||result.x>=payload.size||result.y>=payload.size))throw backendError(config.label,'未返回有效落点。',true);}
+ if(path==='move'){if(payload.opponent_level!==undefined&&result.opponent_level!==payload.opponent_level)throw backendError(config.label,'未返回本局匹配的陪练档位。',true);if(result.pass!==true&&(!Number.isInteger(result.x)||!Number.isInteger(result.y)||result.x<0||result.y<0||result.x>=payload.size||result.y>=payload.size))throw backendError(config.label,'未返回有效落点。',true);}
  else if(payload.scoring){
   const valid=result.revision===payload.revision&&result.perspective==='black'&&
    Array.isArray(result.ownership)&&result.ownership.length===2&&result.ownership.every(map=>
@@ -182,28 +177,53 @@ async function backendRequest(config,path,payload,timeout,warmOnly=false){
  else if(!Array.isArray(result.moves)||result.revision!==payload.revision)throw backendError(config.label,'返回的分析版本或格式不正确。',true);
  return result;
 }
-// Cloudflare first, VPS as backup. During play a sleeping container answers
-// "warming" at once, so that move goes to the VPS while the model loads.
+// Both backends receive the same persisted opponent level. A cold container
+// may wake while the second backend responds, then gets one bounded warm retry.
 export async function bridge(env,path,state,options={}){
  const {cloudflare,vps}=engineBackends(env);
  if(!cloudflare&&!vps)fail('计算服务尚未连接，仍可练题和双人对弈。',503);
  const scoring=path==='analyze'&&options.scoring;
  const fields=scoring?['size','board','to_play','revision']:['size','board','initial_board','moves','to_play','initial_player','revision'];
  const payload={};for(const name of fields)payload[name]=state[name];
+ const matchedMove=path==='move'&&isMatchedGame(state);
+ if(matchedMove){
+  const level=state.match.ai_pairing.level;
+  if(!Number.isInteger(level)||level<1||level>6||typeof state.match.id!=='string'||!state.match.id)fail('本局陪练档位记录不完整，请新开一局。',503);
+  payload.opponent_level=level;
+  payload.opponent_seed=state.match.id;
+ }
  if(path==='review')payload.review=state.review;
  if(scoring)payload.scoring=true;
- const region=options.region!==undefined?options.region:(path==='move'&&lessonPlayoutActive(state)?lessonRegion(state):null);if(region)payload.region=region;
+ const region=matchedMove?null:options.region!==undefined?options.region:(path==='move'&&lessonPlayoutActive(state)?lessonRegion(state):null);if(region)payload.region=region;
  const playing=(path==='move'||path==='review')&&!options.waitWarm,reviewing=path==='review';
  const attempts=[
-  cloudflare&&{config:cloudflare,warmOnly:playing,budget:playing?timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,reviewing?10000:8000,10000):timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,15000,15000)},
-  vps&&{config:vps,warmOnly:false,budget:playing?timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,reviewing?8000:6000,8000):timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,15000,15000)},
+  cloudflare&&{config:cloudflare,warmOnly:playing,budget:playing?timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,reviewing||matchedMove?10000:8000,10000):timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,15000,15000)},
+  vps&&{config:vps,warmOnly:false,budget:playing?timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,matchedMove?12000:reviewing?8000:6000,matchedMove?12000:8000):timeoutBudget(env.ENGINE_FALLBACK_TIMEOUT_MS,15000,15000)},
  ].filter(Boolean);
- for(const attempt of attempts){try{const reqPayload=region&&attempt.config.backend==='vps'?frameOutsideRegion(payload,region):payload;const result=await backendRequest(attempt.config,path,reqPayload,attempt.budget,attempt.warmOnly);
-  // An engine that predates the region field may still answer far away; keep the reply local.
-  if(region&&!inRegion(region,result))return {...localFallbackMove(state,region),engine_backend:attempt.config.backend,local_fallback:true};
-  return {...result,engine_backend:attempt.config.backend};}catch(e){if(e.retryable!==true)throw e;}}
+ let needsWarmRetry=false;
+ for(let index=0;index<attempts.length;index++){
+  const attempt=attempts[index];
+  try{
+   const reqPayload=region&&attempt.config.backend==='vps'?frameOutsideRegion(payload,region):payload;
+   const result=await backendRequest(attempt.config,path,reqPayload,attempt.budget,attempt.warmOnly);
+   if(matchedMove&&result.pass!==true){
+    try{play(state.board,result.x,result.y,state.to_play,[key(state.board),...(state.history||[]).map(h=>key(h.board))]);}
+    catch{throw backendError(attempt.config.label,'返回的落点不符合当前棋局规则。',true);}
+   }
+   // An engine that predates the region field may still answer far away; keep the reply local.
+   if(region&&!inRegion(region,result))return {...localFallbackMove(state,region),engine_backend:attempt.config.backend,local_fallback:true};
+   return {...result,engine_backend:attempt.config.backend};
+  }catch(e){
+   if(e.retryable!==true)throw e;
+   if(matchedMove&&attempt.config.backend==='cloudflare'&&attempt.warmOnly&&e.warming)needsWarmRetry=true;
+  }
+  if(index===attempts.length-1&&needsWarmRetry){
+   needsWarmRetry=false;
+   attempts.push({config:cloudflare,warmOnly:false,budget:timeoutBudget(env.ENGINE_CONTAINER_TIMEOUT_MS,15000,15000)});
+  }
+ }
  const work=reviewing?'复核':path==='move'?'应手':'分析';
- fail(attempts.length>1?`两个KataGo通道均未完成${work}，请稍后重试；练题和双人对弈仍可用。`:`${attempts[0].config.label}计算服务暂时未完成${work}，请稍后重试；练题和双人对弈仍可用。`,503);
+ fail(cloudflare&&vps?`两个KataGo通道均未完成${work}，请稍后重试；练题和双人对弈仍可用。`:`${attempts[0].config.label}计算服务暂时未完成${work}，请稍后重试；练题和双人对弈仍可用。`,503);
 }
 
 function persistState(s){const saved=clone(s);saved.feedback=[];delete saved.revision;return sizeCheck(saved);}
@@ -232,7 +252,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   try{ctx.ownership=(await bridge(env,'analyze',ctx.state,{scoring:true})).ownership;}
   catch{ctx.ownership=null;}
  }
- if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await computerMove(env,ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
+ if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
  if(a.type==='resume_match'){const row=await env.DB.prepare('SELECT state_json FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(ctx.hh,a.match_id,ctx.profileId,ctx.profileId).first();ctx.resumeState=parse(row?.state_json);}
  if(['lesson','retry','next_lesson','practice_mode'].includes(a.type)){
   let id;try{id=navigationLessonId(ctx.state,a,ctx)}catch(error){fail(error.message)}
@@ -256,7 +276,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   if(['rules','author'].includes(review.source))changed.event={lesson_id:state.lesson.id,title:state.lesson.title,skill:state.lesson.skill,difficulty:state.lesson.difficulty,correct:review.source==='rules',assisted:true,move:clone(state.moves.at(-1)),summary:review.summary,created_at:now(),profile_id:ctx.profileId};
  }
  if(a.type==='play'&&a.reply===true&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
-  try{const aiMove=await computerMove(env,state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;state.engine_backend=aiMove.engine_backend;}
+  try{const aiMove=await bridge(env,'move',state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;state.engine_backend=aiMove.engine_backend;}
   catch(e){aiError='落子已保存。'+(e?.status&&e.message?e.message:'计算服务暂时未完成应手，请稍后重试。');}
  }
  let event=changed.event;if(event){const count=await env.DB.prepare('SELECT COUNT(*) AS count FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=?').bind(ctx.hh,ctx.profileId,event.lesson_id).first();event.attempt_no=count.count+1;}

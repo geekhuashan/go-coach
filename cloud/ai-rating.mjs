@@ -4,12 +4,12 @@ const START_POINTS=500;
 const MIN_POINTS=100;
 const MAX_POINTS=1200;
 const LEVELS=[
- {level:1,min:MIN_POINTS,points:420,label:'轻松陪练',description:'会留下一些吃子和救棋的机会'},
- {level:2,min:480,points:500,label:'入门陪练',description:'开始注意吃子、救棋和占空地'},
- {level:3,min:540,points:580,label:'基础对手',description:'更常发现打吃和救棋的好机会'},
- {level:4,min:650,points:720,label:'进阶对手',description:'先看对方怎样反击，再选落子点'},
- {level:5,min:800,points:900,label:'挑战对手',description:'会多比较几种吃子和逃跑的方法'},
- {level:6,min:1000,points:1100,label:'高手陪练',description:'仔细比较更多反击，尽量少留下漏洞'}
+ {level:1,min:MIN_POINTS,points:420,label:'轻松陪练',description:'模仿初学棋手，陪你练习认气和吃子'},
+ {level:2,min:480,points:500,label:'入门陪练',description:'模仿入门棋手，开始注意救棋和占空地'},
+ {level:3,min:540,points:580,label:'基础对手',description:'模仿有些经验的棋手，更常发现打吃和救棋'},
+ {level:4,min:650,points:720,label:'进阶对手',description:'模仿进阶棋手，会留意对方的反击'},
+ {level:5,min:800,points:900,label:'挑战对手',description:'模仿熟练棋手，会比较吃子和逃跑的方法'},
+ {level:6,min:1000,points:1100,label:'高手陪练',description:'模仿更有经验的棋手，下棋更周全'}
 ];
 
 const PLAYER_TITLES=[

@@ -74,6 +74,10 @@ def handler(token):
                 self.connection.settimeout(10)
                 payload = json.loads(self.rfile.read(length))
                 state = validate_state(payload.get('state'))
+                if 'opponent_level' in state or 'opponent_seed' in state:
+                    if self.path != '/move':
+                        raise ValueError('Matched settings require /move')
+                    engine.opponent_profile(state)
                 if self.path == '/review': engine.review_points(state)
                 if self.path == '/move': engine.local_region(state)
             except (ValueError, TypeError, AttributeError, OSError):

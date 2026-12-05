@@ -182,7 +182,7 @@ async function act(type,extra={}){
  pendingMove=null;busy=true;busyAction=type;if(type==='ai_move'){aiAttemptKey=`${computerKey()}:${state.revision}`;aiFailedKey=null;}document.body.setAttribute('aria-busy','true');render();
  try{let next;
  for(let attempt=0;attempt<2;attempt++){
-  try{next=await request('/api/action',{method:'POST',body:JSON.stringify({type,revision:state.revision,...extra,...(operation.reply?{reply:true}:{})}),signal:operation.controller.signal,handleConflict:false,timeoutMs:type==='count_score'?45000:type==='ai_move'||operation.reply?22000:type==='review_move'?30000:15000});break;}
+  try{next=await request('/api/action',{method:'POST',body:JSON.stringify({type,revision:state.revision,...extra,...(operation.reply?{reply:true}:{})}),signal:operation.controller.signal,handleConflict:false,timeoutMs:type==='count_score'?45000:type==='ai_move'||operation.reply?48000:type==='review_move'?30000:15000});break;}
   catch(error){if(actionRequest!==operation||error.cancelled)return;if(error.status===409&&error.state?.profile?.id===operation.profileId){setState(error.state);if(navigationAction(type)&&attempt===0)continue;}throw error;}
  }
  if(actionRequest!==operation)return;setState(next,{inspectionAck:type==='inspect',growthAction:type});
@@ -668,7 +668,7 @@ $('lesson-import-form').onsubmit=async e=>{
  finally{busy=false;$('import-lesson').disabled=false;}
 };
 function computerKey(){return state?.computer_turn?`${state.profile?.id||'profile'}:${state.match?.id||state.match_id||state.lesson?.id||state.mode}:${state.revision}:${state.move_number}:${state.to_play}`:null}
-function computerAvailable(){return !!state?.engine?.available||state?.mode==='free'&&state?.match?.mode==='human_ai'&&state?.engine?.adaptive_available===true}
+function computerAvailable(){return !!state?.engine?.available}
 function scheduleComputer(){setTimeout(()=>{const key=computerKey();if(!busy&&key&&!state.demo_active&&!state.ended&&computerAvailable()&&!(typeof playoutPaused==='function'&&playoutPaused())&&`${key}:${state.revision}`!==aiAttemptKey&&key!==aiFailedKey)act('ai_move')},0)}
 function selectMode(mode){if(busy||!state)return;selectedMode=mode;selectionPending=true;if(mode==='lesson'){if(state.mode!=='lesson')act('next_lesson');else {selectionPending=false;renderMatch()}}else renderMatch()}
 function resumableMatch(){
@@ -747,7 +747,7 @@ function renderDuel(rating){
  const name=match[human===1?'black':'white']?.name||state.profile?.name||'我';
  const players=textEl('div','','duel-players');
  players.append(duelPlayer(human,name,rating.player_title||'棋手',rating.level,rating.points),
-  duelPlayer(3-human,'电脑',pairing?.label||'旧版对局',pairing?.level,pairing?.points));
+  duelPlayer(3-human,pairing&&!match.result?'电脑 · KataGo':'电脑',pairing?.label||'旧版对局',pairing?.level,pairing?.points));
  host.append(players);
  if(!pairing){
   host.append(textEl('span','这盘旧棋不计对战分。新开一局会匹配 '+rating.level+' 级电脑。','duel-note'));
@@ -804,7 +804,7 @@ function renderAiMatchmaking(){
  const target=next?next.points+' 分解锁「'+next.label+'」':'';
  const tier=state.rating?.ai_levels?.find(item=>item.level===rating?.level);
  setup.textContent=rating?[size+' 路对战分 '+rating.points+' · '+rating.level+' 级 · '+(rating.player_title||'棋手'),
-  '电脑匹配「'+rating.label+'」'+(tier?'，'+tier.description:''),outcomePreview(rating.next_preview).join('　'),target].filter(Boolean).join('。'):'';
+  '整局由 KataGo 陪练，匹配「'+rating.label+'」'+(tier?'，'+tier.description:''),outcomePreview(rating.next_preview).join('　'),target].filter(Boolean).join('。'):'';
  renderDuel(state.rating?.ai_by_size?.[state.size]);
  const rows=Object.entries(state.rating?.ai_by_size||{});
  $('rating-ai').hidden=!rows.length;
@@ -861,7 +861,7 @@ function renderMatch(){
  }
  const backend=state.engine_backend||state.match?.engine_backend;
   $('engine-source').hidden=state.match?.mode!=='human_ai'||!['cloudflare','vps'].includes(backend);$('engine-source').textContent=backend==='cloudflare'?'最近一次 AI 落子：Cloudflare 计算服务':backend==='vps'?'最近一次 AI 落子：VPS 后备通道':'';
- if(cloudMode){const engine=state.engine||{},configured=[];if(engine.cloudflare_configured)configured.push('Cloudflare 计算服务已配置');if(engine.vps_configured)configured.push('VPS 后备通道已配置');$('engine-note').textContent=(configured.length?configured.join(' · ')+'。可用性以实际应手为准。':engine.available?'KataGo 计算服务已配置，可用性以实际应手为准。':engine.adaptive_available?'自动陪练已就绪。':'计算服务尚未配置。')+' 做题与双人对弈仍可使用。';}
+ if(cloudMode){const engine=state.engine||{},configured=[];if(engine.cloudflare_configured)configured.push('Cloudflare 计算服务已配置');if(engine.vps_configured)configured.push('VPS 后备通道已配置');$('engine-note').textContent=(configured.length?configured.join(' · ')+'。可用性以实际应手为准。':engine.available?'KataGo 计算服务已配置，可用性以实际应手为准。':'计算服务尚未配置。')+' 做题与双人对弈仍可使用。';}
  else $('engine-note').textContent=state.engine?.available?`KataGo · ${state.engine.status||'已配置'}。人机模式自动应手，双人模式不调用引擎。${state.engine.error?' 引擎提示：'+state.engine.error:''}`:'陪练引擎尚未配置 · 仍可做题与双人对弈。';
  $('matches-title').textContent=`${state.profile?.name||'我'}的对局`;
  const matches=(state.recent_matches||[]).slice(0,5);

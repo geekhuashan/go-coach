@@ -60,6 +60,20 @@ class EngineBridgeHTTPTest(unittest.TestCase):
         finally:
             connection.close()
 
+    def test_matched_settings_are_paired_and_move_only(self):
+        state = dict(self.state(), opponent_level=2, opponent_seed='game')
+        self.assertEqual(self.request('/move', {'state': state})[0], 200)
+        for field in ('opponent_level', 'opponent_seed'):
+            partial = state.copy()
+            del partial[field]
+            self.assertEqual(self.request('/move', {'state': partial})[0], 400)
+        for override in ({'opponent_level': True}, {'opponent_level': 7}, {'opponent_seed': ' '},
+                         {'scoring': True}, {'region': [{'x': 0, 'y': 0}]}):
+            self.assertEqual(self.request('/move', {'state': dict(state, **override)})[0], 400)
+        for route in ('/review', '/analyze'):
+            self.assertEqual(self.request(route, {'state': state})[0], 400)
+        self.move.assert_called_once()
+
     def test_warm_is_authenticated_and_never_runs_a_board_request(self):
         with patch.object(engine_bridge.engine, 'warm', return_value={'ok': True, 'ready': True, 'busy': False}) as warm:
             self.assertEqual(self.request('/warm', auth=False)[0], 401)

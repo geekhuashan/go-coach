@@ -37,7 +37,7 @@ test('direct and confirmed plays request merged replies with a 22s timeout and i
   const point=elements.get('board').children.find(child=>child.attrs['aria-label']==='B2 空位');point.events.click();
   if(confirm){assert.equal(calls.length,0);assert.equal(h.stones().length,0);vm.runInContext(source.split('\n').find(line=>line.startsWith("$('confirm-move').onclick=")),c);elements.get('confirm-move').onclick();}
   assert.equal(calls.length,1);const payload=JSON.parse(calls[0].options.body);assert.equal(payload.type,'play');assert.equal(payload.reply,true);assert.equal(payload.x,1);assert.equal(payload.y,1);
-  assert.ok([...h.timers.values()].some(timer=>timer.delay===22000));assert.equal(h.stones().length,1);assert.equal(h.stones()[0].attrs.opacity,'0.65');assert.equal(c.state.board[1][1],0);
+  assert.ok([...h.timers.values()].some(timer=>timer.delay===48000));assert.equal(h.stones().length,1);assert.equal(h.stones()[0].attrs.opacity,'0.65');assert.equal(c.state.board[1][1],0);
   assert.equal(elements.get('board-action-status').textContent,'电脑思考中…');assert.equal(elements.get('ai-move').hidden,false);assert.equal(elements.get('ai-move').disabled,true);
   calls[0].reply(position({revision:2,board:[[2,0,0],[0,1,0],[0,0,0]],move_number:2}));await tick();assert.equal(c.busy,false);assert.equal(h.stones().length,0);await h.runScheduled();assert.equal(calls.length,1);
  }

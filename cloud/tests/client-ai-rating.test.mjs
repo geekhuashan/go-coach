@@ -25,7 +25,7 @@ function client(state){
  return {c:context,e:element,actions,timers};
 }
 function match(){return {mode:'free',size:9,profile:{id:'child'},revision:1,move_number:0,to_play:1,computer_turn:true,
- match:{id:'one',mode:'human_ai',ai_pairing:{version:1,points:200,level:1,label:'入门陪练'}},engine:{available:false,adaptive_available:true},
+ match:{id:'one',mode:'human_ai',ai_pairing:{version:1,points:200,level:1,label:'入门陪练'}},engine:{available:true},
  rating:{ai_by_size:{9:{points:200,games:0,level:1,label:'入门陪练'},19:{points:380,games:6,level:2,label:'基础陪练'}}}};}
 
 test('match setup switches board-specific scores and shows the fixed current opponent',()=>{
@@ -53,11 +53,11 @@ test('only settled results show signed score changes including draws',()=>{
  state.match.ai_settlement.delta=0;assert.equal(c.aiSettlementText(),'本局对战分 0 分');
  state.match.ai_settlement=null;assert.equal(c.aiSettlementText(),'');
 });
-test('AI playing black starts without KataGo when adaptive play is ready and retries do not loop',()=>{
+test('AI playing black requires KataGo and retries do not loop',()=>{
  const {c,actions,timers}=client(match());assert.equal(c.computerAvailable(),true);
  c.scheduleComputer();timers.shift()();assert.deepEqual(actions,['ai_move']);
  c.aiFailedKey=c.computerKey();c.scheduleComputer();timers.shift()();assert.equal(actions.length,1);
- c.aiFailedKey=null;c.state.engine.adaptive_available=false;c.scheduleComputer();timers.shift()();assert.equal(actions.length,1);
+ c.aiFailedKey=null;c.state.engine.available=false;c.scheduleComputer();timers.shift()();assert.equal(actions.length,1);
  c.state.engine.available=true;assert.equal(c.computerAvailable(),true);
  c.state.mode='lesson';c.state.engine={adaptive_available:true};assert.equal(c.computerAvailable(),false);
 });

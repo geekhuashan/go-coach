@@ -5,6 +5,7 @@ RUN useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin engine
 WORKDIR /app
 COPY .local/cloudflare-engine/squashfs-root /app/squashfs-root
 COPY .local/cloudflare-engine/model-b10.bin.gz /app/model-b10.bin.gz
+COPY .local/cloudflare-engine/human.bin.gz deploy/cloudflare/human-license.txt /app/
 COPY engine.py engine_bridge.py /app/
 COPY deploy/cloudflare/analysis.cfg /app/analysis.cfg
 RUN mkdir /app/.local && chown engine /app/.local

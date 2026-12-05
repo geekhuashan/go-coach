@@ -34,13 +34,14 @@ D1 按学习者、对局、作答、掌握证据、想法和讲解分别保存�
 
 ## KataGo 服务
 
-KataGo 主力跑在 Cloudflare Containers：`cloud/engine-container.mjs` 的 Durable Object `KataGoContainer`（绑定 `ENGINE`）按需启动一个容器（2 vCPU、6 GiB 内存，b10 模型，与 VPS 同一文件）。容器没有公网端口、不能主动连外网，只有这个 Durable Object 能访问；桥接令牌由它第一次启动时随机生成、存在自己的存储里，启动容器时作为环境变量传进去，不需要另设 secret。最后一次请求后闲置 10 分钟自动停机，CPU 按实际用量计费（需要 Workers 付费版）。RackNerd VPS 上的 b10 通道（`ENGINE_URL`、`ENGINE_TOKEN`）作后备。
+KataGo 主力跑在 Cloudflare Containers：`cloud/engine-container.mjs` 的 Durable Object `KataGoContainer`（绑定 `ENGINE`）按需启动一个容器（2 vCPU、6 GiB 内存，b10 分析模型和 HumanSL 陪练模型，与 VPS 使用相同文件）。容器没有公网端口、不能主动连外网，只有这个 Durable Object 能访问；桥接令牌由它第一次启动时随机生成、存在自己的存储里，启动容器时作为环境变量传进去，不需要另设 secret。最后一次请求后闲置 10 分钟自动停机，CPU 按实际用量计费（需要 Workers 付费版）。RackNerd VPS 上的 b10 通道（`ENGINE_URL`、`ENGINE_TOKEN`）作后备。
 
-- 实战 `/move` 和显式 `/review` 先问 Cloudflare，但不等冷启动：容器在休眠或模型还没载入时立即回答“预热中”，这一手改由 VPS 应手，同时在后台载入模型，下一手起由 Cloudflare 应手。容器预算 `/move` 默认 8 秒、`/review` 默认 10 秒，上限 10 秒（`ENGINE_CONTAINER_TIMEOUT_MS`）；VPS `/move` 默认 6 秒、`/review` 默认 8 秒，上限 8 秒（`ENGINE_FALLBACK_TIMEOUT_MS`）。两段相加在网页 22 秒的应手等待之内。成对比较的 128 visits／每点 3 秒预算、最少 24 visits 证据门槛不变，结果注明实际后端；模型意见仍不计对错或通关。
+- 实战 `/move` 和显式 `/review` 先问 Cloudflare。容器休眠或模型尚未载入时立即回答“预热中”，后台唤醒并尝试 VPS。本档人机应手的 Cloudflare 预算为 10 秒，VPS 为 12 秒；若刚遇到容器预热且 VPS 也失败，再对已唤醒的 Cloudflare 尝试一次，预算 15 秒。网页落子与应手等待为 48 秒，覆盖这些有界尝试和网络往返。普通练习应手仍使用 Cloudflare 8 秒、VPS 6 秒，显式复核为 Cloudflare 10 秒、VPS 8 秒。配置由 `ENGINE_CONTAINER_TIMEOUT_MS`、`ENGINE_FALLBACK_TIMEOUT_MS` 调整，并受各路径上限约束。成对比较的 128 visits／每点 3 秒预算、最少 24 visits 证据门槛保持，结果注明实际后端。模型意见不计对错或通关。
 - `/analyze` 允许等 Cloudflare 冷启动，最多 15 秒；失败或正忙再试 VPS，最多 15 秒。
+- 人机匹配对局的每一手均从 HumanSL 的本档真人落子概率中抽取，Cloudflare 与 VPS 使用同一档位。某通道缺少 HumanSL 或返回无效分布时，该通道明确失败，再尝试后备通道。两端均失败时保存玩家已下的一手并提示重试。
 - 自由对局数子通过同一接口传入 `scoring: true`，只发送当前盘面、大小、轮次和版本。KataGo 分别试黑先和白先。整块每颗子在两次预测中归对手的强度均达到 0.95 才标死，归己方均达到 0.8 才直接按活棋显示，其余标问号。归属预测只用来建议死活，最终按棋盘和核对后的死子重新计算面积。更新这一接口时需同步部署容器镜像与后备桥接程序。
 
-两条通道都忙或超时时明确失败，不无限排队；引擎自身最多等待计算锁 2 秒，单次普通查询最多等待 8 秒。下一次请求仍先试 Cloudflare，不形成永久降级。页面标记实际使用的后端；两端都只计算棋盘，最终落子仍由云端 revision 校验后写入一次。
+两条通道都忙或超时时明确失败，不无限排队；引擎自身最多等待计算锁 2 秒，单次普通查询最多等待 8 秒，HumanSL 查询最多等待 10 秒，触发终局确认时另给 5 秒。下一次请求仍先试 Cloudflare，不形成永久降级。页面标记实际使用的后端；两端都只计算棋盘，最终落子仍由云端 revision 校验后写入一次。
 
 桥接进程 `engine_bridge.py` 的 `/health`、`/warm`、`/analyze`、`/move`、`/review` 都要 Bearer Token，网络调用不传学习者姓名或家庭密码。VPS 上它只监听回环地址，由 Cloudflare Tunnel 转发；容器里用 `--host 0.0.0.0 --token-env GO_COACH_ENGINE_TOKEN`。
 
@@ -48,13 +49,13 @@ KataGo 主力跑在 Cloudflare Containers：`cloud/engine-container.mjs` 的 Dur
 python3 engine_bridge.py --port 8874 --token-file /absolute/private/engine-token
 ```
 
-引擎路径通过 `GO_COACH_KATAGO`、`GO_COACH_MODEL` 指定。只开放带鉴权的桥接入口；不要把本地 Python 完整学习接口直接暴露到公网。CPU 服务器需根据实测选择模型与并发限制，不应把能启动等同于落子速度合适。
+引擎路径通过 `GO_COACH_KATAGO`、`GO_COACH_MODEL` 指定，HumanSL 模型通过 `GO_COACH_HUMAN_MODEL` 指定，默认寻找常规模型所在目录的 `human.bin.gz`。只开放带鉴权的桥接入口；不要把本地 Python 完整学习接口直接暴露到公网。CPU 服务器需根据实测选择模型与并发限制，不应把能启动等同于落子速度合适。
 
 ## 手机与平板
 
 在 HTTPS 页面登录后，可通过浏览器的“添加到主屏幕”安装。触屏点击先预览，再确认落子；棋局或角色变化会取消旧预览。PWA 仅缓存公开静态资源，离线时不能提交对局或练习记录，也不会排队重放旧动作。 带 `?v=` 版本号的静态文件经家庭网关允许浏览器私有缓存一年；改动 static 下被引用的文件必须同时升级引用处的 `?v=`，再运行 `npm run assets:versions` 更新 `cloud/tests/asset-versions.json`。Cloud 测试会拦下内容变了却没升版本的改动，更新命令也不会替它改记录。
 
-棋盘状态读取约 10–12 秒超时，普通棋盘动作 15 秒，落子与 AI 应手 22 秒（覆盖两条计算通道的最坏回退窗口及网络往返），显式复核 30 秒。网页落子带 `reply:true`：若下一手轮到电脑，Worker 在同一次请求里请求实战 `/move`，两手一起提交，revision 只加 1，省掉一次网页往返；等待期间先半透明显示学习者的棋子。引擎失败时仍保存学习者这一手并返回 `ai_error`，网页显示重试按钮，不自动重发。不带该字段的旧页面仍按落子、`ai_move` 两次请求。暂时断线、响应不完整或 5xx 后，网页会主动读取最新 revision；第一次仍失败时约 2 秒后再同步一次。Safari 从后台或锁屏恢复时立即同步，不再等待下一轮定时请求。单次失败显示“网络波动，正在重连”，连续失败或系统明确离线才显示连接中断。棋步始终通过 revision/CAS 落库；响应丢失后先对账，不离线排队，不盲目重放。
+棋盘状态读取约 10–12 秒超时，普通棋盘动作 15 秒，落子与 AI 应手 48 秒（覆盖匹配应手的两通道尝试、冷启动重试及网络往返），显式复核 30 秒。网页落子带 `reply:true`：若下一手轮到电脑，Worker 在同一次请求里请求实战 `/move`，两手一起提交，revision 只加 1，省掉一次网页往返；等待期间先半透明显示学习者的棋子。引擎失败时仍保存学习者这一手并返回 `ai_error`，网页显示重试按钮，不自动重发。不带该字段的旧页面仍按落子、`ai_move` 两次请求。暂时断线、响应不完整或 5xx 后，网页会主动读取最新 revision；第一次仍失败时约 2 秒后再同步一次。Safari 从后台或锁屏恢复时立即同步，不再等待下一轮定时请求。单次失败显示“网络波动，正在重连”，连续失败或系统明确离线才显示连接中断。棋步始终通过 revision/CAS 落库；响应丢失后先对账，不离线排队，不盲目重放。
 
 ## 等级口径
 
@@ -64,18 +65,39 @@ python3 engine_bridge.py --port 8874 --token-file /absolute/private/engine-token
 
 ## 可复现的计算服务配置
 
-Cloudflare 容器镜像由 `deploy/cloudflare/Dockerfile` 构建，构建目录是仓库根；`Dockerfile.dockerignore` 只放进桥接代码、`deploy/cloudflare/analysis.cfg` 和 `.local/cloudflare-engine/` 里的 KataGo 与模型（这两样不进 Git）。部署前把官方 AppImage 解包出的 `squashfs-root/` 和 b10 模型放进 `.local/cloudflare-engine/`，按下文核对 SHA-256，启动本机 Docker（OrbStack），再 `npx wrangler deploy`：wrangler 会构建 linux/amd64 镜像并推到 Cloudflare 的镜像仓库。用隔离目录发布时，这个目录也要一起复制过去。首次部署后容器要几分钟才能就绪，期间由 VPS 应手。
+Cloudflare 容器镜像由 `deploy/cloudflare/Dockerfile` 构建，构建目录是仓库根；`Dockerfile.dockerignore` 只放进桥接代码、`deploy/cloudflare/analysis.cfg` 和 `.local/cloudflare-engine/` 里的 KataGo 与模型（这些大文件不进 Git），并携带 `deploy/cloudflare/human-license.txt`。部署前把官方 AppImage 解包出的 `squashfs-root/`、b10 模型 `model-b10.bin.gz` 和 HumanSL 模型 `human.bin.gz` 放进 `.local/cloudflare-engine/`，按下文核对 SHA-256，启动本机 Docker（OrbStack），再 `npx wrangler deploy`：wrangler 会构建 linux/amd64 镜像并推到 Cloudflare 的镜像仓库。用隔离目录发布时，这个目录也要一起复制过去。首次部署后容器要几分钟才能就绪，期间由 VPS 应手。更新人机匹配协议时，两端桥接代码和模型均需先准备完整，再更新 Worker。镜像内的 `GO_COACH_HUMAN_MODEL` 指向 `/app/human.bin.gz`，VPS 的对应环境变量指向本地 HumanSL 文件；传输后在两端重新核对摘要。
 
-`deploy/go-coach-engine.service` 和 `deploy/go-coach-tunnel.service` 用 systemd 运行 VPS 后备通道。Linux 官方 Eigen AVX2 二进制是 AppImage，先用 `--appimage-extract` 解包，再运行 `squashfs-root/AppRun`，使非特权服务不依赖 FUSE 挂载。VPS 服务启用 systemd 开机启动；服务重启验证与整机重启验证应分开记录。
+`deploy/go-coach-engine.service` 和 `deploy/go-coach-tunnel.service` 用 systemd 运行 VPS 后备通道。Linux 官方 Eigen AVX2 二进制是 AppImage，先用 `--appimage-extract` 解包，再运行 `squashfs-root/AppRun`，使非特权服务不依赖 FUSE 挂载。VPS 服务启用 systemd 开机启动，双模型服务的 `MemoryMax` 为 `896M`；服务重启验证与整机重启验证应分开记录。
 
 fnOS 深度通道已于 2026-11-07 停用：Worker 不再读取 `ENGINE_PRIMARY_*`，这两个 secret 已于 2026-11-08 删除，fnOS 上的两个容器已停止，`compose-fnos.yaml` 和对应配置从仓库删除（见 Git 历史）。
 
 ## 当前计算模型的来源
 
+- HumanSL 陪练模型为官方 `b18c384nbt-humanv0.bin.gz`，部署为 `human.bin.gz`，SHA-256 `637746e44f0efe00ad1245a50aa9bbf0716efe364c43965ead97bd6835d84ab5`。分别从官方 [GitHub v1.15.0 发布](https://github.com/lightvector/KataGo/releases/tag/v1.15.0) 和 [KataGo 额外网络页](https://katagotraining.org/extra_networks/) 下载后，两个文件摘要一致。该旧 GitHub 资产没有公开 digest 字段，此处记录的是双官方来源下载的一致性校验。模型遵循 [KataGo Neural Network License](https://katagotraining.org/network_license/)，允许使用、修改和分发，分发需保留版权和授权文字，副本在 `deploy/cloudflare/human-license.txt`。
 - Cloudflare 主力与 VPS 后备通道（同一文件）：`g170e-b10c128-s1141046784-d204142634.bin.gz`，SHA-256 `1a8e05a4ea3fca20dab79410cbb566c760767fcdd2fa0b701cfe259a84cc8b04`，取自 [Pachi 保存的 KataGo 模型发布](https://github.com/pasky/pachi/releases/tag/katago_models)。该哈希用于校验本次下载与传输一致，不冒称发布方签名。
 - 两端使用 [KataGo v1.18.1 官方 Eigen AVX2 发布](https://github.com/lightvector/KataGo/releases/tag/v1.18.1)，压缩包 SHA-256 `33e79780dbe3bf6ee859e16f64952cdfc90f7210c8f71ad978ffcba85ad20d79`，已比对 GitHub 资产摘要。
 
-原 fnOS 通道用的 b18（`kata1-b18c384nbt-s9996604416-d4316597426.bin.gz`）在 Cloudflare 2 vCPU 上实测 3 秒只搜 10–13 步，复核每点 9–14 步，低于 24 步证据门槛，所以 Cloudflare 也用 b10。两端同一模型，对手强度一致。性能测试不是棋力标定；模型不标成业余或职业段位。
+原 fnOS 通道用的 b18（`kata1-b18c384nbt-s9996604416-d4316597426.bin.gz`）在 Cloudflare 2 vCPU 上实测 3 秒只搜 10–13 步，复核每点 9–14 步，低于 24 步证据门槛，所以 Cloudflare 也用 b10。两端继续使用相同 b10 进行分析，并使用相同 HumanSL 模型和档位产生陪练落点。性能测试与有限盘数抽查只能验证运行和初步趋势，段级仍需真实对局校准。
+
+
+## 六档 HumanSL 陪练
+
+玩家的每个棋盘尺寸分别保存对战分，开局确定本局档位。积分影响下一局匹配，进行中的棋局保留已选对手。六档沿用现有站内分数门槛。
+
+| 档位 | 玩家对战分 | 对手名称 | HumanSL 配置 |
+| --- | --- | --- | --- |
+| 1 | 100–479 | 轻松陪练 | `rank_20k` |
+| 2 | 480–539 | 入门陪练 | `rank_17k` |
+| 3 | 540–649 | 基础对手 | `rank_14k` |
+| 4 | 650–799 | 进阶对手 | `rank_10k` |
+| 5 | 800–999 | 挑战对手 | `rank_6k` |
+| 6 | 1000–1200 | 高手陪练 | `rank_2k` |
+
+引擎用常规 b10 和 `-human-model human.bin.gz` 一起启动。每次匹配应手携带服务端保存的 `opponent_level` 与 `opponent_seed`，查询启用 `includePolicy`，设置本档 `humanSLProfile`、`ignorePreRootHistory=false` 和 8 个对称平均。按返回的 `humanPolicy` 全温度抽样，跳过禁着点，并由服务端规则再次验证落点。种子结合本局、棋盘与棋谱，让重试保持同一抽样规则。模型输出的微小浮点差异仍可能影响极少数临界选择。
+
+平常以 1 visit 取得本档概率和 8 个对称平均。玩家刚停手，或 HumanSL／常规模型的原始概率首选为 `pass` 时，再由常规 b10 以最多 64 visits、3 秒预算确认是否停手。只有确认搜索的首选为 `pass` 时才停手，其余落子均使用 HumanSL 分布并排除 `pass`。这沿用官方以常规模型核对停手的思路，同时减少每步等待。讲解分析、数子、练习题应手和走法复核继续使用各自的原有分析参数。配置依据见 [官方 Human SL 指南](https://github.com/lightvector/KataGo/blob/master/docs/Analysis_Engine.md#human-sl-analysis-guide)。
+
+HumanSL 含有不同尺寸的真人棋谱，9 路可以运行，小棋盘尤其强手训练数据较少。此处的 `rank_*` 是模型模仿档位，站内分数、称号和档位的对应仍属于产品匹配配置。最低模型档为 20k，初学者仍可能需要根据真实对局反馈继续校准匹配。棋盘适用范围依据见 [维护者对 9/13 路的说明](https://github.com/lightvector/KataGo/issues/1020)。
 
 
 ## 题库版本与轻量同步

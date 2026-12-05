@@ -23,6 +23,7 @@ class D1 {
  async batch(statements){this.db.exec('BEGIN');try{const results=statements.map(s=>s._execute());this.db.exec('COMMIT');return results}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
 async function session(){const env={DB:new D1(),HOUSEHOLD_ID:'test-home',SESSION_SECRET:'test-only-secret-longer-than-thirty-two-characters',FAMILY_PASSWORD_HASH:await digest('NOT_A_REAL_PASSWORD')};const cookie='go_session='+await makeSession(env);async function request(path,method='GET',data,extra=''){const headers={Cookie:cookie+(extra?'; '+extra:''),Origin:'https://go.example'};if(data!==undefined){headers['Content-Type']='application/json';data={expected_profile_id:extra.includes('go_profile=child')?'child':'parent',...data};}const r=await worker.fetch(new Request('https://go.example'+path,{method,headers,body:data===undefined?undefined:JSON.stringify(data)}),env);let body;try{body=await r.json()}catch{}return {status:r.status,body,response:r};}return {env,request};}
+function matchedEngine(){return engineNamespace(async request=>{const {state}=await request.json();return Response.json({...legalPoint(state),opponent_level:state.opponent_level});});}
 function engineNamespace(handler){const calls=[];return {calls,idFromName:name=>name,get:()=>({fetch:async request=>{calls.push(request);return handler(request);}})};}
 
 test('D1 CAS rejects concurrent stale moves without duplicate attempt or XP',async()=>{
@@ -232,7 +233,7 @@ function mergedRecords(env){
  return {profiles:db.prepare('SELECT id,state_json,helped_json,runs_json FROM profiles ORDER BY id').all().map(row=>({...row,state_json:JSON.parse(row.state_json),helped_json:JSON.parse(row.helped_json),runs_json:JSON.parse(row.runs_json)})),matches:db.prepare('SELECT * FROM matches ORDER BY id').all().map(row=>({...row,state_json:JSON.parse(row.state_json)})),attempts:db.prepare('SELECT * FROM attempts ORDER BY id').all(),evidence:db.prepare('SELECT * FROM evidence ORDER BY lesson_id').all(),helped:db.prepare('SELECT * FROM helped_lessons ORDER BY lesson_id').all()};
 }
 function withoutVersions(value){return Array.isArray(value)?value.map(withoutVersions):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([name])=>!['revision','version'].includes(name)).map(([name,item])=>[name,withoutVersions(item)])):value;}
-// Games saved before adaptive matching continue to use their original engine.
+// Games saved before strength pairing continue to use their original engine.
 async function legacyHumanMatch(request,env,{size=9,human_color=1}={}){
  const before=(await request('/api/state')).body;
  const ctx={profiles:before.profiles,profileId:'parent',helped:[],runs:{}};
@@ -452,6 +453,7 @@ test('reopening a saved v1 answer upgrades its board examples without writing or
 
 test('matched AI plays both colors, resumes at its opening strength and settles once per learner and board size',async()=>{
  const {request,env}=await session();
+ env.ENGINE=matchedEngine();
  let state=(await request('/api/state')).body;
  const act=async(type,extra={})=>{
   const result=await request('/api/action','POST',{type,...extra,revision:state.revision});
@@ -462,12 +464,12 @@ test('matched AI plays both colors, resumes at its opening strength and settles 
  await act('new',{match_mode:'human_ai',human_color:2,size:9,ai_pairing:{version:1,level:5,points:900}});
  const matchId=state.match.id,opponent=state.match.ai_pairing;
  assert.equal(opponent.player_points,500);assert.equal(opponent.level,2);
- assert.ok(state.engine.adaptive_available);assert.ok(!state.engine.available);
+ assert.equal(state.engine.adaptive_available,false);assert.ok(state.engine.available);
  await act('ai_move');
  assert.equal(state.moves[0].color,1);
  for(let n=0;n<6;n++)await act('play',{...legalPoint(state),reply:true});
  assert.equal(state.moves.length,13);
- assert.equal(state.engine_backend,'adaptive');
+ assert.equal(state.engine_backend,'cloudflare');
  await act('new',{match_mode:'human_ai',human_color:1,size:19});
  await act('resume_match',{match_id:matchId});
  assert.deepEqual(state.match.ai_pairing,opponent);
@@ -493,6 +495,7 @@ test('matched AI plays both colors, resumes at its opening strength and settles 
 
 test('finish from a live AI game survives reload, resume, concurrent confirmation and rating reconstruction',async()=>{
  const {request,env}=await session();
+ env.ENGINE=matchedEngine();
  let s=(await request('/api/state')).body;
  const act=async(type,extra={})=>{
   const response=await request('/api/action','POST',{type,...extra,revision:s.revision});
@@ -551,6 +554,7 @@ test('finish from a live AI game survives reload, resume, concurrent confirmatio
 
 test('pending legacy AI games receive current points while previously completed legacy games keep their receipts',async()=>{
  const {request,env}=await session();
+ env.ENGINE=matchedEngine();
  let state=(await request('/api/state')).body;
  const act=async(type,extra={})=>{
   const response=await request('/api/action','POST',{type,...extra,revision:state.revision});
@@ -582,4 +586,47 @@ test('pending legacy AI games receive current points while previously completed 
   assert.equal(restored.rating.ai_by_size[9].points,476);
   assert.equal(restored.match.ai_settlement.delta,-24);
  }
+});
+
+
+test('matched AI failure saves the human move and retry uses the same persisted level and seed',async()=>{
+ const {request,env}=await session();
+ const payloads=[];
+ env.ENGINE=engineNamespace(async request=>{payloads.push((await request.json()).state);return Response.json({x:0,y:0});});
+ let state=(await request('/api/state')).body;
+ state=(await request('/api/action','POST',{type:'new',match_mode:'human_ai',human_color:1,size:9,revision:state.revision})).body;
+ const id=state.match.id,level=state.match.ai_pairing.level;
+ const saved=await request('/api/action','POST',{type:'play',x:4,y:4,reply:true,opponent_level:6,revision:state.revision});
+ assert.equal(saved.status,200);state=saved.body;
+ assert.equal(state.move_number,1);assert.equal(state.board[4][4],1);assert.equal(state.computer_turn,true);
+ assert.match(state.ai_error,/落子已保存/);assert.equal(state.engine_backend,undefined);
+ const stored=JSON.parse(env.DB.db.prepare('SELECT state_json FROM matches WHERE id=?').get(id).state_json);
+ assert.equal(stored.moves.length,1);
+ env.ENGINE=engineNamespace(async request=>{const {state}=await request.json();payloads.push(state);return Response.json({...legalPoint(state),opponent_level:state.opponent_level});});
+ const retry=await request('/api/action','POST',{type:'ai_move',opponent_level:6,revision:state.revision});
+ assert.equal(retry.status,200,JSON.stringify(retry.body));
+ assert.equal(retry.body.move_number,2);assert.equal(retry.body.computer_turn,false);
+ assert.equal(retry.body.ai_error,undefined);
+ assert.deepEqual(payloads.map(p=>[p.opponent_level,p.opponent_seed]),[[level,id],[level,id]]);
+});
+
+test('a matched KataGo pass after the player passes preserves manual score review',async()=>{
+ const {request,env}=await session();
+ let state=(await request('/api/state')).body;
+ state=(await request('/api/action','POST',{type:'new',match_mode:'human_ai',human_color:1,size:9,revision:state.revision})).body;
+ env.ENGINE=engineNamespace(async request=>{
+  const payload=(await request.json()).state;
+  assert.equal(payload.opponent_level,state.match.ai_pairing.level);
+  assert.equal(payload.opponent_seed,state.match.id);
+  return Response.json({pass:true,opponent_level:payload.opponent_level});
+ });
+ state=(await request('/api/action','POST',{type:'pass',revision:state.revision})).body;
+ assert.equal(state.computer_turn,true);assert.equal(state.passes,1);
+ const reply=await request('/api/action','POST',{type:'ai_move',revision:state.revision});
+ assert.equal(reply.status,200);state=reply.body;
+ assert.equal(state.passes,2);assert.equal(state.ended,true);
+ assert.equal(state.match.result,undefined);assert.equal(state.match.score_proposal,undefined);
+ assert.equal(state.rating.ai_by_size[9].games,0);
+ state=(await request('/api/action','POST',{type:'count_score',revision:state.revision})).body;
+ assert.ok(state.match.score_proposal);assert.equal(state.match.result,undefined);
 });

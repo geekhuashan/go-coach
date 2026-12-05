@@ -17,7 +17,7 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/opt/go-coach-engine/.local
-MemoryMax=384M
+MemoryMax=896M
 CPUQuota=150%
 Nice=10
 

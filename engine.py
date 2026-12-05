@@ -1,5 +1,6 @@
 """Local KataGo analysis adapter. No cloud calls; one persistent engine process."""
 import atexit
+import hashlib
 import json
 import math
 import os
@@ -69,8 +70,11 @@ def _start():
     _output = queue.Queue()
     _status = "首次加载中"
     log = open(ROOT / ".local/engine.log", "a", encoding="utf-8")
-    _process = subprocess.Popen([binary, "analysis", "-config", str(ROOT / "analysis.cfg"),
-                                 "-model", model], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    command = [binary, "analysis", "-config", str(ROOT / "analysis.cfg"), "-model", model]
+    human = Path(os.environ.get("GO_COACH_HUMAN_MODEL", Path(model).with_name("human.bin.gz")))
+    if human.is_file():
+        command.extend(["-human-model", str(human)])
+    _process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=log, text=True, bufsize=1, cwd=ROOT)
     log.close()
     process, output = _process, _output
@@ -403,7 +407,76 @@ def _local_kill_score(move_info, state, sign):
     return (total / weight) + tie
 
 
+HUMAN_PROFILES = ('rank_20k', 'rank_17k', 'rank_14k', 'rank_10k', 'rank_6k', 'rank_2k')
+
+
+def opponent_profile(state):
+    level, seed = state.get('opponent_level'), state.get('opponent_seed')
+    if (type(level) is not int or not 1 <= level <= len(HUMAN_PROFILES)
+            or not isinstance(seed, str) or not seed.strip() or len(seed) > 256
+            or state.get('region') is not None or state.get('scoring')):
+        raise ValueError('Invalid matched opponent')
+    return HUMAN_PROFILES[level - 1]
+
+
+def best_is_pass(result):
+    best = next((m for m in result['moveInfos'] if m.get('order') == 0), None)
+    if not best:
+        raise RuntimeError('KataGo 未完成停手判断。')
+    return best['move'].lower() == 'pass'
+
+
+def human_move(state):
+    profile = opponent_profile(state)
+    size = state['size']
+    query = analysis_query(state, uuid.uuid4().hex)
+    # Search decides only whether to finish. Every played stone comes from HumanSL.
+    query.update(maxVisits=1, includePolicy=True, overrideSettings={
+        'humanSLProfile': profile, 'ignorePreRootHistory': False,
+        'rootNumSymmetriesToSample': 8,
+    })
+    if not _lock.acquire(timeout=2):
+        raise RuntimeError('KataGo 正忙，请稍后重试。')
+    try:
+        result = _run_query(query, timeout=10)
+        policy = result.get('humanPolicy')
+        if (not isinstance(policy, list) or len(policy) != size * size + 1
+                or any(type(p) not in (float, int) or not math.isfinite(p) or not (p == -1 or 0 <= p <= 1)
+                       for p in policy) or not any(p > 0 for p in policy)):
+            raise RuntimeError('KataGo 未返回本档棋力的落子分布。')
+        reply = {'opponent_level': state['opponent_level']}
+        # Confirm possible endings separately so a beginner's early pass
+        # cannot end a playable game. The stronger search never chooses a stone.
+        last_pass = query['moves'] and query['moves'][-1][1] == 'pass'
+        normal = result.get('policy') or []
+        if last_pass or policy[-1] == max(policy) or (normal and normal[-1] == max(normal)):
+            check = analysis_query(state, uuid.uuid4().hex)
+            if best_is_pass(_run_query(check, timeout=5)):
+                return {**reply, 'pass': True}
+    finally:
+        _lock.release()
+    # A seeded exponential race samples in proportion to each legal weight.
+    # Small rounding differences between servers rarely change the winner.
+    key = json.dumps([state['opponent_seed'], profile, state['to_play'], state['board'],
+                      query['moves']], separators=(',', ':')).encode()
+    winner, lowest = None, math.inf
+    for i, probability in enumerate(policy[:-1]):
+        y, x = divmod(i, size)
+        if probability <= 0 or state['board'][y][x]:
+            continue
+        digest = hashlib.sha256(key + i.to_bytes(2, 'big')).digest()
+        uniform = (int.from_bytes(digest[:6], 'big') + 0.5) / (1 << 48)
+        score = -math.log(uniform) / probability
+        if score < lowest:
+            winner, lowest = (x, y), score
+    if winner is None:
+        raise RuntimeError('KataGo 未返回合法落点。')
+    return dict(reply, x=winner[0], y=winner[1])
+
+
 def choose_move(state):
+    if 'opponent_level' in state or 'opponent_seed' in state:
+        return human_move(state)
     region = local_region(state)
     if region:
         # Problems are local fights: frame distant empty space so outside territory is worth 0,
