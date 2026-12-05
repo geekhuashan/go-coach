@@ -182,7 +182,7 @@ async function act(type,extra={}){
  pendingMove=null;busy=true;busyAction=type;if(type==='ai_move'){aiAttemptKey=`${computerKey()}:${state.revision}`;aiFailedKey=null;}document.body.setAttribute('aria-busy','true');render();
  try{let next;
  for(let attempt=0;attempt<2;attempt++){
-  try{next=await request('/api/action',{method:'POST',body:JSON.stringify({type,revision:state.revision,...extra,...(operation.reply?{reply:true}:{})}),signal:operation.controller.signal,handleConflict:false,timeoutMs:type==='ai_move'||operation.reply?22000:type==='review_move'?30000:15000});break;}
+  try{next=await request('/api/action',{method:'POST',body:JSON.stringify({type,revision:state.revision,...extra,...(operation.reply?{reply:true}:{})}),signal:operation.controller.signal,handleConflict:false,timeoutMs:type==='count_score'?45000:type==='ai_move'||operation.reply?22000:type==='review_move'?30000:15000});break;}
   catch(error){if(actionRequest!==operation||error.cancelled)return;if(error.status===409&&error.state?.profile?.id===operation.profileId){setState(error.state);if(navigationAction(type)&&attempt===0)continue;}throw error;}
  }
  if(actionRequest!==operation)return;setState(next,{inspectionAck:type==='inspect',growthAction:type});
@@ -272,9 +272,10 @@ function renderMoveReview(assessment){
 function renderActionStatus(){
  if(inspection||pendingInspectionHelp.has(inspectionHelpKey(state)))renderInspectionText();
  const reviewing=busy&&state?.mode==='lesson'&&busyAction==='review_move',submitting=busy&&['submit_selection','submit_answer'].includes(busyAction),thinking=busy&&(busyAction==='ai_move'||busyAction==='play'&&actionRequest?.reply&&computerAvailable()&&(state.match?.mode==='human_ai'||state.mode==='lesson'));
+ const scoring=busy&&busyAction==='count_score';
  const thinkingText=state.mode==='lesson'?'陪练思考中…':'电脑思考中…';
- $('board-action-status').hidden=!reviewing&&!submitting&&!thinking&&!writeRecovery;
- $('board-action-status').textContent=writeRecovery?'正在确认上次操作是否已保存…':thinking?thinkingText:reviewing?'正在重新复核…':submitting?'正在核对选择…':'';
+ $('board-action-status').hidden=!reviewing&&!submitting&&!thinking&&!scoring&&!writeRecovery;
+ $('board-action-status').textContent=writeRecovery?'正在确认上次操作是否已保存…':scoring?'AI 正在核对死子和地盘…':thinking?thinkingText:reviewing?'正在重新复核…':submitting?'正在核对选择…':'';
  if(thinking){$('ai-move').hidden=false;$('ai-move').disabled=true;$('ai-move').textContent=thinkingText;}
  $('review-move').disabled=busy;$('review-move').textContent=reviewing&&busyAction==='review_move'?'正在复核…':'重新复核';
  if(reviewing){$('inline-assessment').hidden=true;$('turn-pill').querySelector('span').textContent='正在复核…';}
@@ -504,6 +505,7 @@ function lessonBoardBounds(s){
 function renderBoard(preview=null){
  const view=preview?.view||(typeof boardView==='function'?boardView():state);
  const root=preview?$('teacher-board'):$('board'),size=view.size||9;
+ const score=!preview&&!(typeof sandbox!=='undefined'&&sandbox)&&view.mode==='free'?(view.match?.result?.score||view.match?.score_proposal):null;
  let focused=false,bounds=null,optimisticMove=null;
  if(preview){
   bounds=preview.bounds;
@@ -513,7 +515,7 @@ function renderBoard(preview=null){
   if(focusKey!==boardFocusKey){boardFocusKey=focusKey;boardFocusFull=false;}
   const proposed=lessonBoardBounds(view);focused=!!proposed&&!boardFocusFull;
   optimisticMove=actionRequest?.move?.revision===view.revision&&actionRequest.move.profileId===view.profile?.id?actionRequest.move:null;
-  const renderKey=JSON.stringify([typeof sandbox!=='undefined'&&!!sandbox,typeof sandbox!=='undefined'&&!!sandbox?.busy,view.to_play,focusKey,view.board,view.last_move,view.marks,inspection,pendingMove,optimisticMove,selectedPoints,boardZoom,focused,proposed]);
+  const renderKey=JSON.stringify([typeof sandbox!=='undefined'&&!!sandbox,typeof sandbox!=='undefined'&&!!sandbox?.busy,view.to_play,focusKey,view.board,view.last_move,view.marks,score,inspection,pendingMove,optimisticMove,selectedPoints,boardZoom,focused,proposed]);
   if(renderKey===boardRenderKey&&root.childElementCount)return;
   boardRenderKey=renderKey;
   const focusButton=$('board-focus');focusButton.hidden=!proposed;focusButton.textContent=focused?'查看全盘':'放大棋题局部';focusButton.setAttribute('aria-pressed',String(focused));focusButton.onclick=()=>{boardFocusFull=!boardFocusFull;renderBoard()};
@@ -535,17 +537,27 @@ function renderBoard(preview=null){
  if(focused){for(const [show,x1,y1,x2,y2]of[[minX>0,left,top,left,bottom],[maxX<size-1,right,top,right,bottom],[minY>0,left,top,right,top],[maxY<size-1,left,bottom,right,bottom]])if(show)root.append(svg('line',{x1,y1,x2,y2,class:'board-crop-boundary'}));}
  for(const [x,y]of(size===19?[3,9,15].flatMap(x=>[3,9,15].map(y=>[x,y])):[[2,2],[6,2],[4,4],[2,6],[6,6]]))if(x>=minX&&x<=maxX&&y>=minY&&y<=maxY)root.append(svg('circle',{cx:atX(x),cy:atY(y),r:Math.min(3.1,step*.09),fill:'#6c583c'}));
  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+  const dead=score?.dead?.some(point=>point[0]===x&&point[1]===y),uncertain=score?.uncertain?.some(point=>point[0]===x&&point[1]===y);
   const color=view.board[y][x],cx=atX(x),cy=atY(y),g=svg('g',{class:'intersection',role:preview||view.lesson?.interaction==='choose_answer'?'img':'button',tabindex:preview||view.lesson?.interaction==='choose_answer'?'-1':'0','aria-label':`${cols[x]}${size-y} ${color===1?'黑子':color===2?'白子':'空位'}`});
   g.append(svg('rect',{x:cx-step/2,y:cy-step/2,width:step,height:step,fill:'transparent',rx:7,class:'hit'}));
   if(color){g.append(svg('ellipse',{cx:cx+1,cy:cy+3,rx:step*.445,ry:step*.43,fill:'#5c48243a'}),svg('circle',{cx,cy,r:step*.435,fill:`url(#${preview?'teacher-':''}${color===1?'blackStone':'whiteStone'})`,stroke:color===1?'#1c2620':'#b7b6a4','stroke-width':.6}));if(view.last_move?.x===x&&view.last_move?.y===y)g.append(svg('circle',{cx,cy,r:Math.min(5,step*.13),fill:'none',stroke:color===1?'#f1e7cc':'#526957','stroke-width':2}));}
-  if(!preview){
+  if(score){
+   const owner=score.territory?.[y]?.[x];
+   if(owner&&(!color||dead))g.append(svg('rect',{x:cx-step*.14,y:cy-step*.14,width:step*.28,height:step*.28,rx:step*.025,fill:owner===1?'#1f3028':'#fffef3',stroke:owner===1?'#fffef3':'#3b5545','stroke-width':Math.max(1,step*.025),class:'score-territory'}));
+   if(dead)g.append(svg('path',{d:`M ${cx-step*.22} ${cy-step*.22} L ${cx+step*.22} ${cy+step*.22} M ${cx+step*.22} ${cy-step*.22} L ${cx-step*.22} ${cy+step*.22}`,fill:'none',stroke:'#f0b03e','stroke-width':Math.max(3,step*.075),'stroke-linecap':'round',class:'score-dead'}));
+   if(uncertain)g.append(svg('circle',{cx,cy,r:step*.32,fill:'#fff8e8',stroke:'#b46b1f','stroke-width':1.5}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:'#8a4815','font-size':step*.43,'font-weight':700,class:'score-uncertain'},'?'));
+   const scoringLabel=dead?'，死子，按移除后数子':uncertain?'，死活待核对':!color&&owner?`，${owner===1?'黑':'白'}方空地`:'';
+   g.setAttribute('aria-label',g.getAttribute('aria-label')+scoringLabel);
+   if(color&&!view.match?.result)g.setAttribute('aria-label',g.getAttribute('aria-label')+'，点击切换整块死活');
+  }
+  if(!preview&&!score){
    if(inspection?.stones?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:step*.46,fill:'none',stroke:'#58896d','stroke-width':3}));
    if(inspection?.liberties?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:Math.min(9,step*.2),fill:'#f4fbdb',stroke:'#597a42','stroke-width':2}));
    if(pendingMove?.x===x&&pendingMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.4,fill:view.to_play===1?'#253b34':'#fffdf7',opacity:.55,stroke:'#b7853c','stroke-width':2,'stroke-dasharray':'3 2'}));
    if(!color&&optimisticMove?.x===x&&optimisticMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.435,fill:`url(#${optimisticMove.color===1?'blackStone':'whiteStone'})`,opacity:.65,stroke:'#b7853c','stroke-width':2,class:'optimistic-stone'}));
    if(selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
   }
-  const mark=view.marks?.find(m=>m.x===x&&m.y===y);if(mark&&!(preview?.move?.x===x&&preview.move.y===y)&&!(mark.label==='气'&&inspection&&!preview)){g.append(svg('circle',{cx,cy,r:Math.min(16,step*.32),fill:color?'#b7853cd9':'#f4eee0e8',stroke:'#a17635','stroke-width':2}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));}
+  const mark=!score&&view.marks?.find(m=>m.x===x&&m.y===y);if(mark&&!(preview?.move?.x===x&&preview.move.y===y)&&!(mark.label==='气'&&inspection&&!preview)){g.append(svg('circle',{cx,cy,r:Math.min(16,step*.32),fill:color?'#b7853cd9':'#f4eee0e8',stroke:'#a17635','stroke-width':2}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));}
   if(preview){
    if(preview.move?.x===x&&preview.move?.y===y){
     g.append(svg('circle',{cx,cy,r:step*.35,fill:color===1?'#243c36':'#fffdf7',stroke:'#bf8839','stroke-width':2}),
@@ -554,6 +566,10 @@ function renderBoard(preview=null){
    root.append(g);continue;
   }
   const onClick=()=>{
+   if(score){
+    if(color&&!busy&&!view.match?.result)act('toggle_dead',{x,y});
+    return;
+   }
    if(typeof sandbox!=='undefined'&&sandbox){if(color)inspectLocal(x,y);else if(sandbox.busy)toast('电脑正在算杀招，请稍候…');else sandboxPlay(x,y);return;}
    if(view.lesson?.interaction==='choose_answer')return;
    if(view.lesson?.interaction==='select_stones'){
@@ -795,8 +811,60 @@ $('mode-free').onclick=selectFreePlay;$('resume-current-match').onclick=resumeCu
 $('mode-lesson').onclick=()=>{selectMode('lesson');showView('board');};$('mode-human-ai').onclick=()=>selectMode('human_ai');$('mode-two-player').onclick=()=>selectMode('two_player');$('match-form').onsubmit=e=>{e.preventDefault();startMatch()};
 $('board-size').onchange=()=>{if(state)renderAiMatchmaking()};
 
+function scoreBreakdown(score,board=[]){
+ if(!score)return [];
+ const dead=new Set((score.dead||[]).map(point=>point.join(',')));
+ const alive={1:0,2:0},removed={1:0,2:0};
+ for(let y=0;y<board.length;y++)for(let x=0;x<board.length;x++){
+  const color=board[y][x];
+  if(color)(dead.has(x+','+y)?removed:alive)[color]++;
+ }
+ const blackArea=score.black_area??score.black_total,whiteArea=score.white_area??(score.white_total-score.komi);
+ const blackEmpty=blackArea-alive[1],whiteEmpty=whiteArea-alive[2];
+ const diff=Math.abs(score.black_total-score.white_total);
+ const blackHuman=state.match?.black?.profile_id===state.profile?.id;
+ const humanSide=state.match?.mode==='human_ai'?(blackHuman?'black':'white'):null;
+ const winner=score.winner||(score.black_total===score.white_total?'draw':score.black_total>score.white_total?'black':'white');
+ const prediction=state.match?.result?'':'预计';
+ const verdict=winner==='draw'?`${prediction}双方平分`:humanSide?
+  `${prediction}${winner===humanSide?'你赢':'你输'} ${diff} 目`:`${prediction}${winner==='black'?'黑棋':'白棋'}赢 ${diff} 目`;
+ const removedSides=[removed[1]?`黑棋 ${removed[1]} 颗`:null,removed[2]?`白棋 ${removed[2]} 颗`:null].filter(Boolean);
+ const removal=removedSides.length?`移除${removedSides.join('、')}死子，空点重新划归地盘。`:'';
+ const boardLead=blackArea-whiteArea;
+ const standing=boardLead===0?'盘面双方一样多':`盘面${boardLead>0?'黑':'白'}棋多 ${Math.abs(boardLead)} 个点`;
+ const komiReason=boardLead>0&&winner==='white'?`，白棋加上 ${score.komi} 目补偿后反超`:`，白棋加上 ${score.komi} 目补偿`;
+ const territoryLead=blackEmpty-whiteEmpty;
+ const territoryReason=territoryLead===0?'双方空地一样多':`${territoryLead>0?'黑':'白'}棋空地多 ${Math.abs(territoryLead)} 个`;
+ let uncertainty=score.uncertain?.length?'带问号的棋暂按活棋算。':'';
+ for(const [x,y]of score.uncertain||[]){
+  const group=localInspection(board,x,y);
+  if(group.liberties.length!==1)continue;
+  const liberty=group.liberties[0],size=board.length;
+  uncertainty=`${group.color===1?'黑':'白'}棋 ${cols[x]}${size-y} 这块只剩 ${cols[liberty.x]}${size-liberty.y} 一口气，暂按活棋算。${state.match?.result?'':'拿不准就继续下。'}`;break;
+ }
+ return [verdict,`黑棋 ${alive[1]} 活子 + ${blackEmpty} 空点 = ${score.black_total}`,`白棋 ${alive[2]} 活子 + ${whiteEmpty} 空点 + ${score.komi} 补偿 = ${score.white_total}`,`${standing}${komiReason}。`,`${territoryReason}。`,removal,uncertainty].filter(Boolean);
+}
+function scoreExplanation(score,board){return scoreBreakdown(score,board).join(' ');}
+function renderScoreBreakdown(host,score){
+ const [verdict,...details]=scoreBreakdown(score,state.board);
+ host.replaceChildren(textEl('strong',verdict,'score-verdict'),...details.map(text=>textEl('span',text,'score-detail-line')));
+}
+function renderScoreMap(score){
+ const host=$('score-map-note');
+ host.hidden=!score;host.replaceChildren();
+ if(!score)return;
+ const legend=textEl('div','','score-map-legend');
+ for(const [kind,label]of [['black','黑方空地'],['white','白方空地'],['dead','死子'],['uncertain','待核对']]){
+  const item=textEl('span','','score-map-item'),symbol=textEl('i',kind==='dead'?'×':kind==='uncertain'?'?':'');
+  symbol.className='score-key '+kind;item.append(symbol,document.createTextNode(label));legend.append(item);
+ }
+ const label=state.match?.result?'已确认的数子图':score.adjusted?'已手动调整死子':score.source==='katago'?'AI 数子预测':score.source==='unavailable'?'AI 暂未完成判断':'旧数子记录';
+ const instruction=state.match?.result?'':score.source!=='katago'?'可重试 AI 判断，或点棋块手动标出死子。':'点棋块可切换整块死活，拿不准可继续下。';
+ host.append(textEl('strong',label),legend,textEl('p',instruction,'quiet'));
+}
 function renderMatchScore(){
  const match=state.match,proposal=match?.score_proposal;
+ renderScoreMap(state.mode==='free'?(match?.result?.score||proposal):null);
  const active=state.mode==='free'&&!!match?.id&&!match.result&&!state.demo_active;
  const finish=$('finish-game');
  finish.hidden=!active||!!state.ended;
@@ -805,21 +873,22 @@ function renderMatchScore(){
  if(!available){$('match-score-detail').textContent='';return;}
  const paired=match.mode==='two_player';
  const waiting=paired&&match.result_proposal?.confirmed_by?.includes(state.profile?.id);
- $('score-heading').textContent=proposal?'核对结果 · 还没结算':'双方都停了一手，可以数子了';
- $('score-help').textContent='盘上的棋子都按活棋算。还有死子没提走，可以继续下。';
+ $('score-heading').textContent=proposal?'核对死子和胜负 · 还没结算':'双方都停了一手，可以数子了';
+ $('score-help').textContent=proposal?.uncertain?.length?`有 ${proposal.uncertain.length} 颗棋的死活待核对，暂按活棋算。点问号所在棋块调整，或继续下清楚。`:proposal?.source==='unavailable'?'暂按盘上棋子数。AI 还没判断死子，可重试或手动标记。':proposal?.source==='katago'?'AI 按双方继续下的预测标死子。请对照棋盘核对，再确认结果。':'还有死子没提走，可以继续下。';
+ $('retry-score').hidden=!proposal||proposal.source==='katago';
+ $('retry-score').disabled=busy;
  $('count-match-score').hidden=!!proposal;
  $('confirm-match-score').hidden=!proposal||paired;
  $('confirm-scored-result').hidden=!proposal||!paired||!match.result_proposal||!!waiting;
  $('count-match-score').disabled=$('confirm-match-score').disabled=$('confirm-scored-result').disabled=$('continue-match').disabled=busy;
  if(!proposal){$('match-score-detail').textContent='';return;}
- const lead=Math.abs(proposal.black_total-proposal.white_total);
- const verdict=lead?`${proposal.winner==='black'?'黑':'白'}棋领先 ${lead} 目`:'双方平分';
  let next='';
  if(waiting){
   const other=match.black?.profile_id===state.profile?.id?match.white:match.black;
-  next=`。请切换到${other?.name||'另一位棋手'}的档案，打开这局确认。`;
+  next=`请切换到${other?.name||'另一位棋手'}的档案，打开这局确认。`;
  }
- $('match-score-detail').textContent=`黑 ${proposal.black_total} · 白 ${proposal.white_total}（含贴 ${proposal.komi} 目）· ${verdict}${next}`;
+ renderScoreBreakdown($('match-score-detail'),proposal);
+ if(next)$('match-score-detail').append(textEl('span',next,'score-detail-line'));
 }
 function observeMatchGrowth(previous,next,actionType){
  if(matchGrowthReceipt&&(next.profile?.id!==matchGrowthReceipt.profileId||next.match?.id!==matchGrowthReceipt.matchId))matchGrowthReceipt=null;
@@ -839,9 +908,10 @@ function renderFinishedMatch(){
  if(!result)return;
  const winner=result.winner==='black'?'黑方胜':result.winner==='white'?'白方胜':'和棋';
  const score=result.score;
- const resultMethod=score?`数子确认 · 黑棋 ${score.black_total} 子 / 白棋 ${score.white_total} 子（含贴 ${score.komi} 子）`:result.reason==='resign'?`${result.winner==='black'?'白方':'黑方'}认输`:'双方确认结果';
- const method=[resultMethod,aiSettlementText()].filter(Boolean).join(' · ');
- $('inline-assessment').replaceChildren(textEl('strong',winner,'inline-assessment-summary'),textEl('span',method,'inline-assessment-detail'));
+ const resultMethod=result.reason==='resign'?`${result.winner==='black'?'白方':'黑方'}认输`:'双方确认结果';
+ const method=[score?scoreExplanation(score,state.board):resultMethod,aiSettlementText()].filter(Boolean).join(' · ');
+ if(score){renderScoreBreakdown($('inline-assessment'),score);const settlement=aiSettlementText();if(settlement)$('inline-assessment').append(textEl('span',settlement,'score-detail-line'));}
+ else $('inline-assessment').replaceChildren(textEl('strong',winner,'inline-assessment-summary'),textEl('span',method,'inline-assessment-detail'));
  $('inline-assessment').className='inline-assessment neutral';$('inline-assessment').hidden=false;
  $('assessment-summary').textContent=winner;$('assessment-explanation').textContent=method;$('assessment').hidden=false;
  $('message').hidden=true;$('inspection').textContent='';
@@ -881,6 +951,7 @@ function renderRating(){
  $('propose-result').disabled=!!result;$('resign').disabled=!!result;$('confirm-result').hidden=!proposal||!!result||proposal.confirmed_by?.includes(state.profile?.id);
 }
 $('finish-game').onclick=()=>act('count_score');
+$('retry-score').onclick=()=>act('count_score',{retry:true});
 $('confirm-scored-result').onclick=()=>act('confirm_result');$('count-match-score').onclick=()=>act('count_score');$('confirm-match-score').onclick=()=>act('confirm_score');$('continue-match').onclick=()=>act('continue_match');
 $('resign').onclick=()=>{$('resign-confirmation').hidden=false};$('cancel-resign').onclick=()=>{$('resign-confirmation').hidden=true};$('confirm-resign').onclick=()=>act('resign');
 $('propose-result').onclick=()=>act('propose_result',{winner:$('result-winner').value});$('confirm-result').onclick=()=>act('confirm_result');

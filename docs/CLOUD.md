@@ -38,6 +38,7 @@ KataGo 主力跑在 Cloudflare Containers：`cloud/engine-container.mjs` 的 Dur
 
 - 实战 `/move` 和显式 `/review` 先问 Cloudflare，但不等冷启动：容器在休眠或模型还没载入时立即回答“预热中”，这一手改由 VPS 应手，同时在后台载入模型，下一手起由 Cloudflare 应手。容器预算 `/move` 默认 8 秒、`/review` 默认 10 秒，上限 10 秒（`ENGINE_CONTAINER_TIMEOUT_MS`）；VPS `/move` 默认 6 秒、`/review` 默认 8 秒，上限 8 秒（`ENGINE_FALLBACK_TIMEOUT_MS`）。两段相加在网页 22 秒的应手等待之内。成对比较的 128 visits／每点 3 秒预算、最少 24 visits 证据门槛不变，结果注明实际后端；模型意见仍不计对错或通关。
 - `/analyze` 允许等 Cloudflare 冷启动，最多 15 秒；失败或正忙再试 VPS，最多 15 秒。
+- 自由对局数子通过同一接口传入 `scoring: true`，只发送当前盘面、大小、轮次和版本。KataGo 分别试黑先和白先。整块每颗子在两次预测中归对手的强度均达到 0.95 才标死，归己方均达到 0.8 才直接按活棋显示，其余标问号。归属预测只用来建议死活，最终按棋盘和核对后的死子重新计算面积。更新这一接口时需同步部署容器镜像与后备桥接程序。
 
 两条通道都忙或超时时明确失败，不无限排队；引擎自身最多等待计算锁 2 秒，单次普通查询最多等待 8 秒。下一次请求仍先试 Cloudflare，不形成永久降级。页面标记实际使用的后端；两端都只计算棋盘，最终落子仍由云端 revision 校验后写入一次。
 

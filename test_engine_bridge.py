@@ -119,6 +119,16 @@ class EngineBridgeHTTPTest(unittest.TestCase):
                     self.assertEqual(self.request(payload={'state': state})[0], 400)
         self.analyze.assert_not_called()
 
+    def test_scoring_mode_is_boolean_and_reaches_existing_analyze_route(self):
+        for mode in (True, False):
+            state = self.state() | {'scoring': mode}
+            self.assertEqual(self.request('/analyze', {'state': state})[0], 200)
+            self.analyze.assert_called_with(state)
+        self.analyze.reset_mock()
+        for mode in ('true', 1, None, {}, []):
+            self.assertEqual(self.request('/analyze', {'state': self.state() | {'scoring': mode}})[0], 400)
+        self.analyze.assert_not_called()
+
     def test_malformed_payloads_and_board_rejected(self):
         bad_states = [None, {}, self.state() | {'size': 13}, self.state() | {'size': True},
                       self.state() | {'board': [[0]]}, self.state() | {'initial_board': []},

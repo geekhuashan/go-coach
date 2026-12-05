@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blank,applyAction} from '../game.mjs';
-import {countArea,freePlayAward,freePlayFor} from '../free-play.mjs';
+import {countArea,freePlayAward,freePlayFor,scorePosition,scoreWithDead,verifyScore} from '../free-play.mjs';
 
 const profiles=[{id:'parent',name:'大人'},{id:'child',name:'小孩'}];
 const context=(profileId='parent',extra={})=>({profileId,profiles,helped:[],runs:{},catalog:[],...extra});
@@ -133,4 +133,66 @@ test('human-AI explicit finish confirms without fabricated pass moves and leaves
  assert.throws(()=>action(zero,'count_score'),/先落子/);
  const short=action(action(action(zero,'play',{x:4,y:4}),'count_score'),'confirm_score');
  assert.equal(freePlayAward(short,'parent').points,0);
+});
+
+test('ownership marks complete dead groups only when both searches agree and preserves the board',()=>{
+ const board=blank().board;board[1][1]=board[1][2]=1;board[5][5]=2;
+ const before=structuredClone(board),both=[Array(81).fill(0),Array(81).fill(0)];
+ for(const values of both){values[10]=values[11]=-0.99;values[50]=-0.99;}
+ const score=scorePosition(board,both);
+ assert.deepEqual(score.dead,[[1,1],[2,1]]);assert.deepEqual(score.uncertain,[]);
+ assert.equal(score.source,'katago');assert.equal(score.removed_black,2);assert.equal(score.white_stones,1);
+ assert.equal(score.territory[1][1],2);assert.equal(score.territory[5][5],0);
+ assert.deepEqual(board,before);assert.equal(verifyScore(board,score),true);
+ const changed=structuredClone(score);changed.territory[1][1]=1;assert.equal(verifyScore(board,changed),false);
+ changed.territory=score.territory;changed.white_total++;assert.equal(verifyScore(board,changed),false);
+ both[1][11]=0.5;const disputed=scorePosition(board,both);
+ assert.deepEqual(disputed.dead,[]);assert.deepEqual(disputed.uncertain,[[1,1],[2,1]]);
+ for(const values of both)values[50]=0.99;
+ assert.deepEqual(scorePosition(board,both).dead,[[5,5]]);
+ assert.throws(()=>scoreWithDead(board,[[1,1]]),/整块/);
+ assert.throws(()=>scoreWithDead(board,[[1,1],[2,1],[2,1]]),/重复/);
+ assert.throws(()=>scorePosition([[0]],both));
+ assert.equal(verifyScore(board,countArea(board)),true);
+});
+
+test('unavailable or malformed ownership leaves all stones pending and original areas intact',()=>{
+ const board=blank().board;board[0][0]=1;board[8][8]=2;
+ for(const values of [undefined,[],[Array(81).fill(0)],[Array(81).fill(NaN),Array(81).fill(0)],[Array(81).fill(1.1),Array(81).fill(0)]]){
+  const score=scorePosition(board,values);
+  assert.equal(score.source,'unavailable');assert.deepEqual(score.dead,[]);
+  assert.deepEqual(score.uncertain,[[0,0],[8,8]]);
+  assert.equal(score.black_area,countArea(board).black_area);assert.equal(verifyScore(board,score),true);
+ }
+});
+
+test('manual changes reset two-player approval, retries preserve adjustments on failure, and results freeze',()=>{
+ let state=completed();delete state.match.result;state.ended=false;
+ state=action(state,'count_score');const before=structuredClone(state);
+ state=action(state,'toggle_dead',{x:0,y:0},'child');
+ assert.equal(state.match.score_proposal.dead.length,6);assert.equal(state.match.score_proposal.adjusted,true);
+ assert.deepEqual(state.match.result_proposal.confirmed_by,['child']);
+ assert.deepEqual(state.board,before.board);assert.deepEqual(state.moves,before.moves);assert.equal(state.to_play,before.to_play);
+ assert.throws(()=>action(state,'confirm_result',{},'child'));
+ const failed=action(state,'count_score',{retry:true});
+ assert.deepEqual(failed.match.score_proposal,state.match.score_proposal);assert.deepEqual(failed.match.result_proposal,state.match.result_proposal);
+ const restored=action(state,'toggle_dead',{x:3,y:0});assert.deepEqual(restored.match.score_proposal.dead,[]);
+ const arrays=[Array(81).fill(0),Array(81).fill(0)];
+ const retried=applyAction(state,{type:'count_score',retry:true},context('parent',{ownership:arrays})).state;
+ assert.equal(retried.match.score_proposal.source,'katago');assert.equal(retried.match.score_proposal.adjusted,false);
+ assert.deepEqual(retried.match.result_proposal.confirmed_by,['parent']);
+ const result=action(retried,'confirm_result',{},'child');assert.equal(freePlayAward(result,'parent').status,'awarded');
+ assert.throws(()=>action(result,'toggle_dead',{x:0,y:0}));
+ const resumed=action(state,'continue_match');assert.equal(resumed.match.score_proposal,undefined);assert.deepEqual(resumed.board,before.board);
+});
+
+test('human-AI confirmed dead-stone review settles from the reviewed board and accepts legacy area records',()=>{
+ let state=completed();delete state.match.result;state.ended=false;
+ Object.assign(state.match,{mode:'human_ai',human_color:1,white:{type:'ai',name:'KataGo'}});
+ state=action(state,'count_score');state=action(state,'toggle_dead',{x:0,y:8});
+ state=action(state,'confirm_score');
+ assert.equal(state.match.result.winner,'black');assert.equal(state.match.result.score.removed_white,6);
+ assert.equal(freePlayAward(state,'parent').points,13);
+ const legacy=structuredClone(state);legacy.match.result.score=countArea(state.board);legacy.match.result.winner=legacy.match.result.score.winner;
+ assert.equal(freePlayAward(legacy,'parent').status,'awarded');
 });

@@ -4,7 +4,7 @@ import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
 import {growthFor} from './growth.mjs';
-import {freePlayFor,countArea,scoringRequested} from './free-play.mjs';
+import {freePlayFor,countArea,scoringRequested,scorePosition,scoreWithDead,verifyScore} from './free-play.mjs';
 import {clone,play,key,coord} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
@@ -172,6 +172,12 @@ async function backendRequest(config,path,payload,timeout,warmOnly=false){
  let result;try{result=await response.json()}catch{throw backendError(config.label,'返回了无效数据。',true)}
  if(!result||typeof result!=='object'||Array.isArray(result))throw backendError(config.label,'返回了无效数据。',true);
  if(path==='move'){if(result.pass!==true&&(!Number.isInteger(result.x)||!Number.isInteger(result.y)||result.x<0||result.y<0||result.x>=payload.size||result.y>=payload.size))throw backendError(config.label,'未返回有效落点。',true);}
+ else if(payload.scoring){
+  const valid=result.revision===payload.revision&&result.perspective==='black'&&
+   Array.isArray(result.ownership)&&result.ownership.length===2&&result.ownership.every(map=>
+    Array.isArray(map)&&map.length===payload.size**2&&map.every(value=>Number.isFinite(value)&&Math.abs(value)<=1));
+  if(!valid)throw backendError(config.label,'未返回完整的黑白归属预测。',true);
+ }
  else if(path==='review'){if(result.revision!==payload.revision||result.perspective!=='black'||!result.candidate||!result.reference||![result.candidate,result.reference].every(r=>r.rootInfo&&Array.isArray(r.moves)&&Array.isArray(r.ownership)))throw backendError(config.label,'返回的复核版本或格式不正确。',true);}
  else if(!Array.isArray(result.moves)||result.revision!==payload.revision)throw backendError(config.label,'返回的分析版本或格式不正确。',true);
  return result;
@@ -181,8 +187,11 @@ async function backendRequest(config,path,payload,timeout,warmOnly=false){
 export async function bridge(env,path,state,options={}){
  const {cloudflare,vps}=engineBackends(env);
  if(!cloudflare&&!vps)fail('计算服务尚未连接，仍可练题和双人对弈。',503);
- const payload={};for(const name of ['size','board','initial_board','moves','to_play','initial_player','revision'])payload[name]=state[name];
+ const scoring=path==='analyze'&&options.scoring;
+ const fields=scoring?['size','board','to_play','revision']:['size','board','initial_board','moves','to_play','initial_player','revision'];
+ const payload={};for(const name of fields)payload[name]=state[name];
  if(path==='review')payload.review=state.review;
+ if(scoring)payload.scoring=true;
  const region=options.region!==undefined?options.region:(path==='move'&&lessonPlayoutActive(state)?lessonRegion(state):null);if(region)payload.region=region;
  const playing=(path==='move'||path==='review')&&!options.waitWarm,reviewing=path==='review';
  const attempts=[
@@ -217,6 +226,12 @@ async function lessonExplanation(env,hh,s){
 }
 async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!ctx.profiles.some(p=>p.id===a.profile_id))fail('找不到这位学习者。');return json(await publicContext(env,await load(env,request,a.profile_id)),200,{'Set-Cookie':profileCookie(a.profile_id)});}
  if(a.type==='add_profile'){const name=String(a.name||'').trim();if(!name||name.length>30||ctx.profiles.length>=20||ctx.profiles.some(p=>p.name===name))fail('称呼需要1至30字且不能重复，最多20人。');const id='learner-'+crypto.randomUUID().slice(0,12);const ok=await commit(env,ctx,token=>[env.DB.prepare(`INSERT INTO profiles(household_id,id,name,state_json) SELECT ?,?,?,? WHERE ${guard()}`).bind(ctx.hh,id,name,JSON.stringify(lessonState(builtinLessons.find(l=>l.id==='escape-1-1')||builtinLessons[0])),ctx.hh,token)]);if(!ok)return conflict(env,request);return json(await publicContext(env,await load(env,request,id)),200,{'Set-Cookie':profileCookie(id)});}
+ if(a.type==='count_score'&&ctx.state.mode==='free'&&ctx.state.match&&!ctx.state.match.result&&!ctx.state.demo_active&&
+    (!ctx.state.match.score_proposal||a.retry===true)&&ctx.state.board.some(row=>row.some(Boolean))){
+  // The engine supplies evidence only. A failed analysis still permits manual review.
+  try{ctx.ownership=(await bridge(env,'analyze',ctx.state,{scoring:true})).ownership;}
+  catch{ctx.ownership=null;}
+ }
  if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await computerMove(env,ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
  if(a.type==='resume_match'){const row=await env.DB.prepare('SELECT state_json FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(ctx.hh,a.match_id,ctx.profileId,ctx.profileId).first();ctx.resumeState=parse(row?.state_json);}
  if(['lesson','retry','next_lesson','practice_mode'].includes(a.type)){
@@ -336,6 +351,11 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  if(!Number.isInteger(a.revision)||a.revision!==ctx.revision)return conflict(env,request);
  if(path!=='/api/llm/settings'&&a.expected_profile_id!==ctx.profileId)return conflict(env,request);
  if(path==='/api/action')return await actionRoute(env,request,a,ctx);
+ if(path==='/api/analyze'&&a.scoring===true){
+  if(ctx.state.mode!=='free'||!ctx.state.match||ctx.state.demo_active)fail('请在实战棋盘上数子。');
+  const analysis=await bridge(env,'analyze',ctx.state,{scoring:true});
+  return json({revision:ctx.revision,engine_backend:analysis.engine_backend,score:scorePosition(ctx.state.board,analysis.ownership)});
+ }
  if(path==='/api/analyze')return json(await bridge(env,'analyze',ctx.state));
  if(path==='/api/lessons/import')return await importRoute(env,request,a,ctx);
  if(path==='/api/llm/explain'||path==='/api/llm/settings')return await llmRoute(env,request,path,a,ctx);
@@ -344,6 +364,10 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  }catch(e){return error(e.status?e.message:'请求未完成，请检查输入或稍后重试。',e.status||400);}
 }};
 function validateBoard(board,size){if(!Array.isArray(board)||board.length!==size||board.some(row=>!Array.isArray(row)||row.length!==size||row.some(c=>![0,1,2].includes(c))))fail('迁移棋盘尺寸或棋子格式无效。');return clone(board);}
+function migratedScore(board,score) {
+ if(!verifyScore(board,score))fail('迁移数子结果与棋盘不一致。');
+ return score.dead ? scoreWithDead(board,score.dead,score) : countArea(board);
+}
 function validateMigratedArea(state,result) {
  const match=state.match;
  const humanIds=['black','white'].filter(side=>match[side].type==='human').map(side=>match[side].profile_id);
@@ -373,9 +397,8 @@ function validateMigratedArea(state,result) {
   ?state.moves.length>0&&state.to_play===toPlay&&(state.passes===passes||passes===2&&state.passes===0)
   :passes>=2;
  if(!validEnd||JSON.stringify(board)!==JSON.stringify(state.board))fail('迁移数子棋盘与最终棋谱不一致。');
- const score=countArea(board);
- if(score.winner!==result.winner||!result.score||Object.keys(score).some(key=>result.score[key]!==score[key]))fail('迁移数子结果与棋盘不一致。');
- return score;
+ if(result.score?.winner!==result.winner)fail('迁移数子结果与棋盘不一致。');
+ return migratedScore(board,result.score);
 }
 function migrationState(raw,catalog,profileIds){if(!raw||typeof raw!=='object')fail('迁移棋局格式无效。');if(raw.demo_active&&raw._demo_backup)raw=raw._demo_backup;const size=raw.size||9;if(![9,19].includes(size))fail('迁移仅支持9路与19路棋盘。');const s={};for(const k of ['size','to_play','initial_player','move_number','captures','last_move','mode','marks','message','ended','passes','lesson_attempted','lesson_playout','assisted','assessment','last_human_assessment','lesson_progress','_branch_seed'])if(raw[k]!==undefined)s[k]=clone(raw[k]);s.size=size;s.board=validateBoard(raw.board,size);s.initial_board=validateBoard(raw.initial_board||raw.board,size);s.to_play=raw.to_play||1;s.initial_player=raw.initial_player||1;if(![1,2].includes(s.to_play)||![1,2].includes(s.initial_player))fail('迁移执棋方无效。');if(!Array.isArray(raw.moves)||raw.moves.length>1000)fail('迁移落子记录无效或超过1000手。');s.moves=raw.moves.map(m=>{if(![1,2].includes(m.color))fail('迁移落子颜色无效。');if(m.pass)return {color:m.color,pass:true};if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||m.x<0||m.y<0||m.x>=size||m.y>=size)fail('迁移落点越界。');return {color:m.color,x:m.x,y:m.y,pass:false}});s.move_number=s.moves.length;s.captures||={black:0,white:0};s.marks||=[];s.passes||=0;s.message=String(s.message||'').slice(0,8000);s.ended=!!s.ended;s.assisted=!!s.assisted;s.lesson_attempted=!!s.lesson_attempted;if(s.lesson_playout!==undefined)s.lesson_playout=!!s.lesson_playout;s.feedback=[];s.demo_active=false;s.demo_step=0;s.demo_total=0;s.assessment||=null;s.last_human_assessment||=null;
  s.history=(raw.history||[]).slice(-1000).map(h=>{const snap={};for(const k of ['to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','last_human_assessment'])if(h[k]!==undefined)snap[k]=clone(h[k]);snap.lesson_playout=!!snap.lesson_playout;snap.board=validateBoard(h.board,size);return snap;});
@@ -387,10 +410,14 @@ function migrationState(raw,catalog,profileIds){if(!raw||typeof raw!=='object')f
   const {version,move_number,passes,to_play,board,profile_id}=m.score_request;
   s.match.score_request={version,move_number,passes,to_play,board,profile_id};
   if(!scoringRequested(s))fail('迁移数子请求与棋局不一致。');
-  if(!m.result){
-   const score=countArea(s.board);
-   s.match.score_proposal=score;
-   if(m.mode==='two_player')s.match.result_proposal={score,winner:score.winner,confirmed_by:[profile_id]};
+ }
+ if(!m.result&&s.ended&&(m.score_proposal||s.match.score_request)){
+  const score=migratedScore(s.board,m.score_proposal||countArea(s.board));
+  s.match.score_proposal=score;
+  if(m.mode==='two_player'){
+   const proposer=m.result_proposal?.confirmed_by?.[0]||s.match.score_request?.profile_id;
+   if(![s.match.black.profile_id,s.match.white.profile_id].includes(proposer))fail('迁移数子请求缺少提出者。');
+   s.match.result_proposal={score,winner:score.winner,confirmed_by:[proposer]};
   }
  }
  if(s.match.result?.reason==='area_confirmed')s.match.result.score=validateMigratedArea(s,m.result);

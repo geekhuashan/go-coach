@@ -492,7 +492,7 @@ test('matched AI plays both colors, resumes at its opening strength and settles 
 });
 
 test('finish from a live AI game survives reload, resume, concurrent confirmation and rating reconstruction',async()=>{
- const {request}=await session();
+ const {request,env}=await session();
  let s=(await request('/api/state')).body;
  const act=async(type,extra={})=>{
   const response=await request('/api/action','POST',{type,...extra,revision:s.revision});
@@ -509,12 +509,37 @@ test('finish from a live AI game survives reload, resume, concurrent confirmatio
  assert.equal(s.recent_matches[0].awaiting_score,true);
  await act('continue_match');
  assert.equal(s.ended,false);assert.equal(s.to_play,original.to_play);assert.deepEqual(s.board,original.board);
+ env.ENGINE=engineNamespace(async request=>{
+  const {state}=await request.json();
+  assert.equal(state.scoring,true);
+  const map=state.board.flat().map(()=>-1);
+  return Response.json({revision:state.revision,perspective:'black',ownership:[map,map]});
+ });
+ const preview=await request('/api/analyze','POST',{scoring:true,revision:s.revision});
+ assert.equal(preview.status,200);
+ assert.equal(preview.body.score.source,'katago');
+ assert.ok(preview.body.score.removed_black>0);
  await act('count_score');
+ assert.deepEqual(s.match.score_proposal,preview.body.score);
+ const [x,y]=s.match.score_proposal.dead[0];
+ await act('toggle_dead',{x,y});
+ const adjusted=s.match.score_proposal;
+ assert.equal(adjusted.adjusted,true);
+ assert.ok(adjusted.removed_black<preview.body.score.removed_black);
+ env.ENGINE=engineNamespace(async request=>{
+  const {state}=await request.json();
+  return Response.json({revision:state.revision,moves:[]});
+ });
+ const retry=await request('/api/action','POST',{type:'count_score',retry:true,revision:s.revision});
+ assert.equal(retry.status,200);
+ assert.match(retry.body.message,/保留/);
+ s=(await request('/api/state')).body;
+ assert.deepEqual(s.match.score_proposal,adjusted);
  const winner=s.match.score_proposal.winner;
  const responses=await Promise.all([1,2].map(()=>request('/api/action','POST',{type:'confirm_score',revision:s.revision})));
  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
  s=(await request('/api/state')).body;
- assert.equal(s.match.result.winner,winner);assert.deepEqual(s.moves,original.moves);
+ assert.deepEqual(s.match.result.score,adjusted);assert.equal(s.match.result.winner,winner);assert.deepEqual(s.moves,original.moves);
  assert.equal(s.rating.free_play.settled_matches,1);assert.equal(s.rating.ai_by_size[9].games,1);
  assert.equal(s.rating.ai_by_size[9].points,s.match.ai_settlement.after_points);
  const store={schema:2,active_profile_id:'parent',profiles:{parent:{id:'parent',name:'测试',state:s,attempts:[],notes:[]}},matches:{[s.match.id]:{id:s.match.id,state:s,updated_at:s.match.result.confirmed_at}}};

@@ -1,18 +1,21 @@
-import {key} from './rules.mjs';
+import {key,group,clone} from './rules.mjs';
 export const FREE_PLAY_METHOD = 'family-go-free-play-v1';
 const MIN_MOVES = 6;
 const LEVEL_XP = 30;
 
-// Standing stones count as alive. This preview deliberately leaves dead-stone
-// disputes to the players, who can resume before confirming the result.
+// Chinese area counts remaining stones and empty regions bounded by one color.
 export function countArea(board) {
+ return areaScore(board).score;
+}
+
+function areaScore(board) {
  const size=board?.length;
  if (![9,19].includes(size) || board.some(row=>
   !Array.isArray(row)||row.length!==size||row.some(value=>![0,1,2].includes(value))
  )) throw new Error('棋盘无法数子。');
- const area={1:0,2:0},seen=new Set();
+ const area={1:0,2:0},stones={1:0,2:0},territory=board.map(row=>row.map(()=>0)),seen=new Set();
  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
-  if(board[y][x]) {area[board[y][x]]++;continue;}
+  if(board[y][x]) {area[board[y][x]]++;stones[board[y][x]]++;continue;}
   const id=y*size+x;
   if(seen.has(id)) continue;
   const queue=[[x,y]],borders=new Set();seen.add(id);
@@ -24,14 +27,73 @@ export function countArea(board) {
     else if(!seen.has(ny*size+nx)) {seen.add(ny*size+nx);queue.push([nx,ny]);}
    }
   }
-  if(borders.size===1) area[[...borders][0]]+=queue.length;
+  if(borders.size===1) {
+   const owner=[...borders][0];area[owner]+=queue.length;
+   for(const [cx,cy]of queue)territory[cy][cx]=owner;
+  }
  }
  const komi=7.5,black=area[1],white=area[2]+komi;
- return {
+ return {score:{
   method:'chinese-area-standing-v1',black_area:area[1],white_area:area[2],komi,
   black_total:black,white_total:white,
   winner:black===white?'draw':black>white?'black':'white'
- };
+ },stones,territory};
+}
+
+function stonePoints(board,points) {
+ if(!Array.isArray(points))throw new Error('死子标记格式无效。');
+ const found=new Set();
+ for(const point of points){
+  if(!Array.isArray(point)||point.length!==2||point.some(value=>!Number.isInteger(value)))throw new Error('死子坐标无效。');
+  const [x,y]=point;
+  if(!board[y]?.[x]||found.has(point.join(',')))throw new Error('死子标记须为互不重复的棋子。');
+  found.add(point.join(','));
+ }
+ for(const [x,y]of points)if(!group(board,x,y).stones.every(point=>found.has(point.join(','))))throw new Error('请按整块棋标记死子。');
+ return points.map(point=>[...point]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+}
+
+export function scoreWithDead(board,dead,{uncertain=[],source='unavailable',adjusted=false}={}) {
+ countArea(board);
+ if(!['katago','unavailable'].includes(source)||typeof adjusted!=='boolean')throw new Error('数子来源无效。');
+ const removed=stonePoints(board,dead),pending=stonePoints(board,uncertain);
+ const ids=new Set(removed.map(point=>point.join(',')));
+ if(pending.some(point=>ids.has(point.join(','))))throw new Error('死子和待核对棋子不能重叠。');
+ const cleaned=clone(board),counts={1:0,2:0};
+ for(const [x,y]of removed){counts[cleaned[y][x]]++;cleaned[y][x]=0;}
+ const {score,stones,territory}=areaScore(cleaned);
+ return {...score,dead:removed,uncertain:pending,territory,source,adjusted,
+  removed_black:counts[1],removed_white:counts[2],black_stones:stones[1],white_stones:stones[2],
+  black_territory:score.black_area-stones[1],white_territory:score.white_area-stones[2]};
+}
+
+export function scorePosition(board,ownership) {
+ countArea(board);
+ const size=board.length,valid=Array.isArray(ownership)&&ownership.length===2&&ownership.every(values=>
+  Array.isArray(values)&&values.length===size*size&&values.every(value=>Number.isFinite(value)&&value>=-1&&value<=1));
+ const dead=[],uncertain=[],seen=new Set();
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  if(!board[y][x]||seen.has(x+','+y))continue;
+  const stones=group(board,x,y).stones,sign=board[y][x]===1?1:-1;
+  for(const point of stones)seen.add(point.join(','));
+  const agrees=threshold=>valid&&stones.every(([a,b])=>ownership.every(values=>values[b*size+a]*sign>=threshold));
+  const opponent=valid&&stones.every(([a,b])=>ownership.every(values=>values[b*size+a]*sign<=-0.95));
+  if(opponent)dead.push(...stones);
+  else if(!agrees(0.8))uncertain.push(...stones);
+ }
+ return scoreWithDead(board,dead,{uncertain,source:valid?'katago':'unavailable'});
+}
+
+export function verifyScore(board,score) {
+ try {
+  if(!score||typeof score!=='object')return false;
+  if(!('dead' in score)) {
+   const expected=countArea(board);
+   return Object.keys(expected).every(field=>score[field]===expected[field]);
+  }
+  const expected=scoreWithDead(board,score.dead,score);
+  return Object.keys(expected).every(field=>JSON.stringify(score[field])===JSON.stringify(expected[field]));
+ }catch{return false;}
 }
 
 export function scoringRequested(state) {
@@ -46,8 +108,7 @@ function validAreaResult(state,result) {
  try {
   const twoPasses=state.passes>=2&&state.moves?.at(-1)?.pass&&state.moves?.at(-2)?.pass;
   if(!result.score||!twoPasses&&!scoringRequested(state))return false;
-  const expected=countArea(state.board);
-  return Object.keys(expected).every(key=>result.score[key]===expected[key]) && result.winner===expected.winner;
+  return verifyScore(state.board,result.score)&&result.winner===result.score.winner;
  } catch {return false;}
 }
 

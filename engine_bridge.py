@@ -22,6 +22,8 @@ def validate_state(state):
             raise ValueError('Invalid board')
     if state.get('to_play') not in (1, 2) or type(state.get('revision')) is not int:
         raise ValueError('Invalid state')
+    if 'scoring' in state and type(state['scoring']) is not bool:
+        raise ValueError('Invalid scoring mode')
     moves = state.get('moves', [])
     if not isinstance(moves, list) or len(moves) > 2000:
         raise ValueError('Invalid moves')

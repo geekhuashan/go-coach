@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import server
 import test_profiles
-from free_play import count_area, free_play_award, free_play_for
+from free_play import count_area, free_play_award, free_play_for, score_position, score_with_dead, verify_score
 
 
 def completed(winner='black', identity='one'):
@@ -76,7 +76,12 @@ class FreePlayTest(unittest.TestCase):
 
 
 class FreePlayHTTPTest(unittest.TestCase):
-    setUp=test_profiles.ProfilesHTTPTest.setUp
+    def setUp(self):
+        test_profiles.ProfilesHTTPTest.setUp(self)
+        self.engine_patch=patch('engine.analyze',side_effect=RuntimeError('test unavailable'))
+        self.engine_patch.start()
+        self.addCleanup(self.engine_patch.stop)
+
     tearDown=test_profiles.ProfilesHTTPTest.tearDown
     request=test_profiles.ProfilesHTTPTest.request
     state=test_profiles.ProfilesHTTPTest.state

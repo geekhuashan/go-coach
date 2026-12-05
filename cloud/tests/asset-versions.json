@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261205-free-board-2",
-  "sha256": "cf1f101cb93d78d56a8f1aaa709f527b17123bc08f05ed988f073ccd8799da96"
+  "v": "20261205-ai-scoring-2",
+  "sha256": "74677677f73a37090a4da64ba8d5d1f8a6797d3e05703937287d561ebffdbc72"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261205-free-board-2",
-  "sha256": "2354cd28d48fae9ba9100e53913012efebc6c5c0c45e7ba3b46aec50121b9a4c"
+  "v": "20261205-ai-scoring-2",
+  "sha256": "55708c4a33d505d0f0aee9f9dd8952329cc148fc0855722d872b82bd7a42d5d6"
  }
 }

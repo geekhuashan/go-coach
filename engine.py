@@ -1,6 +1,7 @@
 """Local KataGo analysis adapter. No cloud calls; one persistent engine process."""
 import atexit
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -163,6 +164,8 @@ def _run_query(query, timeout=90):
 
 
 def analyze(state):
+    if state.get('scoring') is True:
+        return scoring_analysis(state)
     if not _lock.acquire(timeout=2):
         raise RuntimeError("当前 KataGo 正在计算另一手，请稍后重试。")
     try:
@@ -170,6 +173,37 @@ def analyze(state):
         result = _run_query(query, timeout=8)
         return {"revision":state["revision"], "engine":"KataGo", "perspective":"black",
                 "rootInfo":result.get("rootInfo",{}), "moves":result["moveInfos"][:8]}
+    finally:
+        _lock.release()
+
+
+def scoring_analysis(state):
+    """Predict each intersection from the current board with either side first."""
+    deadline = time.monotonic() + 12
+    if not _lock.acquire(timeout=2):
+        raise RuntimeError('KataGo 正忙，请稍后再数子。')
+    try:
+        ownership = []
+        for player in (1, 2):
+            # Completed games can contain two passes. Treat the actual position
+            # as a fresh setup so both searches can investigate remaining play.
+            position = {'size': state['size'], 'board': state['board'], 'to_play': player}
+            query = analysis_query(position, 'scoring-' + uuid.uuid4().hex)
+            query.update(maxVisits=128, includeOwnership=True,
+                         overrideSettings={'maxTime': 3, 'reportAnalysisWinratesAs': 'BLACK'})
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError('KataGo 数子分析超时，请稍后重试。')
+            raw = _run_query(query, timeout=min(5, remaining))
+            values = raw.get('ownership')
+            if not isinstance(values, list) or len(values) != state['size'] ** 2 or any(
+                type(value) not in (int, float) or not math.isfinite(value) or not -1 <= value <= 1
+                for value in values
+            ):
+                raise RuntimeError('KataGo 未返回完整归属预测。')
+            ownership.append(values)
+        return {'revision': state['revision'], 'engine': 'KataGo',
+                'perspective': 'black', 'ownership': ownership}
     finally:
         _lock.release()
 

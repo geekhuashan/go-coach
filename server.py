@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 from go_rules import group, key, play
 import curriculum
-from free_play import scoring_requested, count_area, free_play_for
+from free_play import scoring_requested, score_position, score_with_dead, verify_score, free_play_for
 from teacher_replay import refresh_teacher_record
 from study_path import study_path, study_progress
 
@@ -224,7 +224,7 @@ def create_match(store,action):
     return match
 
 
-def finish_match(s, action, profile_id):
+def finish_match(s, action, profile_id, ownership=None):
     match = s.get('match')
     if s.get('mode') != 'free' or not match or s.get('demo_active'):
         raise ValueError('请在对局原局面登记结果。')
@@ -243,23 +243,45 @@ def finish_match(s, action, profile_id):
         s['message']='已继续对局，可以继续落子，或点下完了重新数子。'
         return
     if kind == 'count_score':
-        if match.get('score_proposal'):
+        previous = match.get('score_proposal')
+        if previous and action.get('retry') is not True:
+            return
+        score = score_position(s['board'], ownership)
+        if previous and score['source'] == 'unavailable':
+            s['message'] = 'AI 暂时未能完成死子判断，已保留上次数子和手工调整。'
             return
         if not s['ended'] and not any(cell for row in s['board'] for cell in row):
             raise ValueError('先落子开始对局，再点下完了。')
         if not s['ended']:
             match['score_request']=dict(version=1, move_number=len(s['moves']), passes=s['passes'], to_play=s['to_play'], board=''.join(str(cell) for row in s['board'] for cell in row), profile_id=profile_id)
         s['ended']=True
-        score=count_area(s['board']);match['score_proposal']=score
+        match['score_proposal']=score
         if match['mode']=='two_player':
             match['result_proposal']=dict(winner=score['winner'],score=score,confirmed_by=[profile_id])
         s['message']='按盘上棋子和只邻一方的空点数子，白贴7.5目。请先复核死子；有疑问可继续下，确认后保存结果。'
         return
+    if kind == 'toggle_dead':
+        previous = match.get('score_proposal')
+        if not s['ended'] or not previous or not verify_score(s['board'], previous):
+            raise ValueError('请先点下完了，再核对死子。')
+        x, y = action.get('x'), action.get('y')
+        if type(x) is not int or type(y) is not int or not 0 <= x < s['size'] or not 0 <= y < s['size'] or not s['board'][y][x]:
+            raise ValueError('请选择棋盘上的一颗棋子。')
+        points = group(s['board'], x, y)[0]
+        dead = previous.get('dead', [])
+        remove = any(tuple(point) in points for point in dead)
+        next_dead = [point for point in dead if tuple(point) not in points] if remove else dead + [list(point) for point in points]
+        score = score_with_dead(s['board'], next_dead, uncertain=[point for point in previous.get('uncertain', []) if tuple(point) not in points], source=previous.get('source', 'unavailable'), adjusted=True)
+        match['score_proposal'] = score
+        if match['mode'] == 'two_player':
+            match['result_proposal'] = dict(winner=score['winner'], score=score, confirmed_by=[profile_id])
+        s['message'] = '这整块棋已恢复为活棋，请核对新的数子结果。' if remove else '这整块棋已标作死子，请核对新的数子结果。'
+        return
     if kind == 'confirm_score':
         if match['mode']!='human_ai' or not s['ended'] or (s['passes']<2 and not scoring_requested(s)) or not match.get('score_proposal'):
             raise ValueError('请先点下完了，复核人机数子结果。')
-        score=count_area(s['board'])
-        if match['score_proposal']!=score:
+        score=match['score_proposal']
+        if not verify_score(s['board'],score):
             raise ValueError('棋盘已变化，请重新数子。')
         match['result']=dict(winner=score['winner'],score=score,reason='area_confirmed',confirmed_by=[profile_id],confirmed_at=now())
     elif kind == 'resign':
@@ -277,7 +299,7 @@ def finish_match(s, action, profile_id):
             proposal=match.get('result_proposal')
             if not proposal or profile_id in proposal['confirmed_by']:
                 raise ValueError('需要另一位参与者确认相同结果。')
-            if proposal.get('score') and (not s['ended'] or (s['passes']<2 and not scoring_requested(s)) or proposal['score']!=count_area(s['board'])):
+            if proposal.get('score') and (not s['ended'] or (s['passes']<2 and not scoring_requested(s)) or not verify_score(s['board'],proposal['score'])):
                 raise ValueError('棋盘已变化，请重新数子。')
             match['result']=dict(proposal,reason='area_confirmed' if proposal.get('score') else 'both_confirmed',confirmed_by=proposal['confirmed_by']+[profile_id],confirmed_at=now())
             s['ended']=True
@@ -333,7 +355,7 @@ def public_store(store):
     return out
 
 
-def apply_store(store,action,ai_choice=None,reviewer=None):
+def apply_store(store,action,ai_choice=None,reviewer=None,ownership=None):
     kind=action.get('type')
     if kind=='switch_profile':
         identity=action.get('profile_id')
@@ -392,8 +414,8 @@ def apply_store(store,action,ai_choice=None,reviewer=None):
             new=copy.deepcopy(record['state']);new['revision']=s['revision']
             s.clear();s.update(new)
             s['message']='已恢复这盘棋的最新进度。'
-        elif kind in ('resign','propose_result','confirm_result','count_score','confirm_score','continue_match'):
-            finish_match(s,action,profile['id'])
+        elif kind in ('resign','propose_result','confirm_result','count_score','confirm_score','continue_match','toggle_dead'):
+            finish_match(s,action,profile['id'],ownership)
         elif kind=='ai_move':
             if not computer_turn(s):raise ValueError('当前没有轮到电脑。')
             if s.get('lesson_playout'):
@@ -906,6 +928,18 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path=='/api/analyze':
                 import engine
                 return self.respond(200,engine.analyze(candidate))
+            ownership=None
+            if action.get('type')=='count_score':
+                # Validate the scoring action before starting optional engine work.
+                finish_match(copy.deepcopy(candidate), action, profile_id)
+                previous=(candidate.get('match') or {}).get('score_proposal')
+                if not previous or action.get('retry') is True:
+                    try:
+                        import engine
+                        analysis=engine.analyze({**candidate,'scoring':True})
+                        ownership=analysis.get('ownership')
+                    except Exception:
+                        pass
             choice=None
             if action.get('type')=='ai_move':
                 if not computer_turn(candidate):
@@ -923,7 +957,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if STATE['revision']!=candidate['revision'] or STORE['active_profile_id']!=profile_id or context_key(STATE)!=context_key(candidate):
                     return self.respond(409,{'error':'计算期间棋盘已更新，请重试。','state':public_store(STORE)})
                 updated=review_store if review_store is not None else copy.deepcopy(STORE)
-                if review_store is None:apply_store(updated,action,ai_choice=choice)
+                if review_store is None:apply_store(updated,action,ai_choice=choice,ownership=ownership)
                 else:
                     # LLM records append without changing the board revision.
                     # Preserve any that arrived while this review was running.

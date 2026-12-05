@@ -1,5 +1,7 @@
 """Read-only free-game growth and standing-stone Chinese-area preview."""
 from datetime import datetime
+import math
+from go_rules import group
 
 METHOD = 'family-go-free-play-v1'
 LEVEL_XP = 30
@@ -7,15 +9,22 @@ MIN_MOVES = 6
 
 
 def count_area(board):
+    return _area_score(board)[0]
+
+
+def _area_score(board):
     size = len(board) if isinstance(board, list) else 0
     if size not in (9, 19) or any(not isinstance(row, list) or len(row) != size or any(type(value) is not int or value not in (0, 1, 2) for value in row) for row in board):
         raise ValueError('棋盘无法数子。')
     area = {1: 0, 2: 0}
+    stones = {1: 0, 2: 0}
+    territory = [[0] * size for _ in range(size)]
     seen = set()
     for y in range(size):
         for x in range(size):
             if board[y][x]:
                 area[board[y][x]] += 1
+                stones[board[y][x]] += 1
                 continue
             if (x, y) in seen:
                 continue
@@ -32,9 +41,85 @@ def count_area(board):
                         seen.add((nx, ny))
                         queue.append((nx, ny))
             if len(borders) == 1:
-                area[next(iter(borders))] += len(queue)
+                owner = next(iter(borders))
+                area[owner] += len(queue)
+                for cx, cy in queue:
+                    territory[cy][cx] = owner
     black, white = area[1], area[2] + 7.5
-    return dict(method='chinese-area-standing-v1', black_area=area[1], white_area=area[2], komi=7.5, black_total=black, white_total=white, winner='draw' if black == white else 'black' if black > white else 'white')
+    score = dict(method='chinese-area-standing-v1', black_area=area[1], white_area=area[2], komi=7.5, black_total=black, white_total=white, winner='draw' if black == white else 'black' if black > white else 'white')
+    return score, stones, territory
+
+
+def _stone_points(board, points):
+    if not isinstance(points, list):
+        raise ValueError('死子标记格式无效。')
+    found = set()
+    size = len(board)
+    for point in points:
+        if not isinstance(point, list) or len(point) != 2 or any(type(value) is not int or not 0 <= value < size for value in point):
+            raise ValueError('死子坐标无效。')
+        x, y = point
+        if not board[y][x] or (x, y) in found:
+            raise ValueError('死子标记须为互不重复的棋子。')
+        found.add((x, y))
+    for x, y in found:
+        if not set(group(board, x, y)[0]).issubset(found):
+            raise ValueError('请按整块棋标记死子。')
+    return [list(point) for point in sorted(found, key=lambda point: (point[1], point[0]))]
+
+
+def score_with_dead(board, dead, *, uncertain=None, source='unavailable', adjusted=False):
+    count_area(board)
+    if source not in ('katago', 'unavailable') or type(adjusted) is not bool:
+        raise ValueError('数子来源无效。')
+    removed = _stone_points(board, dead)
+    pending = _stone_points(board, [] if uncertain is None else uncertain)
+    if set(map(tuple, removed)) & set(map(tuple, pending)):
+        raise ValueError('死子和待核对棋子不能重叠。')
+    cleaned = [row[:] for row in board]
+    counts = {1: 0, 2: 0}
+    for x, y in removed:
+        counts[cleaned[y][x]] += 1
+        cleaned[y][x] = 0
+    score, stones, territory = _area_score(cleaned)
+    return dict(score, dead=removed, uncertain=pending, territory=territory, source=source, adjusted=adjusted,
+                removed_black=counts[1], removed_white=counts[2], black_stones=stones[1], white_stones=stones[2],
+                black_territory=score['black_area']-stones[1], white_territory=score['white_area']-stones[2])
+
+
+def score_position(board, ownership=None):
+    count_area(board)
+    size = len(board)
+    valid = isinstance(ownership, list) and len(ownership) == 2 and all(
+        isinstance(values, list) and len(values) == size*size and all(
+            type(value) in (int, float) and math.isfinite(value) and -1 <= value <= 1 for value in values)
+        for values in ownership)
+    dead, uncertain, seen = [], [], set()
+    for y in range(size):
+        for x in range(size):
+            if not board[y][x] or (x, y) in seen:
+                continue
+            stones = group(board, x, y)[0]
+            seen.update(stones)
+            sign = 1 if board[y][x] == 1 else -1
+            if valid and all(values[b*size+a]*sign <= -0.95 for a, b in stones for values in ownership):
+                dead.extend(map(list, stones))
+            elif not valid or not all(values[b*size+a]*sign >= 0.8 for a, b in stones for values in ownership):
+                uncertain.extend(map(list, stones))
+    return score_with_dead(board, dead, uncertain=uncertain, source='katago' if valid else 'unavailable')
+
+
+def verify_score(board, score):
+    try:
+        if not isinstance(score, dict):
+            return False
+        if 'dead' not in score:
+            expected = count_area(board)
+        else:
+            expected = score_with_dead(board, score['dead'], uncertain=score.get('uncertain'), source=score.get('source'), adjusted=score.get('adjusted'))
+        return all(score.get(field) == value for field, value in expected.items())
+    except (ValueError, TypeError, IndexError, KeyError):
+        return False
 
 
 def scoring_requested(state):
@@ -49,10 +134,9 @@ def scoring_requested(state):
 
 def valid_area_result(state, result):
     try:
-        expected = count_area(state.get('board'))
         score=result.get('score')
         two_passes = state.get('passes', 0) >= 2 and len(state.get('moves', [])) >= 2 and all(move.get('pass') is True for move in state['moves'][-2:])
-        return (two_passes or scoring_requested(state)) and isinstance(score,dict) and all(score.get(key)==value for key,value in expected.items()) and result.get('winner') == expected['winner']
+        return (two_passes or scoring_requested(state)) and verify_score(state.get('board'),score) and result.get('winner') == score['winner']
     except (ValueError, TypeError):
         return False
 
