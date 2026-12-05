@@ -340,7 +340,7 @@ body[data-board-mode="free"][data-play-mode="free"][data-match-state="playing"] 
 body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot{margin-top:10px;display:flex;flex-direction:column;gap:4px;line-height:1.5}
 body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot>span:last-child{display:none}
 body[data-board-mode="free"][data-play-mode="free"] #view-board #review-match-patterns{margin-top:10px;min-height:44px;width:100%}
-@media(min-width:900px) and (min-height:500px) and (orientation:landscape){
+@media(min-width:640px) and (orientation:landscape){
  body[data-board-mode="free"][data-play-mode="free"] #view-board .workspace{max-width:none}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{
   --board-room:min(calc(100dvh - 168px),calc(100vw - 386px),900px);
@@ -356,7 +356,7 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board #review-match-pa
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{order:-1}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls:has(#pending-move:not([hidden])) .board-actions{order:0}
 }
-@media(max-width:899px),(orientation:portrait),(max-height:499px){
+@media(max-width:639px),(orientation:portrait){
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{display:flex;flex-direction:column;gap:10px;max-width:740px;margin:auto}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-context,
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls{width:100%}
@@ -398,3 +398,53 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
 .score-detail-line{display:block;margin:5px 0;line-height:1.65}
 .score-detail-line:nth-of-type(2){margin-bottom:10px}
 #match-score-detail{margin:10px 0}
+
+/* Keep the board centered. The two seats stack in the side rail and
+   sit together above the board when the controls move below it. */
+#ai-opponent .duel-players{display:grid;gap:8px}
+.duel-player{min-width:0;padding:12px 14px;background:#f0f3e9;border:1px solid #cbd8c2;border-radius:14px;color:var(--ink);font-size:14px}
+.duel-player+.duel-player{background:#faf6ed;border-color:var(--line)}
+.duel-side{display:flex;align-items:center;gap:7px;line-height:1.45}
+.duel-side::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 36% 25%,#50585c,#14191e 68%);box-shadow:0 1px 2px #33251038}
+.duel-side.white::before{background:radial-gradient(circle at 36% 25%,white 20%,#edeae1 75%);border:1px solid #bcb8ab}
+.duel-score{display:flex;align-items:baseline;gap:4px;line-height:1.35;margin:6px 0 1px;font-variant-numeric:tabular-nums}
+.duel-score b{font-size:29px;color:var(--green)}
+.duel-player+.duel-player .duel-score b{color:var(--ink)}
+.duel-level{margin-left:auto;font-size:15px;white-space:nowrap}
+.duel-title{color:var(--muted)}
+.duel-change,.duel-note,.duel-next{display:block;font-size:13px;line-height:1.65}
+.duel-change{font-size:15px;margin-top:10px;font-variant-numeric:tabular-nums}
+.duel-forecast strong{display:inline-block;margin-right:9px;white-space:nowrap}
+.duel-forecast strong:last-child{margin-right:0}
+.duel-forecast strong:nth-child(2){color:#894d31}
+.duel-forecast strong:nth-child(3){color:var(--ink)}
+.duel-note{color:var(--ink)}
+.duel-next{margin-top:6px;font-weight:600}
+#ai-ladder{margin:14px 0;font-size:14px}
+.ladder-row{display:grid;grid-template-columns:3em 5.6em 1fr;gap:6px;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.5}
+@media(max-width:639px),(orientation:portrait){
+ #ai-opponent .duel-players{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .duel-player{padding:7px 10px;font-size:13px}
+ .duel-score{margin:1px 0}
+ .duel-score b{font-size:23px}
+ .duel-level{font-size:13px}
+ .duel-change,.duel-note,.duel-next{display:inline-block;margin:4px 12px 0 0}
+}
+
+@media(min-width:640px) and (orientation:landscape) and (max-height:570px){
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{
+  --board-room:min(calc(100dvh - 28px),calc(100vw - 354px));
+  gap:8px;padding:8px;
+ }
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading{gap:4px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-context{padding:0}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{grid-template-columns:1fr}
+ .duel-player{padding:6px 10px;font-size:13px}
+ .duel-score{margin:0}
+ .duel-score b{font-size:21px}
+ .duel-change,.duel-next{margin-top:4px}
+}
+
+.duel-progress{display:block;width:100%;height:9px;margin-top:4px;accent-color:var(--green)}
+.duel-change.duel-result{display:block;font-size:19px;line-height:1.45;margin:10px 0 4px}
+.board-context:has(#ai-opponent:not([hidden])) .turn-pill{font-weight:750;background:#e5efd9;color:#254c32}

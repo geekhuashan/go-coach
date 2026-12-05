@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {blank,applyAction} from '../game.mjs';
-import {aiPairing,aiSettlement,aiRatings} from '../ai-rating.mjs';
+import {aiPairing,aiSettlement,aiRatings,aiPreview,aiLevels} from '../ai-rating.mjs';
 
 const profiles=[{id:'child',name:'小孩'},{id:'parent',name:'大人'}];
 const context={profiles,profileId:'child',helped:[],runs:{},catalog:[]};
@@ -9,7 +9,7 @@ const action=(state,type,extra={},aiMove)=>applyAction(state,{type,...extra},{..
 function completed({id='match',size=9,points=500,loss=false}={}){
  let state=action(blank(),'new',{match_mode:'human_ai',size,human_color:1});
  state.match_id=state.match.id=id;
- state.match.ai_pairing=aiPairing({points});
+ state.match.ai_pairing=aiPairing({points},1);
  for(let x=0;x<size;x++){
   state=action(state,'play',{x,y:Math.floor(size/3)});
   state=action(state,'ai_move',{}, {x,y:size-2});
@@ -24,7 +24,7 @@ test('new players start with an entry opponent separately on each board size',()
  for(const size of [9,19]){
   assert.equal(result[size].points,500);assert.equal(result[size].games,0);
   assert.equal(result[size].level,2);assert.equal(result[size].provisional,true);
-  assert.deepEqual(aiPairing(result[size]),{version:1,level:2,label:'入门陪练',points:500,player_points:500});
+  assert.deepEqual(aiPairing(result[size]),{version:2,level:2,label:'入门陪练',points:500,player_points:500});
  }
  assert.equal(aiPairing({points:NaN}).player_points,500);
 });
@@ -69,7 +69,7 @@ test('old results, short matches, unconfirmed games and invalid snapshots are ex
  for(const extra of variants)assert.equal(aiSettlement({...state,...extra},'child'),null);
  for(const change of [
   {ai_pairing:undefined},{mode:'two_player'},
-  {ai_pairing:{...state.match.ai_pairing,version:2}},
+  {ai_pairing:{...state.match.ai_pairing,version:3}},
   {ai_pairing:{...state.match.ai_pairing,points:900}},
   {ai_pairing:{...state.match.ai_pairing,player_points:-1}},
   {result:undefined},{result:{...state.match.result,confirmed_by:[]}}
@@ -146,4 +146,47 @@ test('player titles unlock by peak score per size and match replays show their o
  assert.equal(all[19].player_title,'围棋新芽');
  assert.deepEqual(all[19].next_player_title,{points:540,label:'小小棋手'});
  assert.equal(aiRatings(games,'parent')[9].player_title,'围棋新芽');
+});
+
+
+test('new settlements distinguish wins and losses while completed legacy records retain their amounts',()=>{
+ const legacy=completed({loss:true});
+ assert.equal(aiSettlement(legacy,'child').delta,-24);
+ const current=structuredClone(legacy);current.match.ai_scoring_version=2;
+ assert.equal(aiSettlement(current,'child').delta,-16);
+ const newLoss=completed({loss:true});newLoss.match.ai_pairing=aiPairing({points:500});
+ assert.equal(aiSettlement(newLoss,'child').delta,-16);
+ const win=completed();win.match.ai_pairing=aiPairing({points:500});
+ assert.equal(aiSettlement(win,'child').delta,24);
+ const mixed=aiRatings([datedCopy(legacy,'old',0),datedCopy(newLoss,'new',1)],'child');
+ assert.equal(mixed[9].points,460);
+ assert.equal(mixed[9].games,2);
+ assert.deepEqual(aiRatings([legacy,legacy],'child'),aiRatings([legacy],'child'));
+});
+
+test('previews use locked opening strength, current score bounds and zero for a draw',()=>{
+ assert.deepEqual(aiPreview({points:500}),{win:24,loss:-16,draw:0});
+ assert.ok(aiPreview({points:600},aiPairing({points:500})).win<aiPreview({points:600},aiPairing({points:650})).win);
+ assert.equal(aiPreview({points:100},aiPairing({points:500})).loss,0);
+ assert.equal(aiPreview({points:1200},aiPairing({points:500})).win,0);
+ const state=completed();delete state.match.result;state.ended=false;state.match.ai_pairing=aiPairing({points:650});
+ const row=aiRatings([],'child',state.match.id,state)[9];
+ assert.deepEqual(row.preview,aiPreview({points:500},state.match.ai_pairing));
+ assert.deepEqual(row.next_preview,{win:24,loss:-16,draw:0});
+ assert.equal(row.qualification.eligible,true);
+ assert.equal(row.qualification.human_moves,9);
+ assert.equal(row.qualification.computer_moves,9);
+ assert.equal(row.qualification.minimum_moves,6);
+ state.moves=state.moves.slice(0,10);
+ assert.equal(aiRatings([],'child',state.match.id,state)[9].qualification.eligible,false);
+ assert.equal(aiRatings([],'child',state.match.id,state)[19].qualification,null);
+});
+
+test('six matching levels have separate descriptions and old strongest pairings remain valid',()=>{
+ assert.equal(aiPairing({points:999}).level,5);
+ assert.equal(aiPairing({points:1000}).level,6);
+ assert.equal(aiPairing({points:1000},1).level,5);
+ assert.equal(aiSettlement(completed({points:1100,loss:true}),'child').level,5);
+ assert.equal(aiLevels().length,6);
+ assert.ok(aiLevels().every(row=>row.description&&row.min));
 });

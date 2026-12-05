@@ -475,18 +475,18 @@ test('matched AI plays both colors, resumes at its opening strength and settles 
  assert.deepEqual(end.map(result=>result.status).sort(),[200,409]);
  state=(await request('/api/state')).body;
  const receipt=state.match.ai_settlement;
- assert.equal(receipt.delta,-24);
- assert.equal(state.rating.ai_by_size[9].points,476);assert.equal(state.rating.ai_by_size[9].games,1);
+ assert.equal(receipt.delta,-16);
+ assert.equal(state.rating.ai_by_size[9].points,484);assert.equal(state.rating.ai_by_size[9].games,1);
  assert.equal(state.rating.ai_by_size[19].points,500);
  assert.equal(state.rating.free_play.current_match.points,10);
  assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM ratings').get().n,0);
  await act('resume_match',{match_id:matchId});
  assert.deepEqual(state.match.ai_settlement,receipt);
  await act('new',{match_mode:'human_ai',size:9,human_color:1});
- assert.equal(state.match.ai_pairing.level,1);
+ assert.equal(state.match.ai_pairing.level,2);
  await act('resign');
  assert.equal(state.match.ai_settlement,undefined);
- assert.equal(state.rating.ai_by_size[9].points,476);
+ assert.equal(state.rating.ai_by_size[9].points,484);
  const child=(await request('/api/state','GET',undefined,'go_profile=child')).body;
  assert.equal(child.rating.ai_by_size[9].points,500);
 });
@@ -547,4 +547,39 @@ test('finish from a live AI game survives reload, resume, concurrent confirmatio
  const migrated=await other.request('/api/migrate','POST',{revision:start.revision,store});
  assert.equal(migrated.status,200,JSON.stringify(migrated.body));
  assert.equal((await other.request('/api/state')).body.rating.free_play.settled_matches,1);
+});
+
+test('pending legacy AI games receive current points while previously completed legacy games keep their receipts',async()=>{
+ const {request,env}=await session();
+ let state=(await request('/api/state')).body;
+ const act=async(type,extra={})=>{
+  const response=await request('/api/action','POST',{type,...extra,revision:state.revision});
+  assert.equal(response.status,200,JSON.stringify(response.body));
+  state=response.body;
+ };
+ await act('new',{match_mode:'human_ai',human_color:1,size:9});
+ for(let n=0;n<6;n++)await act('play',{...legalPoint(state),reply:true});
+ const sql=env.DB.db,id=state.match.id;
+ const pending=JSON.parse(sql.prepare('SELECT state_json FROM matches WHERE id=?').get(id).state_json);
+ pending.match.ai_pairing.version=1;
+ sql.prepare('UPDATE matches SET state_json=? WHERE id=?').run(JSON.stringify(pending),id);
+ state=(await request('/api/state')).body;
+ assert.equal(state.match.ai_pairing.version,1);
+ assert.deepEqual(state.rating.ai_by_size[9].preview,{win:24,loss:-16,draw:0});
+ assert.equal(state.rating.ai_by_size[9].qualification.eligible,true);
+ await act('resign');
+ assert.equal(state.match.ai_settlement.delta,-16);
+ assert.equal(state.match.ai_settlement.scoring_version,2);
+ assert.equal(state.rating.ai_by_size[9].points,484);
+ const legacy=JSON.parse(sql.prepare('SELECT state_json FROM matches WHERE id=?').get(id).state_json);
+ delete legacy.match.ai_scoring_version;
+ const receipt=legacy.match.ai_settlement;
+ delete receipt.scoring_version;
+ receipt.raw_delta=-24;receipt.delta=-24;receipt.after_points=476;
+ sql.prepare('UPDATE matches SET state_json=? WHERE id=?').run(JSON.stringify(legacy),id);
+ for(let read=0;read<2;read++){
+  const restored=(await request('/api/state')).body;
+  assert.equal(restored.rating.ai_by_size[9].points,476);
+  assert.equal(restored.match.ai_settlement.delta,-24);
+ }
 });

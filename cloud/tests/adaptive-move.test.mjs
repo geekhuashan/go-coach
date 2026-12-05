@@ -11,9 +11,9 @@ function legal(state,move){
  return move.pass?state.board:play(state.board,move.x,move.y,state.to_play,[key(state.board),...state.history.map(frame=>key(frame.board))]).board;
 }
 
-test('five levels progressively increase engine use and preserve its backend',async()=>{
+test('six levels progressively increase engine use and preserve its backend',async()=>{
  const calls=[];
- for(let level=1;level<=5;level++){
+ for(let level=1;level<=6;level++){
   let count=0;
   for(let id=0;id<60;id++){
    const state=position(9,'share-'+id),move=await adaptiveMove(state,{level},async()=>{count++;return {x:4,y:4,engine_backend:'cloudflare'};});
@@ -22,7 +22,7 @@ test('five levels progressively increase engine use and preserve its backend',as
   }
   calls.push(count);
  }
- assert.equal(calls[0],0);assert.equal(calls[4],60);
+ assert.equal(calls[0],0);assert.equal(calls[5],60);
  for(let i=1;i<calls.length;i++)assert.ok(calls[i]>calls[i-1],calls.join(','));
 });
 
@@ -57,7 +57,7 @@ test('the beginner sometimes sees a capture and sometimes misses it',async()=>{
 
 test('all levels recover from missing engines and reject illegal or repeated replies',async()=>{
  const state=position();state.board[4][4]=1;
- for(let level=1;level<=5;level++){
+ for(let level=1;level<=6;level++){
   const move=await adaptiveMove(state,{level},async()=>{throw new Error('warming');});legal(state,move);
   const invalid=await adaptiveMove(state,{level},async()=>({x:4,y:4,engine_backend:'cloudflare'}));legal(state,invalid);
  }
@@ -129,4 +129,19 @@ test('beginner games reach two passes without a human prompting the first pass',
   assert.equal(state.passes,2,'game '+id+' stayed unfinished');
   assert.ok(state.moves.length>=30);
  }
+});
+
+
+test('offline choices differ across stronger local levels and remain stable and legal',async()=>{
+ const signatures=new Map([4,5,6].map(level=>[level,[]]));
+ for(let id=0;id<16;id++){
+  const state=position(9,'local-strength-'+id);
+  state.board[4][3]=1;state.board[4][4]=2;state.board[3][4]=1;
+  for(const level of signatures.keys()){
+   const move=await adaptiveMove(state,{level},async()=>{throw Error('offline');});
+   legal(state,move);signatures.get(level).push([move.x,move.y]);
+  }
+ }
+ assert.notDeepEqual(signatures.get(4),signatures.get(5));
+ assert.notDeepEqual(signatures.get(5),signatures.get(6));
 });

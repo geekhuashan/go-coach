@@ -1,6 +1,6 @@
 import {key,group,clone} from './rules.mjs';
 export const FREE_PLAY_METHOD = 'family-go-free-play-v1';
-const MIN_MOVES = 6;
+export const MIN_FREE_PLAY_MOVES = 6;
 const LEVEL_XP = 30;
 
 // Chinese area counts remaining stones and empty regions bounded by one color.
@@ -161,7 +161,7 @@ export function freePlayAward(state, profileId) {
   ) return {...award,reason:'这局落子记录无法核对。'};
   if (!move.pass) counts[move.color]++;
  }
- if (counts[1]<MIN_MOVES || counts[2]<MIN_MOVES) return {...award,reason:'双方各落子6手后完成的对局才积累自由积分，停一手不计入。'};
+ if (counts[1]<MIN_FREE_PLAY_MOVES || counts[2]<MIN_FREE_PLAY_MOVES) return {...award,reason:'双方各落子6手后完成的对局才积累自由积分，停一手不计入。'};
  const side = match.black.profile_id===profileId?'black':'white';
  const outcome = result.winner==='draw'?'draw':result.winner===side?'win':'loss';
  const points = {win:13,draw:11,loss:10}[outcome];

@@ -1,5 +1,5 @@
 import {adaptiveMove} from './adaptive-move.mjs';
-import {aiPairing,aiRatings,aiSettlement} from './ai-rating.mjs';
+import {aiPairing,aiRatings,aiSettlement,aiLevels} from './ai-rating.mjs';
 import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
@@ -94,7 +94,7 @@ async function ratingFor(env,ctx) {
  const summary=stats.find(stat=>stat.size===ctx.state.size&&stat.mode===summaryMode);
  const played=summary?.played||0,wins=summary?.wins||0;
  return {
-  free_play:freePlay,ai_by_size:aiRatings(completed,ctx.profileId,ctx.state.match?.id),summary_size:ctx.state.size,summary_mode:summaryMode,
+  free_play:freePlay,ai_levels:aiLevels(),ai_by_size:aiRatings(completed,ctx.profileId,ctx.state.match?.id,ctx.state),summary_size:ctx.state.size,summary_mode:summaryMode,
   total_completed_matches:stats.reduce((total,stat)=>total+stat.played,0),
   practice_level:1+Math.floor(xp/100),practice_xp:xp,
   matches_played:played,wins,losses:summary?.losses||0,draws:summary?.draws||0,
@@ -151,7 +151,7 @@ function engineBackends(env){
  return {cloudflare,vps};
 }
 function isMatchedGame(state){
- return state.mode==='free'&&state.match?.mode==='human_ai'&&state.match.ai_pairing?.version===1;
+ return state.mode==='free'&&state.match?.mode==='human_ai'&&[1,2].includes(state.match.ai_pairing?.version);
 }
 function computerMove(env,state){
  const engineMove=()=>bridge(env,'move',state);
@@ -263,6 +263,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
  const finishing=['resign','confirm_result','confirm_score'].includes(a.type);
  const ratings=finishing?await resultChanges(env,ctx,state):[];
  if(finishing&&isMatchedGame(state)){
+  if(!ctx.state.match?.result)state.match.ai_scoring_version=2;
   const current=aiRatings(await completedMatchStates(env,ctx),ctx.profileId)[state.size];
   const receipt=aiSettlement(state,ctx.profileId,current);
   if(receipt)state.match.ai_settlement=receipt;

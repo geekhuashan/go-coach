@@ -54,7 +54,7 @@ test('growth is read-only, method gated, scoped to current game, and shows backe
 test('level-up feedback requires a newly confirmed award in this profile and game',()=>{
  const before=state(),after=state();after.rating.free_play=freePlay(33,'awarded');
  const {context,elements}=client(after);context.observeMatchGrowth(before,after,'confirm_score');context.renderMatchGrowth();
- assert.match(text(elements.get('match-growth-summary')),/这一局 \+13 积分 · 升到 Lv.2 啦/);
+ assert.match(text(elements.get('match-growth-summary')),/这一局 \+13 成长积分 · 升到 Lv.2 啦/);
  context.matchGrowthReceipt=null;context.observeMatchGrowth(before,after,null);assert.equal(context.matchGrowthReceipt,null);
  const switched={...after,profile:{id:'other-profile'}};context.observeMatchGrowth(before,switched,'confirm_score');assert.equal(context.matchGrowthReceipt,null);
 });

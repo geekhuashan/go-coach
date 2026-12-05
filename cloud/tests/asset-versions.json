@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261205-ai-scoring-2",
-  "sha256": "74677677f73a37090a4da64ba8d5d1f8a6797d3e05703937287d561ebffdbc72"
+  "v": "20261205-duel-3",
+  "sha256": "2a39eacf0042807257dd0f4d58cc03cd0bdb8a583855a894d41f221b5951ba77"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261205-ai-scoring-2",
-  "sha256": "55708c4a33d505d0f0aee9f9dd8952329cc148fc0855722d872b82bd7a42d5d6"
+  "v": "20261205-duel-3",
+  "sha256": "ae4be7eff3f8e7b17c618a6a75b886a63959cbb33b08b9650bbc9503ff16c239"
  }
 }
