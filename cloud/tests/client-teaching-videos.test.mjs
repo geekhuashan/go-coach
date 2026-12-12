@@ -15,6 +15,19 @@ const related=lesson=>Array.from(c.relatedTeachingVideos(lesson,videos),v=>v.id)
 const concepts=id=>videos.find(v=>v.id===id).concepts;
 const answers=(book,number)=>Array.from(c.problemTeachingVideos({study_path:{id:book,role:'main',number}},videos),v=>v.id);
 
+test('问吃 and 制造问吃 teach the gate shape even with a conflicting skill or concept',()=>{
+ for(const chapter of ['问吃','制造问吃','门吃','关门吃']){
+  for(const lesson of [{concept:chapter},{concept:'叫吃',study_path:{id:'beginner-tesuji',role:'main',chapter}}]){
+   assert.deepEqual(related({...lesson,skill:'tsumego'}).sort(),['chen-10','gate','peiqi-7']);
+  }
+ }
+ for(const concept of ['打吃','叫吃']){
+  const ids=related({concept});
+  assert.ok(ids.length&&ids.every(id=>concepts(id).includes('atari')));
+ }
+ assert.deepEqual(answers('beginner-tesuji',241),[]);
+});
+
 test('every chapter of the three books has an explicit video mapping backed by the catalog',()=>{
  const known=new Set(videos.flatMap(v=>v.concepts));
  for(const [book,list] of Object.entries(chapters))for(const [chapter] of list){

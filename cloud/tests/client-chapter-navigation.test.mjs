@@ -12,12 +12,12 @@ function element(){const classes=new Set();return {children:[],dataset:{},attrib
  replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];}};}
 const FUNCTIONS=['lessonPath','sequentialCollection','sequentialChapter','compareStudyLessons','courseGroups','supplementaryRepresentatives','chapterDirectory','bookChapters','currentChapterNavigation',
  'questionNumber','chapterQuestionLabel','completedLessons','bookShortTitle','chapterDisplayName','chapterProgress','chapterRange','currentDirectoryLesson','defaultChapterKey','questionButtons',
- 'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','revealBrowsedQuestions','browseChapter','browseBook','renderChapterNavigation',
- 'chooseLesson','selectLibraryBook','toggleLibraryChapter','bookNote','libraryChapterRow','renderLibrary','lessonFamily','canNavigatePractice'];
+ 'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','pickerPage','browseChapter','browseBook','renderChapterNavigation',
+ 'chooseLesson','selectLibraryBook','bookNote','libraryChapterRow','renderLibrary','lessonFamily','canNavigatePractice'];
 function client(items){
  const elements=new Map(),calls=[],views=[];const c=vm.createContext({lessons:items,state:{mode:'lesson',practice_mode:'recommended',lesson:items[0],completed_lesson_ids:[]},
  chapterDirectoryCache:null,chapterNavigationOpen:false,chapterNavigationKey:null,chapterBrowseKey:null,chapterPanelSignature:null,chapterGridItems:null,
- libraryBookId:null,libraryOpenKey:null,librarySignature:null,completedCache:{ids:null,set:new Set()},busy:false,busyAction:null,actionRequest:null,
+ libraryBookId:null,librarySignature:null,completedCache:{ids:null,set:new Set()},busy:false,busyAction:null,actionRequest:null,
  $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);},document:{createElement:element},textEl:(tag,text,className='')=>({...element(),textContent:text,className}),
  act:(type,extra)=>calls.push({type,...extra}),clearInspection:()=>{},showView:view=>views.push(view)});
  vm.runInContext(FUNCTIONS.map(code).join('\n'),c);
@@ -49,7 +49,8 @@ test('grid shows actual question numbers, the chapter position, the active quest
  c.toggleChapterQuestions();assert.equal(e('chapter-question-panel').hidden,false);assert.equal(e('chapter-question-toggle').attributes['aria-expanded'],'true');
  const buttons=e('chapter-question-grid').children;assert.deepEqual(texts(buttons),['419','420','422']);assert.equal(buttons[1].attributes['aria-current'],'true');
  assert.equal(buttons[0].classList.contains('is-done'),true);assert.equal(buttons[0].attributes['aria-label'],'第 419 题，已做对');assert.equal(buttons[2].classList.contains('is-done'),false);
- assert.equal(e('chapter-browse-title').textContent,'甲章 · 第 419–422 题 · 做对 1 / 3');
+ assert.equal(e('picker-chapter-name').textContent,'甲章');assert.equal(e('chapter-browse-title').textContent,'第 419–422 题 · 做对 1 / 3');
+ assert.ok(e('chapter-list').hidden&&e('chapter-book-tabs').hidden&&!e('picker-questions').hidden);
  c.renderChapterNavigation();assert.equal(e('chapter-question-grid').children,buttons,'unchanged renders keep the same buttons');
  buttons[2].onclick();assert.deepEqual(calls,[{type:'lesson',id:d.id}]);
  c.state.lesson=d;c.renderChapterNavigation();assert.equal(e('chapter-next').disabled,true);assert.equal(e('chapter-previous').disabled,false);
@@ -63,10 +64,12 @@ test('the panel browses later chapters and other books before choosing, with pro
  assert.deepEqual(chipNames(e),['真眼假眼','做眼','破眼']);
  const chips=e('chapter-list').children;assert.equal(chips[0].classList.contains('is-current'),true);assert.equal(chips[0].children[1].textContent,'1/2');assert.equal(chips[0].attributes['aria-pressed'],'true');
  chips[1].onclick();assert.equal(calls.length,0,'browsing does not change the question');
- assert.deepEqual(texts(e('chapter-question-grid').children),['43','44']);assert.equal(e('chapter-browse-title').textContent,'做眼 · 第 43–44 题 · 做对 1 / 2');
+ assert.deepEqual(texts(e('chapter-question-grid').children),['43','44']);assert.equal(e('chapter-browse-title').textContent,'第 43–44 题 · 做对 1 / 2');
+ assert.equal(e('picker-next').textContent,'接着练第 44 题 →');
  assert.equal(e('chapter-list').children[1].attributes['aria-pressed'],'true');
  e('chapter-question-grid').children[1].onclick();assert.deepEqual(calls,[{type:'lesson',id:items[3].id}]);assert.equal(c.chapterNavigationOpen,false);
  c.toggleChapterQuestions();e('chapter-book-tabs').children[0].onclick();
+ assert.ok(!e('chapter-list').hidden&&e('chapter-book-tabs').hidden&&e('picker-questions').hidden);
  assert.deepEqual(chipNames(e),['问吃','制造问吃']);assert.deepEqual(texts(e('chapter-question-grid').children),['277'],'another book opens at its first unfinished chapter');
  assert.equal(e('chapter-list').children[0].classList.contains('is-done'),true);
 });
@@ -74,7 +77,7 @@ test('supplementary chapters sit under their own label and are numbered inside t
  const main=lesson(241,'问吃','book-a'),s1=lesson(9,'配套','book-a',{id:'escape-1-9'}),s2=lesson(9,'配套','book-a',{id:'escape-2-9'});for(const s of [s1,s2]){s.study_path={...s.study_path,role:'supplement',chapter:'数气与救棋',chapter_rank:10};}
  const {c,e}=client([main,s1,s2]);c.renderChapterNavigation();c.toggleChapterQuestions();
  const nodes=e('chapter-list').children;assert.deepEqual(nodes.map(n=>n.textContent||n.children[0]?.textContent),['问吃','配套巩固','数气与救棋']);
- nodes[2].onclick();assert.deepEqual(texts(e('chapter-question-grid').children),['1','2']);assert.equal(e('chapter-browse-title').textContent,'数气与救棋 · 2 题 · 做对 0 / 2');
+ nodes[2].onclick();assert.deepEqual(texts(e('chapter-question-grid').children),['1','2']);assert.equal(e('chapter-browse-title').textContent,'2 题 · 做对 0 / 2');
 });
 test('catalog cache survives renders and invalidates on replacement including updated metadata',()=>{
  const a=lesson(1);const {c}=client([a]);const directory=c.chapterDirectory(),books=c.bookChapters(),nav=c.currentChapterNavigation();
@@ -89,20 +92,21 @@ test('free games hide and reset quick navigation; switching chapters collapses t
  const a=lesson(1),b=lesson(2,'乙章');const {c,e}=client([a,b]);c.renderChapterNavigation();c.toggleChapterQuestions();c.state.lesson=b;c.renderChapterNavigation();assert.equal(c.chapterNavigationOpen,false);assert.equal(e('chapter-question-panel').hidden,true);
  c.toggleChapterQuestions();c.state.mode='human-ai';c.renderChapterNavigation();assert.equal(e('chapter-navigation').hidden,true);assert.equal(e('chapter-question-grid').children.length,0);assert.equal(c.chapterGridItems,null);assert.equal(c.chapterNavigationKey,null);assert.equal(c.chapterBrowseKey,null);
 });
-test('library lists books and chapters with progress, opens the current chapter and starts questions directly',()=>{
+test('library and board share the same question picker, including return to current and demo protection',()=>{
  const items=[lesson(1,'真眼假眼','life'),lesson(2,'真眼假眼','life'),lesson(43,'做眼','life'),lesson(44,'做眼','life'),lesson(241,'问吃','tesuji')];
  items.forEach(l=>{l.study_path.chapter_rank=l.study_path.number;l.study_path.title=l.study_path.id==='life'?'死活专项训练（从入门到10级）':'手筋专项训练（从入门到10级）';l.study_path.rank=l.study_path.id==='life'?3:1;});
  const {c,calls,views,e}=client(items);c.state.lesson=items[1];c.state.completed_lesson_ids=[items[0].id];c.renderLibrary();
- const books=e('library-books').children;assert.deepEqual(books.map(b=>b.children[0].textContent),['1. 手筋专项训练（从入门到10级）','3. 死活专项训练（从入门到10级）']);
+ const books=e('library-books').children;assert.deepEqual(books.map(b=>b.children[0].textContent),['手筋 · 入门到10级','死活 · 入门到10级']);
  assert.equal(books[1].attributes['aria-pressed'],'true');assert.equal(books[1].children[1].textContent,'做对 1 / 4 题 · 2 章');assert.equal(books[1].children[2].style.props['--done'],'0.25');
  const rows=e('library-chapters').children;assert.equal(rows.length,2);assert.equal(rows[0].classList.contains('is-current'),true);
- assert.deepEqual(rows[0].children[0].children.slice(0,3).map(n=>n.textContent),['真眼假眼','第 1–2 题','正在练 · 做对 1 / 2']);assert.equal(rows[0].children[0].attributes['aria-expanded'],'true');assert.equal(rows[1].children.length,1);
- const [start,grid]=rows[0].children[1].children;assert.equal(start.textContent,'从第 2 题开始 →');start.onclick();assert.deepEqual(views,['board'],'the current question just returns to the board');assert.equal(calls.length,0);
- rows[1].children[0].onclick();const opened=e('library-chapters').children[1];assert.equal(opened.children[0].attributes['aria-expanded'],'true');assert.equal(e('library-chapters').children[0].children.length,1);
- opened.children[1].children[1].children[1].onclick();assert.deepEqual(calls,[{type:'lesson',id:items[3].id}]);
- assert.equal(grid.children[0].classList.contains('is-done'),true);
- books[0].onclick();assert.deepEqual(e('library-chapters').children.map(r=>r.children[0].children[0].textContent),['问吃']);assert.equal(e('library-chapters').children[0].children[0].attributes['aria-expanded'],'true');
- c.state.demo_active=true;c.renderLibrary();e('library-chapters').children[0].children[1].children[0].onclick();assert.equal(calls.length,1);assert.equal(e('library-chapters').children[0].children[1].children[0].disabled,true);
+ assert.deepEqual(rows[0].children[0].children.slice(0,3).map(n=>n.textContent),['真眼假眼','第 1–2 题','正在练 · 做对 1 / 2']);assert.equal(rows[0].children[0].attributes['aria-haspopup'],'dialog');
+ c.renderChapterNavigation();rows[0].children[0].onclick();
+ const start=e('picker-next'),grid=e('chapter-question-grid');assert.equal(start.textContent,'继续练第 2 题 →');assert.equal(grid.children[0].classList.contains('is-done'),true);
+ start.onclick();assert.deepEqual(views,['board']);assert.equal(calls.length,0);
+ rows[1].children[0].onclick();assert.equal(e('picker-chapter-name').textContent,'做眼');
+ grid.children[1].onclick();assert.deepEqual(calls,[{type:'lesson',id:items[3].id}]);
+ books[0].onclick();assert.deepEqual(e('library-chapters').children.map(r=>r.children[0].children[0].textContent),['问吃']);
+ c.state.demo_active=true;c.renderLibrary();assert.equal(calls.length,1);assert.equal(e('library-chapters').children[0].children[0].disabled,true);
 });
 test('library keeps supplements optional and skips rebuilding when nothing changed',()=>{
  const main=lesson(241,'问吃','beginner-tesuji'),s=lesson(9,'配套','beginner-tesuji',{id:'escape-1-9'});s.study_path={...s.study_path,role:'supplement',chapter:'数气与救棋',chapter_rank:10};

@@ -11,6 +11,7 @@ import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPo
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
 import {teacherReplay,teacherResponse,TEACHER_REPLAY_PROMPT,repairLessonExplanation} from './teacher-replay.mjs';
+import {lessonCoach} from './lesson-coach.mjs';
 import {digest,equal,cookies,authenticated,makeSession,sessionCookie,profileCookie,encrypt,decrypt} from './auth.mjs';
 const enc=new TextEncoder(),MAX_STATE_BYTES=1500000;
 const now=()=>new Date().toISOString();
@@ -132,10 +133,13 @@ function teacherEvidence(replay){
   }))
  };
 }
-async function publicContext(env,ctx){const key=await contextKey(ctx.state);const [matches,explanation,rating,growthLessons]=await Promise.all([
+async function publicContext(env,ctx,answered){const key=await contextKey(ctx.state);const [matches,explanation,rating,growthLessons,notes]=await Promise.all([
  rows(env.DB.prepare('SELECT * FROM matches WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?) ORDER BY updated_at DESC LIMIT 5').bind(ctx.hh,ctx.profileId,ctx.profileId)),
- env.DB.prepare('SELECT record_json FROM llm_explanations WHERE household_id=? AND profile_id=? AND context_key=? ORDER BY id DESC LIMIT 1').bind(ctx.hh,ctx.profileId,key).first(),ratingFor(env,ctx),growthCatalog(env,ctx.hh,ctx.catalog,ctx.evidence)]);
- return {...publicState(ctx.state),sync:ctx.sync,practice_mode:ctx.runs._practice_mode||'recommended',practice_progress:practice(ctx,ctx.state.lesson?.id,ctx.runs._practice_mode||'recommended',true),revision:ctx.revision,profile:ctx.profile,profiles:ctx.profiles,learning:ctx.learning,completed_lesson_ids:ctx.completed||[],growth:growthFor(growthLessons,ctx.evidence,{profileId:ctx.profileId}),recent_attempts:ctx.recent.slice(0,10),recent_matches:matches.map(matchSummary),computer_turn:computerTurn(ctx.state),context_key:key,llm_explanation:await savedTeacherAnswer(env,ctx,explanation),rating,engine:engineConfiguration(env,ctx.state)};
+ env.DB.prepare('SELECT record_json FROM llm_explanations WHERE household_id=? AND profile_id=? AND context_key=? ORDER BY id DESC LIMIT 1').bind(ctx.hh,ctx.profileId,key).first(),ratingFor(env,ctx),growthCatalog(env,ctx.hh,ctx.catalog,ctx.evidence),
+ ctx.state.lesson_attempted&&!ctx.state.demo_active?(answered?.state.lesson?.id===ctx.state.lesson?.id&&answered?.explanation!==undefined?answered.explanation:lessonExplanation(env,ctx.hh,ctx.state)):null]);
+ let coach=null;
+ try{coach=lessonCoach(ctx.state,notes);}catch{console.warn('Skipped unavailable lesson replay');}
+ return {...publicState(ctx.state),lesson_coach:coach,sync:ctx.sync,practice_mode:ctx.runs._practice_mode||'recommended',practice_progress:practice(ctx,ctx.state.lesson?.id,ctx.runs._practice_mode||'recommended',true),revision:ctx.revision,profile:ctx.profile,profiles:ctx.profiles,learning:ctx.learning,completed_lesson_ids:ctx.completed||[],growth:growthFor(growthLessons,ctx.evidence,{profileId:ctx.profileId}),recent_attempts:ctx.recent.slice(0,10),recent_matches:matches.map(matchSummary),computer_turn:computerTurn(ctx.state),context_key:key,llm_explanation:await savedTeacherAnswer(env,ctx,explanation),rating,engine:engineConfiguration(env,ctx.state)};
 }
 function guard(){return 'EXISTS(SELECT 1 FROM households WHERE id=? AND op_token=?)';}
 async function commit(env,ctx,build){const token=crypto.randomUUID(),expectedCatalog=snapshotVersion(ctx.catalog),statements=build(token);
@@ -296,7 +300,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
  queries.push(env.DB.prepare(`INSERT OR IGNORE INTO evidence(household_id,profile_id,lesson_id,record_json,created_at) SELECT household_id,profile_id,lesson_id,record_json,created_at FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=? AND attempt_no=? AND ${guard()}`).bind(ctx.hh,ctx.profileId,event.lesson_id,event.attempt_no,ctx.hh,token));}
  if(changed.note)queries.push(env.DB.prepare(`INSERT INTO notes(household_id,profile_id,record_json,created_at) SELECT ?,?,?,? WHERE ${guard()}`).bind(ctx.hh,ctx.profileId,JSON.stringify(changed.note),changed.note.created_at,ctx.hh,token));
  for(const r of ratings){queries.push(env.DB.prepare(`INSERT INTO match_stats(household_id,profile_id,size,mode,played,wins,losses,draws) SELECT ?,?,?,?,1,?,?,? WHERE ${guard()} ON CONFLICT(household_id,profile_id,size,mode) DO UPDATE SET played=played+1,wins=wins+excluded.wins,losses=losses+excluded.losses,draws=draws+excluded.draws`).bind(ctx.hh,r.id,state.size,state.match.mode,r.wins,r.losses,r.draws,ctx.hh,token));if(r.rating!==undefined)queries.push(env.DB.prepare(`INSERT INTO ratings(household_id,profile_id,size,rating,games) SELECT ?,?,?,?,? WHERE ${guard()} ON CONFLICT(household_id,profile_id,size) DO UPDATE SET rating=excluded.rating,games=excluded.games`).bind(ctx.hh,r.id,state.size,r.rating,r.games,ctx.hh,token));}return queries;});
- if(!ok)return conflict(env,request);return json({...await publicContext(env,await load(env,request)),...(aiError?{ai_error:aiError}:{})});
+ if(!ok)return conflict(env,request);return json({...await publicContext(env,await load(env,request),ctx),...(aiError?{ai_error:aiError}:{})});
 }
 async function llmSettings(env){const row=await env.DB.prepare('SELECT * FROM llm_settings WHERE household_id=?').bind(household(env)).first();const settings=parse(row?.settings_json,{base_url:'',model:'',enabled:false});return {...settings,encrypted_key:row?.encrypted_key||null,has_api_key:!!row?.encrypted_key};}
 function safeSettings(s){return {base_url:s.base_url||'',model:s.model||'',enabled:!!s.enabled,has_api_key:!!s.encrypted_key};}

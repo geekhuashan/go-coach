@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261205-human-2",
-  "sha256": "3ee3f123913052926ed230c7456c2ad32a7948df82f92ef661bde73d89432071"
+  "v": "20261212-coach-2",
+  "sha256": "f4088883d95a6a8233306c2b276a57ff2e8f55b79ae6d003cf8483a936224d34"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261205-duel-3",
-  "sha256": "ae4be7eff3f8e7b17c618a6a75b886a63959cbb33b08b9650bbc9503ff16c239"
+  "v": "20261212-coach-2",
+  "sha256": "533ec0e115c3cb183d41b1fb9856ddd44ef5c973ee7a53e2e65c29c1eb4c29ba"
  }
 }
