@@ -203,6 +203,9 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
 .chapter-question-panel .chapter-question-grid{max-height:none;overflow:visible;margin-top:8px;padding:6px 4px}
 #chapter-question-panel{margin:auto;inset:0;width:min(560px,95vw);max-width:95vw;height:fit-content;max-height:90vh;max-height:90dvh;padding:0 18px 18px;border:0;border-radius:20px;background:#fffcf4;color:#243c34;overflow:auto;overscroll-behavior:contain}
 #chapter-question-panel .drawer-heading{position:sticky;top:0;z-index:2;background:#fffcf4;margin:0;padding:12px 0}
+html[data-native-game] .app-drawer>.drawer-heading,
+html[data-native-game] #chapter-question-panel>.drawer-heading{padding-right:calc(56px + env(safe-area-inset-right,0px))}
+html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #picker-title{font-size:21px;outline:none}
 .picker-path{display:grid;gap:6px}
 .picker-path button,#chapter-question-panel .chapter-chip,#chapter-question-panel #chapter-book-tabs button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;white-space:normal;text-align:left;font-size:16px;min-height:50px;padding:10px 14px;border-radius:12px;border:1px solid #deddd0;color:#344e42;background:#fff}
