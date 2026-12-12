@@ -1,6 +1,6 @@
 import builtins from './builtin-lessons.json' with {type:'json'};
 import {availableLesson} from './curriculum.mjs';
-import {studyPath} from './study-path.mjs';
+import {bookLabels,studyPath} from './study-path.mjs';
 
 export const builtinLessons=builtins.map(l=>({...l,legacy:['escape','capture','connect'].includes(l.id)}));
 const builtinById=new Map(builtinLessons.map(l=>[l.id,l]));
@@ -10,7 +10,7 @@ const rows=async stmt=>(await stmt.all()).results||[];
 const missingSchema=error=>/no such table|does not exist/i.test(error?.message||'');
 const version=row=>row?`${row.epoch}:${row.revision}`:'empty:0';
 // Bump this presentation version if the bundled curriculum/curation changes.
-const formatVersion='catalog-study-v1';
+export const formatVersion='catalog-study-v2';
 export function catalogChanged(){return Object.assign(new Error('题库已更新，正在重新读取。'),{catalogChanged:true,status:503})}
 export async function catalogVersion(env,hh){
  try{const row=await env.DB.prepare('SELECT epoch,revision FROM catalog_versions WHERE household_id=?').bind(hh).first();return {token:formatVersion+':'+version(row),row};}
@@ -39,14 +39,14 @@ export async function loadCatalog(env,hh){
   if(previous?.version===current.token)return previous.catalog;
   // One statement binds every directory row to the generation it was read from.
   const entries=await rows(env.DB.prepare('SELECT v.epoch,v.revision,c.id,c.index_json FROM catalog_versions v LEFT JOIN lesson_catalog c ON c.household_id=v.household_id WHERE v.household_id=? ORDER BY c.id LIMIT 2048').bind(hh));
-  const token=formatVersion+':'+version(entries[0]),catalog=Object.freeze([...builtinLessons,...entries.filter(r=>r.id!==null).map(r=>JSON.parse(r.index_json))]);
+  const token=formatVersion+':'+version(entries[0]),catalog=Object.freeze([...builtinLessons,...entries.filter(r=>r.id!==null).map(r=>bookLabels(JSON.parse(r.index_json)))]);
   const details={version:token,catalog,full:new Map(),publicText:null};cache.set(hh,details);snapshotDetails.set(catalog,details);return catalog;
  }
  // Until the additive migration is installed, preserve the original exact-text
  // comparison, including same-length direct SQL edits without a family revision.
  const texts=(await rows(env.DB.prepare('SELECT lesson_json FROM lessons WHERE household_id=? ORDER BY id LIMIT 2048').bind(hh))).map(r=>r.lesson_json);
  if(previous?.texts&&texts.length===previous.texts.length&&texts.every((text,i)=>text===previous.texts[i]))return previous.catalog;
- const catalog=Object.freeze([...builtinLessons,...texts.map(text=>JSON.parse(text))]),details={version:null,texts,catalog,publicText:null};cache.set(hh,details);snapshotDetails.set(catalog,details);return catalog;
+ const catalog=Object.freeze([...builtinLessons,...texts.map(text=>bookLabels(JSON.parse(text)))]),details={version:null,texts,catalog,publicText:null};cache.set(hh,details);snapshotDetails.set(catalog,details);return catalog;
 }
 export function snapshotVersion(catalog){return snapshotDetails.get(catalog)?.version??null}
 // Growth needs real positions to avoid awarding rotated copies twice. Keep the
@@ -70,9 +70,9 @@ export async function fullLesson(env,hh,catalog,id){
  if(details.full.has(id)){const lesson=details.full.get(id);details.full.delete(id);details.full.set(id,lesson);return lesson;}
  const row=await env.DB.prepare('SELECT v.epoch,v.revision,l.lesson_json FROM catalog_versions v LEFT JOIN lessons l ON l.household_id=v.household_id AND l.id=? WHERE v.household_id=?').bind(id,hh).first();
  if(formatVersion+':'+version(row)!==details.version)throw catalogChanged();
- const lesson=row?.lesson_json?JSON.parse(row.lesson_json):null;if(lesson){details.full.set(id,lesson);if(details.full.size>32)details.full.delete(details.full.keys().next().value);}return lesson;
+ const lesson=row?.lesson_json?bookLabels(JSON.parse(row.lesson_json)):null;if(lesson){details.full.set(id,lesson);if(details.full.size>32)details.full.delete(details.full.keys().next().value);}return lesson;
 }
-export function lessonListItem(l){const out={};for(const k of ['id','title','prompt','hint','skill','difficulty','size','sequence','family_id','variant','source','concept','choices'])if(l[k]!==undefined)out[k]=l[k];if(l.objective?.kind==='choose_answer')out.interaction='choose_answer';const path=studyPath(l);if(path)out.study_path=path;return out}
+export function lessonListItem(l){const out={};for(const k of ['id','title','prompt','hint','skill','difficulty','size','sequence','family_id','variant','source','concept','choices'])if(l[k]!==undefined)out[k]=l[k];if(l.objective?.kind==='choose_answer')out.interaction='choose_answer';const path=studyPath(l);if(path)out.study_path=path;return bookLabels(out)}
 export async function publicCatalogText(env,hh,catalog){
  const details=snapshotDetails.get(catalog);if(details?.publicText!==null&&details?.publicText!==undefined)return details.publicText;
  let list;

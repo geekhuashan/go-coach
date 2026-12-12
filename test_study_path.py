@@ -19,6 +19,17 @@ def book(path_index, number, *, old=False, title=None, concept=None):
 
 
 class StudyPathTest(unittest.TestCase):
+    def test_smother_chapters_keep_original_numbers_and_ids(self):
+        for number, old, chapter in [(241,'问吃','闷吃'), (276,'问吃','闷吃'), (277,'制造问吃','制造闷吃'), (306,'制造问吃','制造闷吃')]:
+            lesson = book(0, number, concept=old)
+            lesson['title'] = f'{old} · 第{number}题'
+            visible = server.lesson_public(lesson)
+            self.assertEqual(visible['id'], lesson['id'])
+            self.assertEqual(visible['concept'], chapter)
+            self.assertEqual(visible['title'], f'{chapter} · 第{number}题')
+            self.assertEqual(study_path(lesson)['chapter'], chapter)
+            self.assertEqual(lesson['concept'], old)
+
     def setUp(self):
         self.base = curriculum.get_lesson('escape-1-1')
         self.first = [book(0,n) for n in (241,307,780)]

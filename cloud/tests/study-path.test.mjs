@@ -7,9 +7,27 @@ import {availableLesson,publicLesson,practice,recommend,learning} from '../curri
 import {lessonState,applyAction} from '../game.mjs';
 import worker from '../worker.mjs';
 import {makeSession} from '../auth.mjs';
+import {lessonListItem} from '../catalog.mjs';
 const builtin=JSON.parse(readFileSync(new URL('../builtin-lessons.json',import.meta.url)));
 const book=(rank,n,changes={})=>({id:`synthetic-book-${rank}-${n}`,title:`合成题${n}`,prompt:'请选择一个答案。',hint:'观察棋形。',size:9,skill:'tsumego',difficulty:n%2?5:1,to_play:1,sequence:false,stones:[{x:3,y:3,color:1}],marks:[],choices:[{id:'0',label:'0'},{id:'1',label:'1'}],objective:{kind:'choose_answer',answer:'0'},source:{kind:'book',title:STUDY_PATHS[rank-1].title,usage:'household_private',answer_verified:true,problem:`第${n}题`,page:'1'},...changes});
 const ctx=(catalog,completed=[],extra={})=>({catalog,completed,evidence:[],helped:[],recent:[],learning:learning(catalog,[]),runs:{_practice_mode:'sequential'},profileId:'parent',profiles:[{id:'parent',name:'合成测试'}],...extra});
+test('old imported labels are corrected in place in the directory and saved game views only for the affected book',()=>{
+ for(let number=241;number<=306;number++){
+  const old=number<277?'问吃':'制造问吃',chapter=number<277?'闷吃':'制造闷吃';
+  const lesson=book(1,number,{title:`${old} · 第${number}题`,concept:old}),before=structuredClone(lesson);
+  for(const visible of [lessonListItem(lesson),publicLesson(lesson)]){
+   assert.equal(visible.concept,chapter);
+   assert.equal(visible.title,`${chapter} · 第${number}题`);
+   assert.equal(visible.id,lesson.id);
+   assert.equal(visible.study_path.chapter,chapter);
+   assert.equal(visible.study_path.chapter_rank,number<277?241:277);
+  }
+  assert.equal(studyPath(book(1,number))?.chapter,chapter);
+  assert.deepEqual(lesson,before);
+ }
+ assert.equal(studyPath(book(2,241,{concept:'问吃'})).chapter,'问吃');
+ assert.equal(studyPath(book(1,307)).chapter,'枷吃');
+});
 test('three canonical books merge punctuation aliases without changing source or IDs',()=>{
  for(let rank=1;rank<=3;rank++)for(const title of [STUDY_PATHS[rank-1].title,STUDY_PATHS[rank-1].title.replace('（',' ').replace('）',''),STUDY_PATHS[rank-1].title.replace('（',' ( ').replace('）',' ) ')]){
   const l=book(rank,265),before=structuredClone(l);l.source.title=title;before.source.title=title;

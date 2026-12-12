@@ -15,7 +15,7 @@ from go_rules import group, key, play
 import curriculum
 from free_play import scoring_requested, score_position, score_with_dead, verify_score, free_play_for
 from teacher_replay import refresh_teacher_record
-from study_path import study_path, study_progress
+from study_path import book_labels, study_path, study_progress
 
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get('GO_COACH_DATA_DIR',str(ROOT / '.local')))
@@ -28,6 +28,7 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 def lesson_public(lesson):
+    lesson = book_labels(lesson)
     out={k:copy.deepcopy(v) for k,v in lesson.items() if k not in ('objective','answer','solutions','solution','tree','study_path')}
     path=study_path(lesson)
     if path: out['study_path']=path

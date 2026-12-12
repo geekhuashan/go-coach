@@ -56,7 +56,7 @@ test('grid shows actual question numbers, the chapter position, the active quest
  c.state.lesson=d;c.renderChapterNavigation();assert.equal(e('chapter-next').disabled,true);assert.equal(e('chapter-previous').disabled,false);
 });
 test('the panel browses later chapters and other books before choosing, with progress per chapter',()=>{
- const items=[lesson(1,'真眼假眼','life'),lesson(2,'真眼假眼','life'),lesson(43,'做眼','life'),lesson(44,'做眼','life'),lesson(73,'破眼','life'),lesson(241,'问吃','tesuji'),lesson(242,'问吃','tesuji'),lesson(277,'制造问吃','tesuji')];
+ const items=[lesson(1,'真眼假眼','life'),lesson(2,'真眼假眼','life'),lesson(43,'做眼','life'),lesson(44,'做眼','life'),lesson(73,'破眼','life'),lesson(241,'闷吃','tesuji'),lesson(242,'闷吃','tesuji'),lesson(277,'制造闷吃','tesuji')];
  items.forEach((l,i)=>{l.study_path.chapter_rank=l.study_path.number;l.study_path.title=l.study_path.id==='life'?'死活专项训练（从入门到10级）':'手筋专项训练（从入门到10级）';l.study_path.rank=l.study_path.id==='life'?3:1;});
  const {c,calls,e}=client(items);c.state.lesson=items[1];c.state.completed_lesson_ids=[items[0].id,items[2].id,items[5].id,items[6].id];
  c.renderChapterNavigation();c.toggleChapterQuestions();
@@ -70,13 +70,13 @@ test('the panel browses later chapters and other books before choosing, with pro
  e('chapter-question-grid').children[1].onclick();assert.deepEqual(calls,[{type:'lesson',id:items[3].id}]);assert.equal(c.chapterNavigationOpen,false);
  c.toggleChapterQuestions();e('chapter-book-tabs').children[0].onclick();
  assert.ok(!e('chapter-list').hidden&&e('chapter-book-tabs').hidden&&e('picker-questions').hidden);
- assert.deepEqual(chipNames(e),['问吃','制造问吃']);assert.deepEqual(texts(e('chapter-question-grid').children),['277'],'another book opens at its first unfinished chapter');
+ assert.deepEqual(chipNames(e),['闷吃','制造闷吃']);assert.deepEqual(texts(e('chapter-question-grid').children),['277'],'another book opens at its first unfinished chapter');
  assert.equal(e('chapter-list').children[0].classList.contains('is-done'),true);
 });
 test('supplementary chapters sit under their own label and are numbered inside the chapter',()=>{
- const main=lesson(241,'问吃','book-a'),s1=lesson(9,'配套','book-a',{id:'escape-1-9'}),s2=lesson(9,'配套','book-a',{id:'escape-2-9'});for(const s of [s1,s2]){s.study_path={...s.study_path,role:'supplement',chapter:'数气与救棋',chapter_rank:10};}
+ const main=lesson(241,'闷吃','book-a'),s1=lesson(9,'配套','book-a',{id:'escape-1-9'}),s2=lesson(9,'配套','book-a',{id:'escape-2-9'});for(const s of [s1,s2]){s.study_path={...s.study_path,role:'supplement',chapter:'数气与救棋',chapter_rank:10};}
  const {c,e}=client([main,s1,s2]);c.renderChapterNavigation();c.toggleChapterQuestions();
- const nodes=e('chapter-list').children;assert.deepEqual(nodes.map(n=>n.textContent||n.children[0]?.textContent),['问吃','配套巩固','数气与救棋']);
+ const nodes=e('chapter-list').children;assert.deepEqual(nodes.map(n=>n.textContent||n.children[0]?.textContent),['闷吃','配套巩固','数气与救棋']);
  nodes[2].onclick();assert.deepEqual(texts(e('chapter-question-grid').children),['1','2']);assert.equal(e('chapter-browse-title').textContent,'2 题 · 做对 0 / 2');
 });
 test('catalog cache survives renders and invalidates on replacement including updated metadata',()=>{
@@ -93,7 +93,7 @@ test('free games hide and reset quick navigation; switching chapters collapses t
  c.toggleChapterQuestions();c.state.mode='human-ai';c.renderChapterNavigation();assert.equal(e('chapter-navigation').hidden,true);assert.equal(e('chapter-question-grid').children.length,0);assert.equal(c.chapterGridItems,null);assert.equal(c.chapterNavigationKey,null);assert.equal(c.chapterBrowseKey,null);
 });
 test('library and board share the same question picker, including return to current and demo protection',()=>{
- const items=[lesson(1,'真眼假眼','life'),lesson(2,'真眼假眼','life'),lesson(43,'做眼','life'),lesson(44,'做眼','life'),lesson(241,'问吃','tesuji')];
+ const items=[lesson(1,'真眼假眼','life'),lesson(2,'真眼假眼','life'),lesson(43,'做眼','life'),lesson(44,'做眼','life'),lesson(241,'闷吃','tesuji')];
  items.forEach(l=>{l.study_path.chapter_rank=l.study_path.number;l.study_path.title=l.study_path.id==='life'?'死活专项训练（从入门到10级）':'手筋专项训练（从入门到10级）';l.study_path.rank=l.study_path.id==='life'?3:1;});
  const {c,calls,views,e}=client(items);c.state.lesson=items[1];c.state.completed_lesson_ids=[items[0].id];c.renderLibrary();
  const books=e('library-books').children;assert.deepEqual(books.map(b=>b.children[0].textContent),['手筋 · 入门到10级','死活 · 入门到10级']);
@@ -105,11 +105,11 @@ test('library and board share the same question picker, including return to curr
  start.onclick();assert.deepEqual(views,['board']);assert.equal(calls.length,0);
  rows[1].children[0].onclick();assert.equal(e('picker-chapter-name').textContent,'做眼');
  grid.children[1].onclick();assert.deepEqual(calls,[{type:'lesson',id:items[3].id}]);
- books[0].onclick();assert.deepEqual(e('library-chapters').children.map(r=>r.children[0].children[0].textContent),['问吃']);
+ books[0].onclick();assert.deepEqual(e('library-chapters').children.map(r=>r.children[0].children[0].textContent),['闷吃']);
  c.state.demo_active=true;c.renderLibrary();assert.equal(calls.length,1);assert.equal(e('library-chapters').children[0].children[0].disabled,true);
 });
 test('library keeps supplements optional and skips rebuilding when nothing changed',()=>{
- const main=lesson(241,'问吃','beginner-tesuji'),s=lesson(9,'配套','beginner-tesuji',{id:'escape-1-9'});s.study_path={...s.study_path,role:'supplement',chapter:'数气与救棋',chapter_rank:10};
+ const main=lesson(241,'闷吃','beginner-tesuji'),s=lesson(9,'配套','beginner-tesuji',{id:'escape-1-9'});s.study_path={...s.study_path,role:'supplement',chapter:'数气与救棋',chapter_rank:10};
  const {c,e}=client([main,s]);c.renderLibrary();assert.equal(e('library-supplements').hidden,false);assert.equal(e('library-supplement-count').textContent,'1 组');
  assert.equal(e('library-chapters').children.length,1);assert.equal(e('library-supplement-chapters').children.length,1);assert.match(e('book-study-note').textContent,/当前已收录第241–241题，前240题尚未入库/);
  const before=e('library-chapters').children;c.renderLibrary();assert.equal(e('library-chapters').children,before);

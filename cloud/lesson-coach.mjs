@@ -1,9 +1,10 @@
 import {coord,group,key,neighbors,play} from './rules.mjs';
 import {teacherReplay} from './teacher-replay.mjs';
+import {bookLabels} from './study-path.mjs';
 
 const name=color=>color===1?'黑':'白';
 const sameMove=(left,right)=>left&&right&&left.color===right.color&&left.x===right.x&&left.y===right.y;
-const isGate=lesson=>['问吃','制造问吃','门吃','制造门吃','关门吃','gate'].includes(lesson.study_path?.role==='main'?lesson.study_path.chapter:lesson.concept);
+const isGate=lesson=>['闷吃','制造闷吃','门吃','制造门吃','关门吃','gate'].includes(lesson.study_path?.role==='main'?lesson.study_path.chapter:bookLabels(lesson).concept);
 
 function highlight(block){
  return [
@@ -158,8 +159,8 @@ export function lessonCoach(state,explanation){
     const next=reference.steps[moves.length],enemy=name(3-move.color);
     const count=group(after,...target).liberties.length;
     if(!next)text=expected.text;
-    else if(count===1&&group(next.board,...target).liberties.length===1)text=`你把${enemy}棋赶进了门。它往外跑一步，还是只剩一口气，再堵住就能提走！`;
-    else text=`圈里的${enemy}棋还有${count}口气。门还没关严，跟我看看怎么继续追。`;
+    else if(count===1&&group(next.board,...target).liberties.length===1)text=`你把${enemy}棋闷住了。它往外跑一步，还是只剩一口气，再堵住就能提走！`;
+    else text=`圈里的${enemy}棋还有${count}口气。跟我看看怎么继续追。`;
     const contrast=reverseGate(before,move,target,state.history.map(item=>key(item.board)));
     if(contrast)replay.examples.push(contrast);
    }

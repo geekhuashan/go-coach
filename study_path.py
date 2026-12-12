@@ -7,7 +7,7 @@ STUDY_PATHS = (
     {'id': 'beginner-life', 'title': '死活专项训练（从入门到10级）', 'rank': 3},
 )
 CHAPTERS = {
-    'beginner-tesuji': [('问吃',241),('制造问吃',277),('枷吃',307),('制造枷吃',367),('逃子',385),('杀棋',409),('倒扑',469),('制造倒扑',499),('接不归',505),('倒扑和接不归',541),('滚打包收',619),('吃一线子',625),('吃二线子',655),('吃三线子',667),('反击错着',709),('综合运用',763)],
+    'beginner-tesuji': [('闷吃',241),('制造闷吃',277),('枷吃',307),('制造枷吃',367),('逃子',385),('杀棋',409),('倒扑',469),('制造倒扑',499),('接不归',505),('倒扑和接不归',541),('滚打包收',619),('吃一线子',625),('吃二线子',655),('吃三线子',667),('反击错着',709),('综合运用',763)],
     'intermediate-tesuji': [('二气杀二气',1),('二气杀多气',31),('三气杀三气',55),('有眼杀无眼',187),('实战常形',253),('综合运用',265),('滚打包收',319),('金鸡独立',427),('老鼠偷油',481),('大头鬼',505),('倒脱靴',535),('摆脱对杀',541),('二气的对杀',559),('延气对杀',565),('连接',613),('分断',667),('靠单',697),('宽征',715)],
     'beginner-life': [('真眼假眼',1),('做眼',43),('破眼',73),('判断真眼假眼（一至十）',115),('判断真眼假眼（十一至十二）',175),('判断真眼假眼（十三）',187),('做完整眼',193),('三格眼位',217),('四格眼位',265),('五格六格眼位',295),('直四曲四',313),('做眼综合运用',337),('胀死牛',403),('扩大眼位',433),('占据要点',451),('综合测试',469),('判断活棋死棋',499)],
 }
@@ -25,6 +25,15 @@ def study_problem_number(lesson):
     return int(digits[-1]) if digits else 0
 
 
+def book_labels(lesson):
+    source = lesson.get('source') or {}
+    if source.get('kind') != 'book' or _normalized_title(source.get('title')) != _normalized_title(STUDY_PATHS[0]['title']):
+        return lesson
+    if not 241 <= study_problem_number(lesson) <= 306:
+        return lesson
+    return {**lesson, **{field: lesson[field].replace('问吃', '闷吃') for field in ('title', 'concept') if lesson.get(field)}}
+
+
 def study_path(lesson):
     if not lesson:
         return None
@@ -32,7 +41,7 @@ def study_path(lesson):
     number = study_problem_number(lesson)
     path = next((p for p in STUDY_PATHS if _normalized_title(p['title']) == _normalized_title(source.get('title'))), None) if source.get('kind') == 'book' else None
     if path:
-        chapter = lesson.get('concept') or next((title for title,start in reversed(CHAPTERS[path['id']]) if number >= start), '练习')
+        chapter = book_labels(lesson).get('concept') or next((title for title,start in reversed(CHAPTERS[path['id']]) if number >= start), '练习')
         rank = next((start for title,start in CHAPTERS[path['id']] if title == chapter), number)
         return dict(path, role='main', chapter=chapter, chapter_rank=rank, number=number)
     identity = lesson.get('id') or ''

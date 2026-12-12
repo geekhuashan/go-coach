@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from copy import deepcopy
 from go_rules import group
-from study_path import study_path, study_scope
+from study_path import book_labels, study_path, study_scope
 
 SKILLS = {'escape': '救棋与数气', 'capture': '打吃与提子', 'connect': '连接棋块', 'cut': '阻断直接连接', 'tsumego': '死活与手筋'}
 
@@ -82,6 +82,7 @@ def _validate_new_lessons(lessons):
 
 def _commit_lessons(lessons):
     for lesson in lessons:
+        lesson = book_labels(lesson)
         _CATALOG.append(lesson)
         _BY_ID[lesson['id']] = lesson
 

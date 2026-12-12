@@ -9,7 +9,7 @@ import {group,key,play} from '../rules.mjs';
 function gate(color=1){
  const stones=[[4,3],[4,5],[5,3],[5,5]].map(([x,y])=>({x,y,color}));
  stones.push({x:4,y:4,color:3-color});
- return {id:'practice-gate',concept:'问吃',size:9,sequence:true,to_play:color,stones,
+ return {id:'practice-gate',concept:'闷吃',size:9,sequence:true,to_play:color,stones,
   objective:{kind:'authored_solution'},tree:{children:[{move:[3,4],correct:true,children:[]}]}};
 }
 function explanation(color=1){
@@ -37,7 +37,7 @@ test('gate replay follows legal replies, with a separate reverse-direction compa
   const state=applyAction(start,{type:'play',x:3,y:4},{}).state,saved=structuredClone(state);
   const coach=lessonCoach(state,notes);
   assert.deepEqual(state,saved);
-  assert.match(coach.text,color===1?/白棋赶进/:/黑棋赶进/);
+  assert.match(coach.text,color===1?/白棋闷住/:/黑棋闷住/);
   assert.equal(coach.marks.filter(mark=>mark.label==='气').length,1);
   const {steps,examples}=coach.replay;
   assert.equal(steps.length,3);
@@ -74,10 +74,14 @@ test('during a multi-move problem only the played moves are visible, with no fut
 test('the small animated shape has two legal variations, one capture and one escape',()=>{
  const source=readFileSync(new URL('../../static/app.js',import.meta.url),'utf8');
  const code=['localInspection','gateSample'].map(name=>source.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`,'m'))[0]).join('\n');
- const replay=vm.runInNewContext(code+'\ngateSample()');
- verifyLine(replay);verifyLine(replay.examples[0]);
- assert.equal(replay.steps.at(-1).board[3][3],0);
- assert.equal(group(replay.examples[0].steps.at(-1).board,3,3).liberties.length,3);
+ for(const [shape,title,liberties] of [['gate','关门吃',3],['smother','闷吃',3],['make_smother','制造闷吃',2]]){
+  const replay=vm.runInNewContext(code+`\ngateSample('${shape}')`);
+  verifyLine(replay);verifyLine(replay.examples[0]);
+  assert.equal(replay.title,`小棋形 · ${title}`);
+  assert.equal(replay.steps.length,shape==='make_smother'?6:4);
+  assert.equal(replay.steps.at(-1).board[3][3],0);
+  assert.equal(group(replay.examples[0].steps.at(-1).board,3,3).liberties.length,liberties);
+ }
 });
 test('choice feedback uses the checked answer and does not invent moves',()=>{
  const lesson={id:'choice',size:9,stones:[{x:4,y:4,color:1}],choices:[{id:'yes',label:'有气'},{id:'no',label:'没气'}],objective:{kind:'choose_answer',answer:'yes'}};

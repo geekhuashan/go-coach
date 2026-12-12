@@ -214,7 +214,11 @@ function renderLearning(){
  const skillName=(learning.skills||[]).find(s=>s.id===recommendation?.skill)?.name||recommendation?.skill||'';
  if($('recommendation-reason'))$('recommendation-reason').textContent=recommendation?`${skillName} · 难度 ${recommendation.difficulty}\n${recommendation.reason}`:'做一道题后，推荐会随你的练习记录调整。';
  $('history-title').textContent=`${profile.name}的最近练习`;
- const attempts=(state.recent_attempts||[]).slice(0,10);
+ const attempts=(state.recent_attempts||[]).slice(0,10).map(attempt=>{
+  if(!attempt.title?.includes('问吃'))return attempt;
+  const current=lessons.find(lesson=>lesson.id===attempt.lesson_id);
+  return current?.title?.includes('闷吃')?{...attempt,title:current.title}:attempt;
+ });
  $('attempts').replaceChildren(...(attempts.length?attempts.map(a=>{const li=textEl('li');const date=new Date(a.created_at);const when=Number.isNaN(date.getTime())?'':date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});li.append(textEl('strong',a.title),textEl('span',`${a.correct?'答对了':'再练一练'} · ${a.assisted?'提示后作答':a.attempt_no>1?'再次尝试':'独立作答'}`,a.correct?'history-success':'history-retry'),textEl('small',`${when} · 难度 ${a.difficulty}`));return li}):[textEl('li','第一道题完成后，记录会出现在这里。','empty-history')]));
  const a=state.match?.mode==='human_ai'||state.lesson_playout?(state.last_human_assessment||state.assessment):state.assessment, isResult=!!a&&!state.demo_active;
  const lesson=state.mode==='lesson';
@@ -1298,8 +1302,9 @@ const videoTopicNames={liberties:'气与提子',capture:'吃子技巧',escape:'�
 Object.assign(videoTopicNames,{capture_race:'攻杀与对杀',eye_vs_no_eye:'有眼杀无眼',extend_liberties:'延气',squeeze:'滚打包收',golden_rooster:'金鸡独立',rat_steals_oil:'老鼠偷油',big_head_ghost:'大头鬼',under_the_stones:'倒脱靴'});
 Object.assign(videoTopicNames,{make_eyes:'做眼',destroy_eyes:'破眼',enlarge_eyes:'扩大眼位',vital_point:'占据要点',three_space_eyes:'三格眼位',four_space_eyes:'四格眼位',straight_bent_four:'直四曲四',five_six_space_eyes:'五格六格眼位',swell_kill:'胀死牛',loose_ladder:'宽征（缓征）',kaodan:'靠单',second_line:'吃二线子',third_line:'吃三线子',make_net:'制造枷吃',make_snapback:'制造倒扑',counter_mistake:'反击错着'});
 // Every chapter of the three books is listed. An empty list marks a mixed chapter without a dedicated video.
+Object.assign(videoTopicNames,{smother:'闷吃',make_smother:'制造闷吃'});
 const chapterVideoConcepts={
- '问吃':['gate'],'制造问吃':['gate'],'门吃':['gate'],'关门吃':['gate'],'制造门吃':['gate'],'打吃':['atari'],'叫吃':['atari'],'枷吃':['net'],'制造枷吃':['make_net','net'],'逃子':['escape'],'杀棋':['liberties','atari'],'倒扑':['snapback'],'制造倒扑':['make_snapback','snapback'],'接不归':['connection_trap'],'倒扑和接不归':['snapback','connection_trap'],'滚打包收':['squeeze'],'吃一线子':['edge_chase'],'吃二线子':['second_line','edge_chase'],'吃三线子':['third_line'],'反击错着':['counter_mistake'],'综合运用':[],
+ '闷吃':['smother'],'制造闷吃':['make_smother'],'门吃':['gate'],'关门吃':['gate'],'制造门吃':['gate'],'打吃':['atari'],'叫吃':['atari'],'枷吃':['net'],'制造枷吃':['make_net','net'],'逃子':['escape'],'杀棋':['liberties','atari'],'倒扑':['snapback'],'制造倒扑':['make_snapback','snapback'],'接不归':['connection_trap'],'倒扑和接不归':['snapback','connection_trap'],'滚打包收':['squeeze'],'吃一线子':['edge_chase'],'吃二线子':['second_line','edge_chase'],'吃三线子':['third_line'],'反击错着':['counter_mistake'],'综合运用':[],
  '二气杀二气':['capture_race'],'二气杀多气':['capture_race','extend_liberties'],'三气杀三气':['capture_race'],'有眼杀无眼':['eye_vs_no_eye'],'实战常形':['capture_race','life_shapes'],'金鸡独立':['golden_rooster'],'老鼠偷油':['rat_steals_oil'],'大头鬼':['big_head_ghost'],'倒脱靴':['under_the_stones'],'摆脱对杀':['capture_race'],'二气的对杀':['capture_race'],'延气对杀':['extend_liberties','capture_race'],'连接':['connection','connect'],'分断':['cutting','cut'],'靠单':['kaodan'],'宽征':['loose_ladder'],
  '真眼假眼':['eyes'],'做眼':['make_eyes'],'破眼':['destroy_eyes'],'判断真眼假眼（一至十）':['eyes'],'判断真眼假眼（十一至十二）':['eyes'],'判断真眼假眼（十三）':['eyes'],'做完整眼':['make_eyes','eyes'],'三格眼位':['three_space_eyes'],'四格眼位':['four_space_eyes'],'五格六格眼位':['five_six_space_eyes'],'直四曲四':['straight_bent_four','four_space_eyes'],'做眼综合运用':['make_eyes','eyes'],'胀死牛':['swell_kill'],'扩大眼位':['enlarge_eyes'],'占据要点':['vital_point'],'综合测试':['eyes','life_shapes'],'判断活棋死棋':['eyes','life_shapes'],
 };
@@ -1325,7 +1330,7 @@ async function checkTeachingPlayback(url,epoch){
   const response=await fetch(url,{method:'HEAD',credentials:'same-origin',cache:'no-store',signal:controller.signal});
   if(epoch!==teachingPlaybackEpoch)return false;
   if(response.status===401){teachingVideoAuthExpired();return false;}
-  if(!response.ok){$('video-player-status').textContent=response.status===404?'这段视频暂时不可用，可以查看原网页。':'视频暂时无法加载，请稍后重试或查看原网页。';$('video-player-retry').hidden=false;return false;}
+  if(!response.ok){$('video-player-status').textContent=teachingPlayback?.original?'视频暂时无法加载，请重试或返回棋盘看小棋形。':response.status===404?'这段视频暂时不可用，可以查看原网页。':'视频暂时无法加载，请稍后重试或查看原网页。';$('video-player-retry').hidden=false;return false;}
   return true;
  }catch(error){if(epoch===teachingPlaybackEpoch&&error.name!=='AbortError'){$('video-player-status').textContent='视频暂时无法连接，请检查网络后重试。';$('video-player-retry').hidden=false;}return false;}
  finally{if(teachingPlaybackRequest===controller)teachingPlaybackRequest=null;}
@@ -1334,7 +1339,10 @@ async function openTeachingVideo(video){
  const url=teachingPlaybackUrl(video);if(!url||!authenticated)return;
  stopTeachingPlayback();teachingPlayback=video;const epoch=teachingPlaybackEpoch;
  $('video-player-title').textContent=video.title;$('video-player-author').textContent=video.author||'教学视频';
- $('video-original-link').href=video.url;$('video-player-status').textContent='正在准备视频…';
+ const source=$('video-original-link');
+ source.hidden=!video.url;
+ if(video.url)source.href=video.url;else source.removeAttribute('href');
+ $('video-player-status').textContent='正在准备视频…';
  if(!$('video-player-dialog').open)$('video-player-dialog').showModal();document.body.classList.add('drawer-open');
  if(await checkTeachingPlayback(url,epoch)){
   if(epoch!==teachingPlaybackEpoch||!$('video-player-dialog').open)return;
@@ -1349,7 +1357,7 @@ $('teaching-video').addEventListener('error',async()=>{
  if(!teachingPlayback||!$('teaching-video').hasAttribute('src'))return;
  const epoch=teachingPlaybackEpoch,url=teachingPlaybackUrl(teachingPlayback);
  if(await checkTeachingPlayback(url,epoch)){
-  $('video-player-status').textContent='这段视频暂时无法播放，请重试或查看原网页。';$('video-player-retry').hidden=false;
+  $('video-player-status').textContent=teachingPlayback?.original?'视频暂时无法播放，请重试或返回棋盘看小棋形。':'这段视频暂时无法播放，请重试或查看原网页。';$('video-player-retry').hidden=false;
  }
 });
 window.addEventListener('pagehide',stopTeachingPlayback);
@@ -1396,6 +1404,8 @@ function renderTeachingVideos(){
  renderVideoLibrary();
 }
 const shapePrompts={
+ smother:'闷吃，就是把对方逼到跑一步也长不出气的地方。先数一数，它能往哪儿跑？',
+ make_smother:'先找对方能跑出去的缺口。能不能先打吃别处，趁它应手时，再把这块棋闷住？',
  gate:'两颗棋子像门柱。堵住哪一边，能把对手赶进门里？',
  atari:'上下左右的空点叫气。把对方逼到只剩一口气，就叫打吃。',
  double_atari:'找两块都只剩两口气的棋。它们有没有共用的那口气？',
@@ -1437,52 +1447,66 @@ $('teacher-voice').onclick=()=>{
  speakTeacher($('board-teacher-tip').textContent);
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTeacherVoice();});
-function gateSample(){
+function gateSample(shape='gate'){
+ const prepare=shape==='make_smother',title=prepare?'制造闷吃':shape==='smother'?'闷吃':'关门吃';
  const size=7,initial=Array.from({length:size},()=>Array(size).fill(0));
  for(const [col,row] of [[3,2],[3,4],[4,2],[4,4]])initial[row][col]=1;
  initial[3][3]=2;
+ if(prepare){
+  initial[2][4]=0;
+  initial[1][3]=initial[1][5]=1;
+  initial[1][4]=2;
+ }
  function line(good){
   const board=initial.map(row=>row.slice()),steps=[];
-  function frame(text,move=null){
-   const block=localInspection(board,3,3);
+  function frame(text,move=null,col=3,row=3){
+   if(move)board[move.y][move.x]=move.color;
+   const block=localInspection(board,col,row);
    const marks=[...block.stones.map(point=>({...point,label:'△'})),...block.liberties.map(point=>({...point,label:'气'}))];
    steps.push({board:board.map(row=>row.slice()),marks,text,move,number:steps.length});
   }
-  frame('白棋有左右两口气。看看右边，上下两颗黑子就像门柱。你想堵哪边？');
+  if(prepare){
+   frame('今天学制造闷吃。中间的白棋往右跑，能和上面的白棋牵手吗？');
+   if(!good){
+    frame('先试试直接堵左边。',{color:1,x:2,y:3});
+    frame('白棋往右一跑，就有两口气，还能往上连。',{color:2,x:4,y:3});
+    return {initial_board:initial,steps};
+   }
+   frame('黑棋先堵住牵手的路。看，上面的白棋只剩一口气了！',{color:1,x:4,y:2},4,1);
+   frame('假如白棋往上逃，中间的白棋就少了帮手。',{color:2,x:4,y:0});
+  }else frame(`今天学${title}。白棋有左右两口气。你想堵哪边？`);
   const first=good?2:4,second=good?4:2;
-  board[3][first]=1;
-  frame(good?'黑棋堵住左边。白棋只剩一口气，只好往右边的门里钻。':'换个方向，黑棋堵住右边。白棋也只剩一口气，可左边很宽！',{color:1,x:first,y:3});
-  board[3][second]=2;
-  frame(good?'白棋往右跑。上下都有黑棋，数一数，还是只有一口气！':'白棋往左一跑，变成了三口气。都是打吃，方向不同，结果就不同。',{color:2,x:second,y:3});
+  frame(good?'黑棋堵住左边，白棋只剩右边一口气。':'黑棋堵住右边。左边很宽呀！',{color:1,x:first,y:3});
+  frame(good?'白棋往右跑，上下都有黑棋，还是只有一口气！':'白棋往左一跑，变成了三口气。这下抓不住它啦！',{color:2,x:second,y:3});
   if(good){
-   board[3][5]=1;board[3][3]=board[3][4]=0;
-   frame('黑棋关上最后的出口，两颗白子就被提掉了。这就是关门吃。',{color:1,x:5,y:3});
+   board[3][3]=board[3][4]=0;
+   frame(`填上最后一口气，两颗白子就被提掉了。这就是${title}。`,{color:1,x:5,y:3});
   }
   return {initial_board:initial,steps};
  }
- return {title:'小棋形 · 关门吃',label:'赶进门',sample:true,auto:true,size,...line(true),examples:[{title:'反过来试试',...line(false)}]};
+ return {title:`小棋形 · ${title}`,label:prepare?'先堵缺口':'堵左边',sample:true,auto:true,size,...line(true),examples:[{title:prepare?'直接打吃呢？':'堵右边呢？',...line(false)}]};
 }
 function renderBoardTeacher(chapter,clip){
  const box=$('board-teacher'),lesson=state?.lesson,coach=state?.lesson_coach;
- const shape=chapterVideoConcepts[chapter]?.[0]||chapter||lesson?.skill,gate=shape==='gate';
+ const shape=chapterVideoConcepts[chapter]?.[0]||chapter||lesson?.skill,gate=['gate','smother','make_smother'].includes(shape);
  const prompt=shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||shapePrompts[lesson?.skill];
  const result=state?.assessment?.correct;
  const tip=coach?.text||(state?.lesson_attempted?state.assessment?.why||state.assessment?.explanation:prompt);
  box.hidden=!lesson||state.mode!=='lesson'||!!sandbox||state.demo_active||(!tip&&!clip);
  if(box.hidden){$('board-teacher-tip').textContent='';stopTeacherVoice();return;}
  if(gate&&!state.demo_active&&/^[黑白]先，找出这道题的手筋。$/.test(lesson.prompt))$('board-prompt').hidden=true;
- const title=gate?'关门吃':videoTopicNames[shape]||chapter;
+ const title=videoTopicNames[shape]||chapter;
  const verdict=result===true?'为什么对':result===false?'再看一看':state.lesson_progress?.status==='unlisted'?'这步没收录，先不判错':title;
  $('board-teacher-name').textContent='小棋老师'+(verdict?' · '+verdict:'');
  $('board-teacher-tip').textContent=tip||'先看一段棋形讲解，再回来试试。';
  $('teacher-shape').hidden=!gate;
+ $('teacher-shape').onclick=gate?()=>openTeacherReplay({replay:gateSample(shape)}):null;
  $('teacher-compare').hidden=!coach?.replay?.steps?.length;
  $('teacher-compare').textContent=coach?.replay?.examples?.length?'对比下法':'看这一步';
  $('teacher-video').hidden=!clip;
- $('teacher-video').textContent=clip?.problems?'▶ 本题视频':gate?'▶ 门吃视频':'▶ 看视频';
+ $('teacher-video').textContent=clip?.problems?'▶ 本题视频':gate?`▶ ${title}视频`:'▶ 看视频';
  updateTeacherVoice();
 }
-$('teacher-shape').onclick=()=>openTeacherReplay({replay:gateSample()});
 $('teacher-compare').onclick=()=>openTeacherReplay({replay:{...state.lesson_coach?.replay,auto:true}});
 $('teacher-video').onclick=()=>{
  stopTeacherVoice();
@@ -1506,7 +1530,7 @@ function loadTeachingVideos(refresh=false){
  if(refresh&&Date.now()-teachingVideosCheckedAt>60000)teachingVideosPromise=null;
  if(!teachingVideosPromise){teachingVideosCheckedAt=Date.now();teachingVideosFailed=false;teachingVideosPromise=fetch('/teaching-videos.json',{credentials:'omit',cache:'no-store'}).then(response=>{if(!response.ok)throw new Error('video catalog');return response.json();}).then(data=>{
   const videos=Array.isArray(data)?data:data.videos;if(!Array.isArray(videos))throw new Error('video catalog');
-  teachingVideos=videos.filter(video=>{try{const url=new URL(video.url);return !!video.title&&url.protocol==='https:'&&!url.username&&!url.password;}catch{return false;}});
+  teachingVideos=videos.filter(video=>{if(video.original===true)return !!video.title&&!video.url&&!!teachingPlaybackUrl(video);try{const url=new URL(video.url);return !!video.title&&url.protocol==='https:'&&!url.username&&!url.password;}catch{return false;}});
  }).catch(()=>{teachingVideosFailed=true;}).finally(()=>{teachingVideosLoaded=true;if(authenticated)renderTeachingVideos();});}
  else renderTeachingVideos();
  return teachingVideosPromise;

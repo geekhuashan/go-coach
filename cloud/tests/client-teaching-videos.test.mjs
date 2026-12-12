@@ -15,8 +15,12 @@ const related=lesson=>Array.from(c.relatedTeachingVideos(lesson,videos),v=>v.id)
 const concepts=id=>videos.find(v=>v.id===id).concepts;
 const answers=(book,number)=>Array.from(c.problemTeachingVideos({study_path:{id:book,role:'main',number}},videos),v=>v.id);
 
-test('问吃 and 制造问吃 teach the gate shape even with a conflicting skill or concept',()=>{
- for(const chapter of ['问吃','制造问吃','门吃','关门吃']){
+test('闷吃 and 制造闷吃 have separate lessons and never fall back to 门吃 or 打吃',()=>{
+ for(const [chapter,id] of [['闷吃','smother-v1'],['制造闷吃','make-smother-v1']]){
+  assert.deepEqual(related({concept:'门吃',skill:'tsumego',study_path:{id:'beginner-tesuji',role:'main',chapter}}),[id]);
+  assert.deepEqual(related({concept:chapter}),[id]);
+ }
+ for(const chapter of ['门吃','关门吃']){
   for(const lesson of [{concept:chapter},{concept:'叫吃',study_path:{id:'beginner-tesuji',role:'main',chapter}}]){
    assert.deepEqual(related({...lesson,skill:'tsumego'}).sort(),['chen-10','gate','peiqi-7']);
   }
@@ -54,7 +58,9 @@ test('ties prefer different authors and lessons without a concept keep the skill
 test('catalog entries are unique and play only from the private video route',()=>{
  assert.equal(new Set(videos.map(v=>v.id)).size,videos.length);
  for(const v of videos){
-  assert.equal(v.playback_url,`/api/videos/${v.id}.mp4`);assert.match(v.url,/^https:\/\/www\.bilibili\.com\/video\/BV\w+\/(\?p=\d+)?$/);
+  assert.equal(v.playback_url,`/api/videos/${v.id}.mp4`);
+  if(v.original){assert.equal(v.url,undefined);assert.equal(v.author,'小棋老师');}
+  else assert.match(v.url,/^https:\/\/www\.bilibili\.com\/video\/BV\w+\/(\?p=\d+)?$/);
   if(v.problems){assert.ok(Object.hasOwn(chapters,v.book));assert.ok(v.problems[0]<=v.problems[1]);assert.deepEqual(v.concepts,[]);}else assert.ok(v.concepts.length>0);
  }
 });

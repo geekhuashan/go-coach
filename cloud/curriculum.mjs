@@ -1,6 +1,6 @@
 import curation from '../data/original-extra/curation.json' with {type:'json'};
 import {clone,group,play,key,boardFor,coord} from './rules.mjs';
-import {studyPath,studyScope} from './study-path.mjs';
+import {bookLabels,studyPath,studyScope} from './study-path.mjs';
 export const SKILLS={escape:'救棋与数气',capture:'打吃与提子',connect:'连接棋块',cut:'阻断直接连接',life:'死活与计算',tsumego:'死活与手筋'};
 // Only the original eight base families have interchangeable rotation variants.
 export function availableLesson(lesson){if(Object.hasOwn(curation.retired,lesson.id))return false;if(lesson.legacy||['escape','capture','connect'].includes(lesson.id))return false;const match=!lesson.sequence&&/^(escape|capture|connect|cut)-([12])-([1-8])$/.exec(lesson.id);return !match||Number(match[3])<=(match[2]==='1'?3:5);}
@@ -11,7 +11,7 @@ export function availableLessons(catalog){
  if(!Object.isFrozen(catalog))return catalog.filter(availableLesson);
  let available=availableCatalogs.get(catalog);if(!available){available=Object.freeze(catalog.filter(availableLesson));availableCatalogs.set(catalog,available);}return available;
 }
-export function publicLesson(lesson){const{objective,answer,solutions,solution,tree,study_path,...visible}=lesson,kind=objective?.kind,path=studyPath(lesson);return {...clone(visible),...(path?{study_path:path}:{}),...(kind==='select_stones'?{interaction:kind,selection_color:3-lesson.to_play}:kind==='choose_answer'?{interaction:kind}:{}),focus_bounds:focusBounds(lesson)};}
+export function publicLesson(lesson){const{objective,answer,solutions,solution,tree,study_path,...visible}=bookLabels(lesson),kind=objective?.kind,path=studyPath(lesson);return {...clone(visible),...(path?{study_path:path}:{}),...(kind==='select_stones'?{interaction:kind,selection_color:3-lesson.to_play}:kind==='choose_answer'?{interaction:kind}:{}),focus_bounds:focusBounds(lesson)};}
 export function validateLesson(value,{trustedAuthored=false}={}){
  const size=value?.size||9;if(![9,19].includes(size))throw new Error('题目棋盘需为9路或19路。');
  const fail=t=>{throw new Error('题目校验失败：'+t)};

@@ -1,5 +1,27 @@
 [
   {
+    "id": "smother-v1",
+    "title": "闷吃 · 堵哪边，白棋才跑不掉？",
+    "author": "小棋老师",
+    "original": true,
+    "duration_seconds": 44,
+    "skills": [],
+    "concepts": ["smother"],
+    "checked_at": "2026-12-12",
+    "playback_url": "/api/videos/smother-v1.mp4"
+  },
+  {
+    "id": "make-smother-v1",
+    "title": "制造闷吃 · 为什么要先堵住缺口？",
+    "author": "小棋老师",
+    "original": true,
+    "duration_seconds": 53,
+    "skills": [],
+    "concepts": ["make_smother"],
+    "checked_at": "2026-12-12",
+    "playback_url": "/api/videos/make-smother-v1.mp4"
+  },
+  {
     "id": "count-liberties",
     "title": "围棋入门 3. 数气",
     "url": "https://www.bilibili.com/video/BV18FmbYpE5D/",

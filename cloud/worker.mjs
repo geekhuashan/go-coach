@@ -1,7 +1,8 @@
 import {aiPairing,aiRatings,aiSettlement,aiLevels} from './ai-rating.mjs';
 import {videoResponse} from './video.mjs';
 import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
-import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog} from './catalog.mjs';
+import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog,formatVersion} from './catalog.mjs';
+import {bookLabels} from './study-path.mjs';
 import {growthFor} from './growth.mjs';
 import {freePlayFor,countArea,scoringRequested,scorePosition,scoreWithDead,verifyScore} from './free-play.mjs';
 import {clone,play,key,coord} from './rules.mjs';
@@ -46,6 +47,7 @@ async function loadOnce(env,request,forcedId=null){const hh=household(env),famil
  rows(env.DB.prepare("SELECT DISTINCT lesson_id FROM attempts WHERE household_id=? AND profile_id=? AND json_extract(record_json,'$.correct')=1").bind(hh,id))]);
  let state=parse(row.state_json);let matchRow=null;if(state.match_id){matchRow=await env.DB.prepare('SELECT * FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(hh,state.match_id,id,id).first();if(matchRow&&!state.demo_active)state=parse(matchRow.state_json);}normalizeStatePlayout(state);
  state.revision=family.revision;state.feedback=notes.map(n=>parse(n.record_json)).reverse();
+ if(state.lesson)state.lesson=bookLabels(state.lesson);
  const independent=evidence.map(a=>parse(a.record_json)),latest=recent.map(a=>parse(a.record_json));const stats=learning(catalog,independent,total.count),chosen=recommend(catalog,independent,stats,latest,state.lesson?.id,completedRows.map(r=>r.lesson_id));
  const recommended=chosen?await fullLesson(env,hh,catalog,chosen.id):null;stats.recommendation=recommended?{...publicLesson(recommended),reason:chosen.reason,adjustment:chosen.adjustment}:null;
  const helped=[...new Set([...parse(row.helped_json,[]),...markers.map(m=>m.lesson_id)])];if(state.lesson&&helped.includes(state.lesson.id))state.assisted=true;
@@ -143,7 +145,7 @@ async function publicContext(env,ctx,answered){const key=await contextKey(ctx.st
 }
 function guard(){return 'EXISTS(SELECT 1 FROM households WHERE id=? AND op_token=?)';}
 async function commit(env,ctx,build){const token=crypto.randomUUID(),expectedCatalog=snapshotVersion(ctx.catalog),statements=build(token);
- const catalogGuard=expectedCatalog?" AND COALESCE((SELECT 'catalog-study-v1:'||epoch||':'||revision FROM catalog_versions WHERE household_id=?),'catalog-study-v1:empty:0')=?":'';
+ const catalogGuard=expectedCatalog?` AND COALESCE((SELECT '${formatVersion}:'||epoch||':'||revision FROM catalog_versions WHERE household_id=?),'${formatVersion}:empty:0')=?`:'';
  const out=await env.DB.batch([env.DB.prepare('UPDATE households SET revision=revision+1,op_token=? WHERE id=? AND revision=?'+catalogGuard).bind(token,ctx.hh,ctx.revision,...(expectedCatalog?[ctx.hh,expectedCatalog]:[])),...statements]);return (out[0].meta?.changes||0)===1;}
 
 async function conflict(env,request){return json({error:'棋盘已在另一设备更新，请查看最新局面后重试。',state:await publicContext(env,await load(env,request))},409);}
