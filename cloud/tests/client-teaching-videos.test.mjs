@@ -16,9 +16,21 @@ const concepts=id=>videos.find(v=>v.id===id).concepts;
 const answers=(book,number)=>Array.from(c.problemTeachingVideos({study_path:{id:book,role:'main',number}},videos),v=>v.id);
 
 test('闷吃 and 制造闷吃 have separate lessons and never fall back to 门吃 or 打吃',()=>{
- for(const [chapter,id] of [['闷吃','smother-v1'],['制造闷吃','make-smother-v1']]){
-  assert.deepEqual(related({concept:'门吃',skill:'tsumego',study_path:{id:'beginner-tesuji',role:'main',chapter}}),[id]);
-  assert.deepEqual(related({concept:chapter}),[id]);
+ for(const [chapter,ids,bvid] of [
+  ['闷吃',['asan-smother','moon-smother-terms','smother-v1'],'BV1iv4y1P7FR'],
+  ['制造闷吃',['chen-make-smother','zhou-make-smother','make-smother-v1'],'BV1K7411E7j9']
+ ]){
+  const lesson={concept:'门吃',skill:'tsumego',study_path:{id:'beginner-tesuji',role:'main',chapter}};
+  assert.deepEqual(related(lesson),ids);
+  assert.deepEqual(related({concept:chapter}),ids);
+  const [main,extra,animation]=c.relatedTeachingVideos(lesson,[...videos].reverse());
+  assert.deepEqual([main.id,extra.id,animation.id],ids);
+  assert.equal(main.url,`https://www.bilibili.com/video/${bvid}/`);
+  assert.ok(main.title.includes(chapter)&&!main.supplement&&extra.supplement&&animation.original);
+  for(const video of [main,extra]){
+   assert.ok(video.teacher&&video.focus&&video.focus_seconds>0&&video.focus_seconds<video.duration_seconds);
+  }
+  assert.deepEqual(Array.from(c.relatedTeachingVideos(lesson,videos.filter(video=>!video.teacher)),video=>video.id),[animation.id]);
  }
  for(const chapter of ['门吃','关门吃']){
   for(const lesson of [{concept:chapter},{concept:'叫吃',study_path:{id:'beginner-tesuji',role:'main',chapter}}]){

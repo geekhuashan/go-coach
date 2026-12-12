@@ -1318,8 +1318,47 @@ function teachingPlaybackUrl(video){
 }
 function stopTeachingPlayback(){
  teachingPlaybackEpoch++;teachingPlaybackRequest?.abort();teachingPlaybackRequest=null;teachingPlayback=null;
- const player=$('teaching-video');player.pause();player.removeAttribute('src');player.load();
+ const player=$('teaching-video');player.onloadedmetadata=null;player.pause();player.removeAttribute('src');player.load();
+ player.classList.remove('portrait','board-zoom','upper-board');
+ $('video-lesson-tools')?.replaceChildren();
  $('video-player-retry').hidden=true;
+}
+function videoByline(video){
+ if(video.original)return '小棋老师 · 棋盘动画 · 合成配音';
+ if(!video.teacher)return video.author||'教学视频';
+ return `${video.supplement?'补充 · ':''}${video.teacher} · B站 ${video.author}`;
+}
+function renderVideoTools(video,epoch){
+ const player=$('teaching-video');
+ player.classList.toggle('portrait',!!video.portrait);
+ if(!video.teacher)return;
+ const tools=$('video-lesson-tools')||textEl('div');
+ if(!tools.id){tools.id='video-lesson-tools';player.after(tools);}
+ const seconds=video.focus_seconds;
+ const jump=textEl('button',`▶ 看重点 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`,'secondary');
+ jump.onclick=()=>{
+  const seek=()=>{player.onloadedmetadata=null;if(epoch===teachingPlaybackEpoch)player.currentTime=seconds;};
+  if(player.readyState)seek();else player.onloadedmetadata=seek;
+  player.play().catch(()=>{if(epoch===teachingPlaybackEpoch)$('video-player-status').textContent='请点播放器里的播放按钮。';});
+ };
+ tools.append(textEl('p',video.focus),jump);
+ if(video.board_position){
+  const zoom=textEl('button','放大棋盘','secondary');
+  zoom.setAttribute('aria-pressed','false');
+  player.classList.toggle('upper-board',video.board_position==='upper');
+  zoom.onclick=()=>{
+   const enlarged=player.classList.toggle('board-zoom');
+   zoom.setAttribute('aria-pressed',String(enlarged));
+   zoom.textContent=enlarged?'看全画面':'放大棋盘';
+  };
+  tools.append(zoom);
+ }
+ const other=teachingVideos.find(item=>item.teacher&&item.id!==video.id&&item.concepts.includes(video.concepts[0])&&teachingPlaybackUrl(item));
+ if(other){
+  const change=textEl('button',`${other.supplement?'补充':'主课'} · ${other.teacher}`,'secondary');
+  change.onclick=()=>openTeachingVideo(other);
+  tools.append(change);
+ }
 }
 function teachingVideoAuthExpired(){
  lockSession();$('login-status').textContent='视频播放需要重新登录，请输入家庭密码后再试。';
@@ -1338,7 +1377,7 @@ async function checkTeachingPlayback(url,epoch){
 async function openTeachingVideo(video){
  const url=teachingPlaybackUrl(video);if(!url||!authenticated)return;
  stopTeachingPlayback();teachingPlayback=video;const epoch=teachingPlaybackEpoch;
- $('video-player-title').textContent=video.title;$('video-player-author').textContent=video.author||'教学视频';
+ $('video-player-title').textContent=video.title;$('video-player-author').textContent=videoByline(video);
  const source=$('video-original-link');
  source.hidden=!video.url;
  if(video.url)source.href=video.url;else source.removeAttribute('href');
@@ -1346,7 +1385,8 @@ async function openTeachingVideo(video){
  if(!$('video-player-dialog').open)$('video-player-dialog').showModal();document.body.classList.add('drawer-open');
  if(await checkTeachingPlayback(url,epoch)){
   if(epoch!==teachingPlaybackEpoch||!$('video-player-dialog').open)return;
-  $('teaching-video').src=url;$('video-player-status').textContent='点击播放器的播放按钮开始观看。';
+  $('teaching-video').src=url;renderVideoTools(video,epoch);
+  $('video-player-status').textContent=video.teacher?'':'点击播放器的播放按钮开始观看。';
  }
 }
 $('video-player-retry').onclick=()=>{if(teachingPlayback)openTeachingVideo(teachingPlayback);};
@@ -1367,7 +1407,9 @@ function videoItem(video){
  if(playback){
   const title=textEl('strong',video.title,'video-title'),play=textEl('button','▶ 在 App 内播放','video-play-button');
   play.setAttribute('aria-label',`在 App 内播放：${video.title}`);play.setAttribute('aria-haspopup','dialog');play.setAttribute('aria-controls','video-player-dialog');play.onclick=()=>openTeachingVideo(video);
-  li.append(title,textEl('small',`${Array.isArray(video.problems)?`本书第 ${video.problems[0]}–${video.problems[1]} 题讲解 · `:''}${video.author||'教学视频'} · ${duration}`),play);
+  li.append(title,textEl('small',`${Array.isArray(video.problems)?`本书第 ${video.problems[0]}–${video.problems[1]} 题讲解 · `:''}${videoByline(video)} · ${duration}`));
+  if(video.focus)li.append(textEl('small',video.focus));
+  li.append(play);
  }else{
   const link=textEl('a','到原作者页面观看 ↗','video-source-button');link.href=video.url;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';link.setAttribute('aria-label',`到原作者页面观看：${video.title}`);
   li.append(textEl('strong',video.title,'video-title'),textEl('small',`${video.author||'教学视频'} · ${duration}`),link);
@@ -1384,7 +1426,11 @@ function relatedTeachingVideos(lesson,videos){
  const topics=Object.hasOwn(chapterVideoConcepts,chapter)?[chapter]:[...videoTags(lesson?.concept),...videoTags(lesson?.concepts)];
  const concepts=new Set((topics.length?topics:lesson?.skill==='tsumego'?['life_shapes','eyes']:[]).flatMap(concept=>chapterVideoConcepts[concept]||[concept]));
  // A known concept must match: book problems all share the tsumego skill, so the skill alone is only a tie-breaker.
- const ranked=videos.filter(video=>!video.problems).map(video=>{const matched=videoTags(video.concepts).filter(c=>concepts.has(c)).length;return {video,matched,score:matched*3+(videoTags(video.skills).includes(lesson?.skill)?1:0)};}).filter(item=>topics.length||concepts.size?item.matched>0:item.score>0).sort((a,b)=>b.score-a.score);
+ const ranked=videos.filter(video=>!video.problems).map(video=>{
+  const matched=videoTags(video.concepts).filter(concept=>concepts.has(concept)).length;
+  const teacherBonus=matched&&video.teacher?(video.supplement?1:2):0;
+  return {video,matched,score:matched*6+(videoTags(video.skills).includes(lesson?.skill)?3:0)+teacherBonus};
+ }).filter(item=>topics.length||concepts.size?item.matched>0:item.score>0).sort((a,b)=>b.score-a.score);
  const related=[],authors=new Set();
  while(ranked.length&&related.length<3){
   // Diversity only breaks relevance ties; a lower score never displaces a higher one.
@@ -1504,7 +1550,7 @@ function renderBoardTeacher(chapter,clip){
  $('teacher-compare').hidden=!coach?.replay?.steps?.length;
  $('teacher-compare').textContent=coach?.replay?.examples?.length?'对比下法':'看这一步';
  $('teacher-video').hidden=!clip;
- $('teacher-video').textContent=clip?.problems?'▶ 本题视频':gate?`▶ ${title}视频`:'▶ 看视频';
+ $('teacher-video').textContent=clip?.problems?'▶ 本题视频':clip?.teacher?`▶ ${title}真人课`:gate?`▶ ${title}视频`:'▶ 看视频';
  updateTeacherVoice();
 }
 $('teacher-compare').onclick=()=>openTeacherReplay({replay:{...state.lesson_coach?.replay,auto:true}});

@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261212-coach-3",
-  "sha256": "ec97ff3d01402c1b475e95e2bd507b0844a461219abdfdd0fdb275b8c050ecd8"
+  "v": "20261212-bili-2",
+  "sha256": "8675c5df2088e4b2fc948ca2fe759675ae65fa9a9246db2fc9d1e7f8eccdd5c4"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261212-coach-4",
-  "sha256": "0ace7039c2d0162c59564f1bd42456aba8a0480e3a828078ba62c7565e63570d"
+  "v": "20261212-bili-2",
+  "sha256": "6c397cd9a530f01e5ba399fc3891984f0b8a0688fb3d9b22ace1ee52a6845a1d"
  }
 }
