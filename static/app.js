@@ -511,6 +511,10 @@ function renderPractice(){
  $('practice-mode').value=mode;$('practice-mode').disabled=!canNavigatePractice()||state.demo_active;
  const sequential=mode==='sequential',review=mode==='review',empty=(review&&p.review_count===0)||(sequential&&p.remaining===0)||(p.path_title==='三书主线'&&p.main_path_complete===true)||(!review&&p.study_path&&p.next_id===null);
  $('practice-progress').textContent=p.path_title==='基础闯关'?`基础闯关 · 做对 ${p.completed}/${p.total} 题`:sequential?`已通过 ${p.completed||0} / ${p.total||lessons.length} 关${p.current_index?' · 当前第 '+p.current_index+' 关':''}`:review?`待复习 ${p.review_count||0} 题`:'按教材主线和你的学习记录安排';
+ const progress=$('practice-progress');
+ const total=p.total||lessons.length;
+ if(total&&(sequential||p.path_title==='基础闯关'))progress.style.setProperty('--solved',`${Math.min(100,100*(p.completed||0)/total)}%`);
+ else progress.style.removeProperty('--solved');
  if($('next-practice-eyebrow'))$('next-practice-eyebrow').textContent=sequential?'顺序练习':review?'错题复习':'适合你的下一题';
  if($('recommendation-title')&&$('recommendation-reason')){
   if(sequential){$('recommendation-title').textContent=p.remaining===0?'这一轮已全部通过':`继续第 ${p.next_index||1} 关`;$('recommendation-reason').textContent=(p.book_title?[p.book_title,p.chapter].filter(Boolean).join(' · ')+(p.path_title==='自选拓展'?'。继续当前选做题集，不影响教材成绩。':'。按原书题号继续，完成后进入下一本教材。'):'按手筋入门到10级、手筋10级到5级、死活入门到10级的顺序练习。基础巩固和 Go Game Guru 可在题库选做。')+'看过解答再做对也能过关，但不增加独立答题积分。';}
@@ -950,7 +954,7 @@ function renderMatch(){
  $('pattern-return').hidden=!patternReturn||patternReturn.profileId!==state.profile?.id||state.mode!=='lesson';
  if($('next-practice'))$('next-practice').hidden=state.mode!=='lesson'||!!state.lesson_attempted;
  renderPlayLauncher();renderAiMatchmaking();
- const match=state.match,profiles=state.profiles||[];
+ const match=state.match,profiles=state.match_players||state.profiles||[];
  for(const [id,mode] of [['mode-lesson','lesson'],['mode-human-ai','human_ai'],['mode-two-player','two_player']]){$(id).classList.toggle('selected',selectedMode===mode);$(id).setAttribute('aria-pressed',String(selectedMode===mode))}
  $('practice-controls').hidden=selectedMode!=='lesson';
  $('match-form').hidden=selectedMode==='lesson';$('human-settings').hidden=selectedMode!=='human_ai';$('two-player-settings').hidden=selectedMode!=='two_player';
@@ -1090,7 +1094,7 @@ function renderMatchScore(){
  let next='';
  if(waiting){
   const other=match.black?.profile_id===state.profile?.id?match.white:match.black;
-  next=`请切换到${other?.name||'另一位棋手'}的档案，打开这局确认。`;
+  next=`请${other?.name||'另一位棋手'}用自己的学习档案打开这局确认。`;
  }
  renderScoreBreakdown($('match-score-detail'),proposal);
  if(next)$('match-score-detail').append(textEl('span',next,'score-detail-line'));
@@ -2034,4 +2038,5 @@ function lessonReplyAllowed(){if(state?.mode!=='lesson')return true;if(!state.le
 function playoutPaused(){return !!state&&state.mode==='lesson'&&!!state.lesson_playout&&!!state.computer_turn&&!state.demo_active&&!state.ended&&playoutOptIn!==playoutKey();}
 
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(entries=>{document.documentElement.style.setProperty('--play-launcher-height',`${Math.ceil(entries[0].target.getBoundingClientRect().height)+12}px`);}).observe(document.querySelector('.play-launcher'));
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(([entry])=>document.documentElement.style.setProperty('--tools-height',`${entry.target.offsetHeight}px`)).observe(document.querySelector('.play-tools'));
 $('match-settings').addEventListener('toggle',()=>{document.querySelector('.play-launcher').dataset.settingsOpen=String($('match-settings').open);});

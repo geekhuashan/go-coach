@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261213-navigation-1",
-  "sha256": "43cc542dc491d0944f679680ae07245cd36830998d6419229921b7dff197b803"
+  "v": "20261213-toolbar-1",
+  "sha256": "63137e2c3ee6728862652a3d89b955bad02b23f4493de23772120aae3dc36e5f"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261213-navigation-1",
-  "sha256": "42b9bcabc0d73fd012033b1cc7ea24c01b23db4508caa6f1f3d9c226c05c86e6"
+  "v": "20261213-toolbar-2",
+  "sha256": "fcca9a41075f331f642a5470d5ae871e099635dc9b5149c06e168e4079dd6839"
  }
 }
