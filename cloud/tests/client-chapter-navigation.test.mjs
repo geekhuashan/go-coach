@@ -12,12 +12,12 @@ function element(){const classes=new Set();return {children:[],dataset:{},attrib
  replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];}};}
 const FUNCTIONS=['lessonPath','sequentialCollection','sequentialChapter','compareStudyLessons','courseGroups','supplementaryRepresentatives','chapterDirectory','bookChapters','currentChapterNavigation',
  'questionNumber','chapterQuestionLabel','completedLessons','bookShortTitle','chapterDisplayName','chapterProgress','chapterRange','currentDirectoryLesson','defaultChapterKey','questionButtons',
- 'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','pickerPage','browseChapter','browseBook','foundationPanel','nextFoundationStage','renderChapterNavigation',
+ 'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','pickerPage','browseChapter','browseBook','foundationPanel','nextFoundationStage','renderPracticeNext','renderChapterNavigation',
  'chooseLesson','selectLibraryBook','bookNote','libraryChapterRow','renderLibrary','lessonFamily','canNavigatePractice'];
 function client(items){
  const elements=new Map(),calls=[],views=[];const c=vm.createContext({lessons:items,state:{mode:'lesson',practice_mode:'recommended',lesson:items[0],completed_lesson_ids:[]},
  chapterDirectoryCache:null,chapterNavigationOpen:false,chapterNavigationKey:null,chapterBrowseKey:null,chapterPanelSignature:null,chapterGridItems:null,
- libraryBookId:null,librarySignature:null,completedCache:{ids:null,set:new Set()},busy:false,busyAction:null,actionRequest:null,
+ libraryBookId:null,librarySignature:null,completedCache:{ids:null,set:new Set()},busy:false,busyAction:null,actionRequest:null,sandbox:null,
  renderPickerVideos(book){c.$('picker-intro').dataset.gap=book.id==='beginner-tesuji'?'yes':'';},
  $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);},document:{createElement:element},textEl:(tag,text,className='')=>({...element(),textContent:text,className}),
  act:(type,extra)=>calls.push({type,...extra}),clearInspection:()=>{},showView:view=>views.push(view)});
@@ -26,6 +26,57 @@ function client(items){
 }
 const texts=nodes=>Array.from(nodes,n=>n.textContent);
 const chipNames=e=>Array.from(e('chapter-list').children.filter(n=>n.className==='chapter-chip'),n=>n.children[0].textContent);
+
+test('分断 4/5 has one forward action, which becomes 下一关 only after answering 5/5',()=>{
+ const items=[lesson(4,'分断'),lesson(5,'分断'),lesson(1,'双打吃')];
+ for(const item of items)Object.assign(item.study_path,{role:'foundation',chapter_rank:item===items[2]?3:2});
+ const {c,e,calls}=client(items);
+ Object.assign(c.state,{practice_mode:'sequential',lesson_attempted:true,assessment:{correct:true},practice_progress:{next_id:items[1].id}});
+ c.renderChapterNavigation();
+ assert.equal(e('next-result').hidden,true);
+ assert.equal(e('chapter-next').className,'primary');
+ assert.equal(e('chapter-next').textContent,'下一题 →');
+ assert.equal(e('next-stage').textContent,'跳到双打吃');
+ e('chapter-next').onclick();
+ assert.deepEqual(calls,[{type:'lesson',id:items[1].id}]);
+ c.state.lesson=items[1];c.state.lesson_attempted=false;c.state.practice_progress.next_id=items[2].id;
+ c.renderChapterNavigation();assert.ok(e('chapter-next').disabled);
+ c.state.lesson_attempted=true;c.renderChapterNavigation();
+ assert.equal(e('chapter-next').textContent,'下一关 →');
+ assert.ok(!e('chapter-next').disabled&&e('next-stage').hidden&&e('next-result').hidden);
+ e('chapter-next').onclick();assert.deepEqual(calls[1],{type:'next_lesson'});
+ c.state.demo_active=true;c.renderChapterNavigation();assert.ok(e('chapter-next').disabled&&e('next-result').hidden);
+});
+
+test('distinct review and recommendation targets do not replace adjacent pages or repeat the current question',()=>{
+ const items=[lesson(1),lesson(2),lesson(3)];
+ const {c,e,calls}=client(items);
+ Object.assign(c.state,{lesson_attempted:true,assessment:{correct:false},practice_mode:'review',practice_progress:{next_id:items[2].id}});
+ c.renderChapterNavigation();
+ assert.equal(e('chapter-next').className,'secondary');
+ assert.ok(!e('next-result').hidden);assert.equal(e('next-result').textContent,'继续复习');
+ e('chapter-next').onclick();assert.deepEqual(calls,[{type:'lesson',id:items[1].id}]);
+ c.state.practice_mode='recommended';c.state.learning={recommendation:items[1]};
+ c.renderChapterNavigation();assert.ok(e('next-result').hidden);
+ c.state.learning.recommendation=items[0];c.renderChapterNavigation();assert.ok(e('next-result').hidden);
+ c.state.lesson=items[2];c.state.learning.recommendation=null;c.renderChapterNavigation();
+ assert.ok(e('next-result').hidden&&e('chapter-next').disabled);
+ c.state.practice_mode='review';c.state.practice_progress.next_id=items[0].id;
+ c.renderChapterNavigation();assert.equal(e('chapter-next').textContent,'继续复习 →');
+ c.sandbox={};c.renderChapterNavigation();assert.ok(e('chapter-next').disabled&&e('next-result').hidden);
+});
+
+test('end of a chapter offers a missed problem, the next chapter or no action according to progress',()=>{
+ const items=[lesson(1),lesson(2),lesson(3,'乙章')];
+ const {c,e,calls}=client(items);
+ Object.assign(c.state,{lesson:items[1],lesson_attempted:true,assessment:{correct:true},practice_mode:'sequential',practice_progress:{next_id:items[0].id}});
+ c.renderChapterNavigation();assert.equal(e('chapter-next').textContent,'补练 →');
+ c.state.practice_progress.next_id=items[2].id;
+ c.renderChapterNavigation();assert.equal(e('chapter-next').textContent,'下一章 →');
+ e('chapter-next').onclick();assert.deepEqual(calls,[{type:'next_lesson'}]);
+ c.state.practice_progress.next_id=null;c.renderChapterNavigation();
+ assert.ok(e('chapter-next').disabled&&e('next-result').hidden);
+});
 
 test('foundation stages have separate counters, quick navigation and no printed number collision',()=>{
  const book='beginner-tesuji',printed=lesson(241,'闷吃',book);
