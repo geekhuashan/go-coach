@@ -13,6 +13,7 @@ import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
 import {teacherReplay,teacherResponse,TEACHER_REPLAY_PROMPT,repairLessonExplanation} from './teacher-replay.mjs';
 import {lessonCoach} from './lesson-coach.mjs';
+import {foundationExplanation} from './foundation.mjs';
 import {digest,equal,cookies,authenticated,makeSession,sessionCookie,profileCookie,encrypt,decrypt} from './auth.mjs';
 const enc=new TextEncoder(),MAX_STATE_BYTES=1500000;
 const now=()=>new Date().toISOString();
@@ -287,6 +288,7 @@ async function resultChanges(env,ctx,state){if(!state.match?.result||ctx.state.m
 async function lessonExplanation(env,hh,s){
  const id=s.mode==='lesson'&&s.lesson?.id;
  if(!id||id==='custom')return null;
+ if(id.startsWith('foundation-')&&s.lesson.source?.title==='基础闯关')return foundationExplanation(s.lesson);
  let saved=null;
  try{
   const row=await env.DB.prepare('SELECT explanation_json FROM lesson_explanations WHERE household_id=? AND lesson_id=? AND version=?')

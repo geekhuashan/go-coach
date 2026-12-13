@@ -56,6 +56,27 @@ function escapeExample(board,focus,color,seen){
  return tries.sort((left,right)=>right.count-left.count)[0]||null;
 }
 
+function foundationFeedback(lesson,assessment,after,steps,index){
+ if(!lesson.sequence){
+  Object.assign(steps[0],{text:assessment.explanation,marks:assessment.marks});
+  if(!assessment.correct&&lesson.skill==='cut'){
+   const [x,y]=lesson.objective.point;
+   const response=play(after,x,y,2);
+   steps.splice(1,steps.length-1,{board:response.board,move:{x,y,color:2},marks:highlight(group(response.board,x,y)),text:'假如白棋抢到这个点，看看它们怎样接成一块。'});
+  }
+  return assessment.explanation;
+ }
+ if(assessment.correct!==null||steps.length===2)return assessment.explanation;
+ const blocks=lesson.objective.targets.map(point=>group(after,...point));
+ const counts=blocks.map(block=>block.liberties.length);
+ const fork=lesson.concept.includes('double_atari');
+ const countText=fork?`两块白棋分别有${counts[0]}口气和${counts[1]}口气。`:`目标白棋还有${counts[0]}口气。`;
+ const tip=index===0?lesson.hint:fork?'找找哪块白棋只剩一口气。':'注意打吃的方向，想想白棋下一步会往哪边拐。';
+ const text=countText+tip;
+ Object.assign(steps[0],{text,marks:blocks.flatMap(highlight)});
+ return text;
+}
+
 function reverseGate(board,move,focus,seen){
  const block=group(board,...focus);
  if(block.liberties.length!==2)return null;
@@ -149,6 +170,7 @@ export function lessonCoach(state,explanation){
  }
  if(assessment.correct===false)text=assessment.review?.explanation||assessment.explanation||text;
  if(assessment.correct===true&&!gate&&assessment.why&&assessment.why_title!=='书上正解的思路')text=assessment.why;
+ if(lesson.id?.startsWith('foundation-'))text=foundationFeedback(lesson,assessment,after,steps,index)||text;
  const replay={title:'老师带你看这一手',label:'我下的',initial_board:before,size:before.length,steps,examples:[]};
  if(reference&&reference.source!=='history'){
   if(!exact){

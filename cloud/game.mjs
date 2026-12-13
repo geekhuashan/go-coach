@@ -18,7 +18,7 @@ export function captureGoalComplete(s){const objective=s.lesson?.objective,targe
 // Book trees only label each move ("参考变化：黑1。"), which says nothing the board does not show.
 const authoredNote=text=>String(text||'').replace(/参考变化：[黑白]\d+。\s*/g,'');
 function sequencePlay(s,x,y,ex){let node=sequenceNode(s);if(!node)throw new Error('当前变化未收录，请重试。');let child=node.children?.find(c=>c.move[0]===x&&c.move[1]===y);move(s,x,y);let summary,explanation,correct=null,status;
- if(captureGoalComplete(s)){s.lesson_attempted=true;status='solved';correct=true;summary='目标已提掉，这手完成了题目。';explanation='';}
+ if(captureGoalComplete(s)){s.lesson_attempted=true;status='solved';correct=true;summary='目标已提掉，这手完成了题目。';explanation=s.lesson.id?.startsWith('foundation-')?authoredNote(child?.explanation):'';}
  else if(!child){s.lesson_attempted=true;s.lesson_playout=true;status='unlisted';summary='这手走出了参考变化，等待复核。';explanation='复核后 KataGo 会按当前局面应手，你仍可以继续下。';s.assisted=true;}
  else {explanation=authoredNote(child.explanation);if(child.children?.length){const replies=child.children,reply=replies[((s._branch_seed||0)+Math.floor(s.moves.length/2))%replies.length];move(s,...reply.move);explanation+=' '+authoredNote(reply.explanation);child=reply;}const solved=!child.children?.length;s.lesson_attempted=solved;correct=solved?true:null;status=solved?'solved':'playing';summary=solved?(s.lesson.objective?.kind==='authored_solution'?'做对了，走法和参考答案一致。':'这条吃子变化完成，目标已提掉。'):'对手已应手，请继续计算下一手。';}
  s.assessment={correct,summary,explanation:explanation.trim(),marks:[],skill:s.lesson.skill,difficulty:s.lesson.difficulty};s.lesson_progress={status,ply:s.moves.length,message:summary};s.message=(summary+' '+s.assessment.explanation).trim();
@@ -35,6 +35,9 @@ function submitAnswer(s,answer,ex){
  s.lesson_attempted=true;s.assessment={correct,summary,explanation,marks:[],selected_answer:answer,skill:s.lesson.skill,difficulty:s.lesson.difficulty};
  s.lesson_progress={status:correct?'solved':'failed',ply:0,message:summary};s.message=(summary+' '+explanation).trim();
  if(correct&&ex?.why){s.assessment.why=ex.why;s.assessment.why_title='为什么对';s.assessment.marks=clone(ex.steps[0]?.marks||[]);s.marks=clone(s.assessment.marks);}
+ if(!correct&&s.lesson.concept==='liberties'&&ex?.why){
+  s.assessment.explanation=ex.why;s.marks=clone(ex.steps[0].marks);s.message=summary+ex.why;
+ }
 }
 function undoOne(s){if(!s.history.length)throw new Error('没有可以撤回的落子。');const previous=s.history.pop();if(previous.lesson_progress===undefined)delete s.lesson_progress;Object.assign(s,previous);normalizeLessonPlayout(s);s.moves=s.moves.slice(0,s.move_number);delete s.inspection;}
 export function createMatch(profiles,profileId,a){const byId=new Map(profiles.map(p=>[p.id,p]));const human=id=>{if(!byId.has(id))throw new Error('找不到对局参与者。');return {type:'human',profile_id:id,name:byId.get(id).name}};const mode=a.match_mode||'two_player';if(!['two_player','human_ai'].includes(mode))throw new Error('请选择人机或双人对弈。');const match={id:crypto.randomUUID().replaceAll('-',''),mode};

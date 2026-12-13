@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261213-courses-1",
-  "sha256": "2f6972055d775e24d0e82ee2dd723c99b4d81d5e06cc2d2e2656669cde35c96b"
+  "v": "20261213-foundation-1",
+  "sha256": "05899774cab1b98c1f94654e918669a8c9cedb3d2eeba0d18e3edcb7f2b989b3"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261213-courses-1",
-  "sha256": "2a61918ce6dd0e3d59df5d5c99806b51464d3519faac321d533085ea0f8d4442"
+  "v": "20261213-foundation-1",
+  "sha256": "d44e4589105cdc0f381855e9c19b36f1fa3edb17e3eca92ed1c8c39c65a737c7"
  }
 }

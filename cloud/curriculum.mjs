@@ -79,6 +79,20 @@ export function grade(lesson,before,after,move,captured){
  else if(skill==='capture'){const remaining=targets.filter(([x,y])=>after[y][x]===2).length;correct=remaining===0&&captured>=targets.length;summary=correct?'提子成功，目标白棋已全部提掉。':'还没有提掉目标白棋。';explanation=`目标共有${targets.length}颗白棋，现在还剩${remaining}颗。只有占掉整块棋最后一口气，才会提掉这块棋。`;}
  else if(skill==='connect'){const g=new Set(group(after,a,b).stones.map(p=>p.join(',')));correct=targets.every(([x,y])=>after[y][x]===1&&g.has([x,y].join(',')));summary=correct?'连接成功，目标黑棋属于同一块棋。':'目标黑棋还没有连成一块。';explanation='上下左右相邻的同色棋才相连；斜着相邻不算连接。';}
  else{const[x,y]=lesson.objective.point;correct=before[y][x]===0&&after[y][x]===1&&move.x===x&&move.y===y;summary=correct?'占住连接点，阻止了白棋直接连上。':'白棋的直接连接点还没有被占住。';explanation=`本题只核对${coord(x,y)}这个直接连接点；白棋以后能否绕路连接或做活，尚未判断。`;marks=[{x,y,label:'连接点'}];}
+ if(lesson.id?.startsWith('foundation-')){
+  const block=group(after,a,b);
+  if(skill==='connect'){
+   explanation=correct?`连起来了！这${block.stones.length}颗黑子现在一起用${block.liberties.length}口气。`:`从第一颗 ▲ 沿黑棋上下左右走，能走到每一颗 ▲ 吗？${lesson.hint}`;
+   marks=correct?block.liberties.map(([x,y])=>({x,y,label:'气'})):lesson.marks;
+  }else if(skill==='cut'){
+   const [x,y]=lesson.objective.point;
+   explanation=correct?'你抢到了白棋共用的空点。现在白棋没法一手把这些伙伴全接上了。':`白棋还能下在${coord(x,y)}，把标记的棋连起来。试试抢先占住这里。`;
+   marks=[...lesson.marks,{x,y,label:'断'}];
+  }else if(skill==='capture'){
+   explanation=correct?`最后一口气被堵住，${captured}颗白子一起被提走了。`:'白棋还有一口气。找到紧挨着它的空点，再试一次。';
+   marks=correct?targets.map(([x,y])=>({x,y,label:'×'})):block.liberties.map(([x,y])=>({x,y,label:'气'}));
+  }
+ }
  return {correct,summary,explanation,marks,skill,difficulty:lesson.difficulty};
 }
 export function learning(catalog,evidence,attemptsCount=0){
@@ -99,6 +113,7 @@ export function recommend(catalog,evidence,stats,recent=[],currentId=null,comple
   const pool=scope.lessons.filter(l=>!scope.completed.has(l.id)),index=scope.lessons.findIndex(l=>l.id===currentId);
   const lesson=(index>=0?scope.lessons.slice(index+1).find(l=>!scope.completed.has(l.id)):null)||pool[0];
   if(!lesson)return null;
+  if(scope.path.role==='foundation')return {...publicLesson(lesson),reason:`基础闯关 · ${studyPath(lesson).chapter}，继续练原创题。`,adjustment:{kind:'foundation',skill:lesson.skill,concept:lesson.concept,group:'基础闯关',streak:0,window:30}};
   return {...publicLesson(lesson),reason:scope.explicit_extra?'继续当前自选的拓展题集。':`按《${scope.path.title}》原书题号继续练习。`,adjustment:{kind:scope.explicit_extra?'study_extra':'study_path',skill:lesson.skill,concept:lesson.concept||null,group:scope.path.title,streak:0,window:30}};
  }
  const byId=new Map(catalog.map(l=>[l.id,l])),groupKey=l=>l.concept?`concept:${l.skill}:${l.concept}`:`skill:${l.skill}`;
@@ -129,11 +144,12 @@ export function practice(ctx,currentId=null,mode=ctx.runs?._practice_mode||'reco
  if(mode!=='review'){
   const scope=studyScope(availableLessons(ctx.catalog),currentId,ctx.completed||[]);
   if(scope){
-   const current=ctx.catalog.find(l=>l.id===currentId),currentPath=studyPath(current),path=scope.path?.id===currentPath?.id?currentPath:scope.path||(currentPath?.role==='main'?currentPath:null);
+   const current=ctx.catalog.find(l=>l.id===currentId),currentPath=studyPath(current),path=scope.path?.id===currentPath?.id&&scope.path?.role===currentPath?.role?currentPath:scope.path||(currentPath?.role==='main'?currentPath:null);
    const catalog=scope.path?scope.lessons:scope.main.filter(l=>studyPath(l).id===path?.id),completed=scope.completed,pool=catalog.filter(l=>!completed.has(l.id)),index=catalog.findIndex(l=>l.id===currentId);
    const next=(advance&&index>=0?catalog.slice(index+1).find(l=>!completed.has(l.id)):null)||pool[0],nextPath=studyPath(next);
    const review=new Set([...(ctx.helped||[]),...(ctx.evidence||[]).filter(a=>a.correct===false).map(a=>a.lesson_id)]);
-   return {mode,study_path:path,path_title:scope.explicit_extra?'自选拓展':'三书主线',book_title:path?.title||null,chapter:path?.chapter||null,book_complete:pool.length===0,main_path_complete:scope.main.every(l=>completed.has(l.id)),next_book_title:nextPath&&nextPath.id!==currentPath?.id?nextPath.title:null,total:catalog.length,completed:catalog.filter(l=>completed.has(l.id)).length,remaining:pool.length,current_index:index<0?null:index+1,next_index:next?catalog.indexOf(next)+1:null,review_count:pool.filter(l=>review.has(l.id)).length,next_id:next?.id||null};
+   const foundation=path?.role==='foundation';
+   return {mode,study_path:path,path_title:foundation?'基础闯关':scope.explicit_extra?'自选拓展':'三书主线',book_title:foundation?'基础闯关':path?.title||null,chapter:path?.chapter||null,book_complete:pool.length===0,main_path_complete:scope.main.every(l=>completed.has(l.id)),next_book_title:nextPath&&nextPath.id!==currentPath?.id?nextPath.title:null,total:catalog.length,completed:catalog.filter(l=>completed.has(l.id)).length,remaining:pool.length,current_index:index<0?null:index+1,next_index:next?catalog.indexOf(next)+1:null,review_count:pool.filter(l=>review.has(l.id)).length,next_id:next?.id||null};
   }
  }
  const current=ctx.catalog.find(l=>l.id===currentId),collection=mode==='sequential'?sequentialCollection(current):null;

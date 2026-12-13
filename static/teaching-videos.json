@@ -6377,5 +6377,27 @@
     "width": 1280,
     "height": 710,
     "playback_url": "/api/videos/intro-103-hd.mp4"
+  },
+  {
+    "id": "wang-04",
+    "title": "围棋基础班《第4课：制造征吃》",
+    "author": "广州围棋王老师",
+    "url": "https://www.bilibili.com/video/BV1Qp4y1T71o/",
+    "duration_seconds": 203,
+    "skills": [
+      "capture"
+    ],
+    "concepts": [
+      "make_ladder"
+    ],
+    "checked_at": "2026-12-13",
+    "verification": "原作者公开可下载原流；全段中文语音转写及12帧棋盘抽查，44–82秒示范从断点先打吃、迫使逃子后形成征吃，124–186秒再举一例并比较打吃方向；私有R2完整读回SHA-256、长度及MIME一致。",
+    "teacher": "王老师（中文讲解，棋盘为主）",
+    "board_position": "wang",
+    "focus": "先从哪个断点打吃，白棋逃出后才会形成征吃？",
+    "focus_seconds": 44,
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-04-hd.mp4"
   }
 ]

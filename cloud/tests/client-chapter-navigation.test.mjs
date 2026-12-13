@@ -12,7 +12,7 @@ function element(){const classes=new Set();return {children:[],dataset:{},attrib
  replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this.attributes[k];}};}
 const FUNCTIONS=['lessonPath','sequentialCollection','sequentialChapter','compareStudyLessons','courseGroups','supplementaryRepresentatives','chapterDirectory','bookChapters','currentChapterNavigation',
  'questionNumber','chapterQuestionLabel','completedLessons','bookShortTitle','chapterDisplayName','chapterProgress','chapterRange','currentDirectoryLesson','defaultChapterKey','questionButtons',
- 'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','pickerPage','browseChapter','browseBook','renderChapterNavigation',
+ 'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','pickerPage','browseChapter','browseBook','foundationPanel','nextFoundationStage','renderChapterNavigation',
  'chooseLesson','selectLibraryBook','bookNote','libraryChapterRow','renderLibrary','lessonFamily','canNavigatePractice'];
 function client(items){
  const elements=new Map(),calls=[],views=[];const c=vm.createContext({lessons:items,state:{mode:'lesson',practice_mode:'recommended',lesson:items[0],completed_lesson_ids:[]},
@@ -26,6 +26,29 @@ function client(items){
 }
 const texts=nodes=>Array.from(nodes,n=>n.textContent);
 const chipNames=e=>Array.from(e('chapter-list').children.filter(n=>n.className==='chapter-chip'),n=>n.children[0].textContent);
+
+test('foundation stages have separate counters, quick navigation and no printed number collision',()=>{
+ const book='beginner-tesuji',printed=lesson(241,'闷吃',book);
+ printed.study_path.chapter_rank=241;
+ const stages=['数气与提子','连接','分断'].flatMap((chapter,rank)=>[1,2].map(number=>{
+  const item=lesson(number,chapter,book,{id:`stage-${rank}-${number}`});
+  Object.assign(item.study_path,{role:'foundation',chapter_rank:rank});
+  return item;
+ }));
+ const {c,e}=client([printed,...stages]);
+ c.state.completed_lesson_ids=[stages[0].id,stages[2].id];
+ c.renderLibrary();c.renderChapterNavigation();c.toggleChapterQuestions();
+ assert.match(e('book-study-note').textContent,/第241/);
+ assert.match(e('library-books').children[0].children[1].textContent,/0 \/ 1 题/);
+ e('picker-foundation').onclick();
+ const panel=e('chapter-list').children[0];
+ assert.match(panel.children[1].textContent,/2\/6/);
+ panel.children[2].children[1].onclick();
+ assert.deepEqual(texts(e('chapter-question-grid').children),['1','2']);
+ assert.equal(e('picker-chapter-name').textContent,'基础 · 连接');
+ assert.equal(c.nextFoundationStage(stages[0],c.completedLessons()),stages[3]);
+ assert.equal(c.nextFoundationStage(stages.at(-1),c.completedLessons()),printed);
+});
 
 test('上一题/下一题 stay inside the chapter, while the panel may pick any chapter or book',()=>{
  const a=lesson(420),b=lesson(422),d=lesson(423,'乙章'),e=lesson(421,'甲章','book-b');const {c,calls}=client([b,d,e,a]);c.state.lesson=a;c.state.completed_lesson_ids=[b.id];

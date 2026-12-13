@@ -4,6 +4,8 @@ export const STUDY_PATHS=Object.freeze([
  {id:'intermediate-tesuji',title:'手筋专项训练（从10级到5级）',rank:2},
  {id:'beginner-life',title:'死活专项训练（从入门到10级）',rank:3},
 ]);
+const foundationChapters=['数气与提子','连接','分断','双打吃','制造双打吃','征吃','制造征吃'];
+const foundationConcepts=['liberties','connection','cutting','double_atari','make_double_atari','ladder','make_ladder'];
 const normalizedTitle=value=>String(value||'').replace(/[\s（）()《》]/g,'');
 const chapters={
  'beginner-tesuji':[['闷吃',241],['制造闷吃',277],['枷吃',307],['制造枷吃',367],['逃子',385],['杀棋',409],['倒扑',469],['制造倒扑',499],['接不归',505],['倒扑和接不归',541],['滚打包收',619],['吃一线子',625],['吃二线子',655],['吃三线子',667],['反击错着',709],['综合运用',763]],
@@ -26,6 +28,10 @@ export function studyPath(lesson){
  if(!lesson)return null;
  lesson=bookLabels(lesson);
  const source=lesson.source||{},number=studyProblemNumber(lesson),path=source.kind==='book'?STUDY_PATHS.find(p=>normalizedTitle(p.title)===normalizedTitle(source.title)):null;
+ if(source.kind==='original'&&lesson.id?.startsWith('foundation-')){
+  const rank=foundationConcepts.indexOf(lesson.concept);
+  if(rank>=0)return {...STUDY_PATHS[0],role:'foundation',chapter:foundationChapters[rank],chapter_rank:rank,number};
+ }
  if(path){const chapter=lesson.concept||chapters[path.id].findLast(([,start])=>number>=start)?.[0]||'练习';return {...path,role:'main',chapter,chapter_rank:chapters[path.id].find(([title])=>title===chapter)?.[1]??number,number};}
  if(source.kind==='licensed'&&(/go\s*game\s*guru/i.test(source.title||'')||/^ggg-/.test(lesson.id||'')))return {id:'gogameguru',title:'Go Game Guru',rank:99,role:'extra',chapter:({3:'基础',4:'进阶',5:'挑战'})[lesson.difficulty]||'练习',chapter_rank:lesson.difficulty||99,number};
  const base=/^(escape|capture|connect|cut)-[12]-\d+$/.test(lesson.id||''),original=source.kind==='original'&&/^(tactic-|original-)/.test(lesson.id||'');
@@ -42,16 +48,18 @@ function studyIndex(catalog){
  const paths=new Map(catalog.map(l=>{const path=studyPath(l);return [l,path?Object.freeze(path):null]})),byId=new Map(catalog.map(l=>[l.id,l]));
  const compare=(a,b)=>comparePaths(a,b,paths.get(a),paths.get(b));
  const main=Object.freeze(catalog.filter(l=>paths.get(l)?.role==='main').sort(compare));
+ const foundation=Object.freeze(catalog.filter(l=>paths.get(l)?.role==='foundation').sort((left,right)=>paths.get(left).chapter_rank-paths.get(right).chapter_rank||compare(left,right)));
  const collections=new Map();for(const l of catalog){const path=paths.get(l);if(!path||!['main','extra'].includes(path.role))continue;if(!collections.has(path.id))collections.set(path.id,[]);collections.get(path.id).push(l);}
  for(const [id,lessons]of collections)collections.set(id,Object.freeze(lessons.sort(compare)));
- const index={paths,byId,main,collections};if(Object.isFrozen(catalog))studyIndexes.set(catalog,index);return index;
+ const index={paths,byId,main,foundation,collections};if(Object.isFrozen(catalog))studyIndexes.set(catalog,index);return index;
 }
 // Callers supply the available catalog. Completed IDs come from any successful
 // attempt, not first-attempt evidence (a first failure can later be completed).
 export function studyScope(catalog,currentId,completedIds=[]){
- const {paths,byId,main,collections}=studyIndex(catalog);
- if(!main.length)return null; // Keep legacy behavior when the three books are absent.
+ const {paths,byId,main,foundation,collections}=studyIndex(catalog);
  const completed=new Set(completedIds),current=byId.get(currentId),currentPath=paths.get(current);
+ if(currentPath?.role==='foundation'&&(!main.length||foundation.some(l=>!completed.has(l.id))))return {path:currentPath,main,lessons:foundation,completed};
+ if(!main.length)return null;
  if(currentPath?.role==='extra')return {path:currentPath,main,lessons:collections.get(currentPath.id),completed,explicit_extra:true};
  // Unrelated hand-imported books keep their existing isolated sequence.
  if(current?.source?.kind==='book'&&!currentPath)return null;

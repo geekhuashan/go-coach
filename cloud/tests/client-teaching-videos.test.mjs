@@ -15,6 +15,17 @@ const related=lesson=>Array.from(c.relatedTeachingVideos(lesson,videos),v=>v.id)
 const concepts=id=>videos.find(v=>v.id===id).concepts;
 const answers=(book,number)=>Array.from(c.problemTeachingVideos({study_path:{id:book,role:'main',number}},videos),v=>v.id);
 
+test('each foundation stage pins its own clear demonstration, never a numbered solution or adjacent technique',()=>{
+ for(const [chapter,id] of Object.entries({'数气与提子':'chen-2','连接':'wang-23','分断':'intro-049','双打吃':'intro-061','制造双打吃':'intro-103','征吃':'chen-12','制造征吃':'wang-04'})){
+  const lesson={study_path:{role:'foundation',id:'beginner-tesuji',chapter,number:1},concept:'门吃',skill:'capture'};
+  const picks=c.relatedTeachingVideos(lesson,[...videos].reverse());
+  assert.equal(picks[0].id,id);
+  assert.ok(picks.every(clip=>clip.teacher&&clip.width>=1000&&clip.height>=660&&(!clip.problems||clip.preview===chapter)));
+  assert.equal(c.problemTeachingVideos(lesson,videos).length,0);
+  assert.equal(c.relatedTeachingVideos(lesson,videos.filter(clip=>!picks.includes(clip))).length,0);
+ }
+});
+
 test('闷吃 and 制造闷吃 have separate lessons and never fall back to 门吃 or 打吃',()=>{
  for(const [chapter,ids,bvid] of [
   ['闷吃',['andy-smother','smother-v1'],'BV1AJ4m1V7gL'],
