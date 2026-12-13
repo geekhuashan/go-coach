@@ -724,7 +724,13 @@ body[data-answer-pending] #chapter-next{opacity:.48;background:transparent;borde
 body[data-answer-pending] #pending-answer{border:2px solid #a8be9b;background:#f4f8ee;box-shadow:0 3px 14px #28594c0a}
 body[data-cloud-account] :is(.profile-bar,.llm-settings,.lesson-import){display:none!important}
 body[data-cloud-account] #explain-panel .text-link{display:none}
-body[data-public-account] :is(#explain-panel,#ai-move,#review-move,#sandbox-ai-toggle){display:none!important}
+body[data-public-account] :is(#explain-panel,#ai-move,#review-move){display:none!important}
+.local-settings{display:none}
+body[data-public-account] .sandbox-active :is(#board-options,#growth-completion){display:none!important}
+body[data-public-account] .local-settings{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px}
+.local-settings select{width:auto;min-height:44px}
+body[data-public-account] #sandbox-ai-toggle{flex-basis:100%;color:white;background:#28594c;border-color:#28594c}
+body[data-public-account] #sandbox-ai-toggle[aria-pressed="true"]{background:#e3f0e4;color:#28594c}
 #course-frame{display:block;width:100%;aspect-ratio:16/9;max-height:70dvh;border:0;border-radius:12px;background:#151919}
 body[data-session-checking] #private-app{visibility:hidden;pointer-events:none}
 body[data-session-checking]:after{content:"正在核对账号，稍后接着下一手…";position:fixed;inset:40% 20px auto;text-align:center;color:var(--green);font-size:14px;z-index:20}

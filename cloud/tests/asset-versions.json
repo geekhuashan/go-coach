@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261213-courses-2",
-  "sha256": "fcc71c5206e125db5678a662ac963ccf476396b46ceaf4ec0ab203e124b24199"
+  "v": "20261213-local-3",
+  "sha256": "43b6399437cd1950a5ff080373be21c82163f68adc067797059a36c9eb706573"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -10,6 +10,10 @@
  "/growth.js": {
   "v": "20261015-growth",
   "sha256": "6868ff68b8c3dd5eda355be2e538601498e1b99a1f1aed1b3522f535c298a29e"
+ },
+ "/local-katago.js": {
+  "v": "20261213-local-1",
+  "sha256": "35169bf411f33cf16970459d938386ea62a5a88f292d75652fdce0f6fa2b4770"
  },
  "/match-patterns.js": {
   "v": "20260913-manual",
@@ -20,7 +24,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261213-courses-1",
-  "sha256": "e79b6fa6b8d7035ff2ef14e1aedbb45cd710bd1ff6ee99f9949f61384448c394"
+  "v": "20261213-local-2",
+  "sha256": "a25b8cb3a92194be7ab1117885fd3371c4f6a4aed9827ebbc6620bbba85af315"
  }
 }

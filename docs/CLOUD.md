@@ -1,6 +1,6 @@
 # 独立围棋服务
 
-云端使用 Cloudflare Workers 静态资源、Worker API 和 D1。网页与学习数据不依赖 Mac 开机；KataGo 主力跑在同一账号的 Cloudflare Containers，RackNerd VPS 作后备；只有 AI 落子与分析依赖它们在线。
+云端使用 Cloudflare Workers 静态资源、Worker API 和 D1。普通账号的 [KataGo 陪练](LOCAL_KATAGO.md)在用户设备上运行。只有授权扩展档案的云端落子与分析才使用 Cloudflare Containers 和后备 VPS。网页与学习数据不依赖 Mac 开机。
 
 ## 部署
 
@@ -9,7 +9,7 @@
 1. `npx wrangler d1 create go-coach`，把返回的数据库 ID 写入配置。
 2. `npm run db:remote` 应用数据库表结构。
 3. 设置至少 32 字符的随机 `SESSION_SECRET`，已有站点保留原密钥，以便读取加密配置。`cloud/entry.mjs` 只向公网暴露独立账号服务。不要将 `cloud/worker.mjs` 直接绑定到公开域名。`run_worker_first` 需要覆盖私有视频目录和 API。
-4. KataGo 用 `wrangler.jsonc` 里的 `containers` 和 `ENGINE` 绑定，需要 Workers 付费版，镜像准备见“可复现的计算服务配置”。VPS 后备另设 secrets `ENGINE_URL`、`ENGINE_TOKEN`：URL 是 HTTPS 服务地址，Token 与 VPS 桥接服务的私有令牌文件相同。
+4. 仓库的完整部署配置包含授权档案的云端 KataGo，使用 `wrangler.jsonc` 里的 `containers` 和 `ENGINE` 绑定，需要 Workers 付费版，镜像准备见“可复现的计算服务配置”。VPS 后备另设 secrets `ENGINE_URL` 和 `ENGINE_TOKEN`，分别填写 HTTPS 服务地址和 VPS 桥接服务的私有令牌。公共账号的本机推理不依赖这些绑定。
 5. `npm run deploy`，若引擎镜像未变可用 `npx wrangler deploy --containers-rollout none`。验证匿名请求学习 API 返回 401，两个独立账号的作答、历史和会话互不影响。
 
 ### 已有档案接续
@@ -26,7 +26,9 @@
 
 网页、iPhone、iPad 和 Android 使用同一账号服务。会话有效期 30 天，数据库只保留令牌摘要。服务端从会话取得档案和空间，共享设备换人需退出后重新登录。旧登录 Cookie、档案选择和来自其他站点的身份声明均无效。练习、成长、笔记和历史按当前档案读取，对局只允许参与者访问。网页接口和媒体不进离线缓存。
 
-普通账号只加载共享的内置题库。服务端拦截分析、AI 应手、摆棋计算和模型讲解，同时移除容器绑定与 VPS 凭据。普通账号的前台定时检查间隔为 60 至 70 秒，切回前台立即检查。并发提交按档案和版本校验，冲突后刷新。
+普通账号只加载共享的内置题库。服务端拦截云端分析、AI 应手、摆棋计算和模型讲解，同时移除容器绑定与 VPS 凭据。公开的「本机陪练」由设备计算，详见[本机 KataGo](LOCAL_KATAGO.md)。普通账号的前台定时检查间隔为 60 至 70 秒，切回前台立即检查。并发提交按档案和版本校验，冲突后刷新。
+
+Wrangler 构建时执行 `npm run build:katago`，将校验过的引擎、权重及许可写入 `static/katago-v1/`。仅 `/katago-v1/*` 直接由静态资源服务返回，`static/_headers` 限制该目录的 Worker 联网。其他路径保持账号服务优先，尤其是 `/api/*` 和 `/teaching-videos.json`。引擎内容变化需同时升级目录名、资源引用、构建与缓存版本，避免旧客户端取到不匹配的文件。
 
 ### 视频与用量
 

@@ -684,7 +684,7 @@ function renderBoard(preview=null){
    if(inspection?.liberties?.some(s=>s.x===x&&s.y===y))g.append(svg('circle',{cx,cy,r:Math.min(9,step*.2),fill:'#f4fbdb',stroke:'#597a42','stroke-width':2}));
    if(pendingMove?.x===x&&pendingMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.4,fill:view.to_play===1?'#253b34':'#fffdf7',opacity:.55,stroke:'#b7853c','stroke-width':2,'stroke-dasharray':'3 2'}));
    if(!color&&optimisticMove?.x===x&&optimisticMove?.y===y)g.append(svg('circle',{cx,cy,r:step*.435,fill:`url(#${optimisticMove.color===1?'blackStone':'whiteStone'})`,opacity:.65,stroke:'#b7853c','stroke-width':2,class:'optimistic-stone'}));
-   if(selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
+   if(view.lesson&&selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
   }
   const mark=!score&&view.marks?.find(m=>m.x===x&&m.y===y);
   if(mark&&!(preview?.move?.x===x&&preview.move.y===y)&&!(mark.label==='气'&&inspection&&!preview)){
@@ -749,6 +749,7 @@ function renderInspectionText(){
 }
 // The explanation card and buttons already say what to do once a problem is answered or a demo plays.
 function inspectionText(){
+ if(typeof sandbox!=='undefined'&&sandbox)return inspection?.stones?.length?`${inspection.color===1?'黑':'白'}棋 · ${inspection.stones.length} 子 · ${inspection.liberties.length} 口气`:'点空位落子，点棋子数气。';
  const answered=state?.mode==='lesson'&&state.lesson_attempted&&!state.lesson_playout;
  if(state?.demo_active)return '';
  if(state?.lesson?.interaction==='choose_answer')return state.lesson_attempted?'':'观察棋形，再用答案按钮作答。';
@@ -827,7 +828,7 @@ function resumableMatch(){
 }
 function selectFreePlay(){
  if(busy||!state)return;
- if(typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library){showView('board');startSandbox(false,false,true);return;}
+ if(typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library){showView('board');if(!sandbox?.free)startSandbox(false,false,true,9);return;}
  const mode=selectedMode==='lesson'?(resumableMatch()?.mode||'human_ai'):selectedMode;
  selectMode(mode);
  $('match-settings').open=state.mode!=='free'||!resumableMatch();
@@ -1862,9 +1863,10 @@ function renderAccountAccess(){
  $('mode-human-ai').hidden=restricted;
  $('mode-free').lastChild.textContent=restricted?'自由摆棋':'自由下棋';
  if(restricted){
+  if(!state)$('mode-free').disabled=true;
   $('mode-description').textContent=state?.practice_mode==='review'?'再练还没做对的题。':state?.practice_mode==='sequential'?'按知识点顺序练习内置题与原创题。':'按知识点与练习记录安排下一题。';
   for(const id of ['explain-panel','review-move','ai-move','ai-opponent','ai-ladder','rating-ai','free-play-controls'])$(id).hidden=true;
-  $('sandbox-ai-toggle').hidden=true;
+  $('engine-note').textContent='自由摆棋可开启本机 KataGo，算力来自当前设备。';
   const manual=typeof sandbox!=='undefined'&&!!sandbox;
   $('mode-free').classList.toggle('selected',manual);$('mode-free').setAttribute('aria-pressed',String(manual));
   $('mode-lesson').classList.toggle('selected',!manual);$('mode-lesson').setAttribute('aria-pressed',String(!manual));
@@ -1873,9 +1875,17 @@ function renderAccountAccess(){
    const label=textEl('label','棋盘 '),select=textEl('select');select.id='manual-board-size';select.setAttribute('aria-label','自由摆棋棋盘大小');
    for(const size of [9,19]){const option=textEl('option',`${size} 路`);option.value=String(size);select.append(option);}
    select.onchange=()=>{startSandbox(false,false,true,Number(select.value));};
-   label.append(select);$('sandbox-bar').prepend(label);
+   const settings=textEl('div'),side=textEl('label','我执 '),stone=textEl('select');
+   settings.className='local-settings';stone.id='manual-player';stone.setAttribute('aria-label','本机陪练时我执');
+   for(const [value,name] of [[1,'黑棋'],[2,'白棋']]){const option=textEl('option',name);option.value=String(value);stone.append(option);}
+   stone.onchange=()=>{if(!sandbox||sandbox.autoColor)return;sandbox.defenderColor=3-Number(stone.value);renderSandboxChrome();};
+   label.append(select);side.append(stone);settings.append(label,side);$('sandbox-bar').prepend(settings);
   }
-  if(manual)$('manual-board-size').value=String(sandbox.board.length);
+  if(manual){
+   $('manual-board-size').value=String(sandbox.board.length);
+   $('manual-player').value=String(3-sandbox.defenderColor);$('manual-player').disabled=!!sandbox.autoColor;
+   $('saved').textContent='本次摆棋不保存';
+  }
  }else document.querySelector('.video-library').hidden=false;
  document.body.toggleAttribute('data-answer-pending',state?.lesson?.interaction==='choose_answer'&&!state.lesson_attempted&&!state.demo_active&&!sandbox);
 }
@@ -2059,6 +2069,7 @@ async function resumeSession(){
  if(authenticated){await lightSync();schedulePoll();if(!accountSession||accountSession.private_library)loadTeachingVideos(true);}else await checkSession();
 }
 document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&sandbox?.local&&sandbox.autoColor){cancelSandboxAi();sandbox.autoColor=0;sandbox.note='已暂停本机陪练。';render();}
  if(document.hidden){clearTimeout(pollTimer);clearTimeout(sessionRetryTimer);sessionRetryTimer=null;if(accountSession){accountValidationRequired=true;pendingMove=null;stopTeachingPlayback();document.body.setAttribute('data-session-checking','');}}
  else void resumeSession();
 });
@@ -2184,8 +2195,8 @@ document.addEventListener('pointerdown',unlockAudio,{capture:true,passive:true})
 
 // ---- Free board (自己摆棋): try both colours or turn on defender AI, saves nothing. ----
 let sandbox=null,sandboxRequest=null;
-function boardView(){if(!sandbox||!state)return state;return {...state,size:sandbox.board.length,board:sandbox.board,last_move:sandbox.last,marks:[],to_play:sandbox.toPlay,computer_turn:false};}
-function cancelSandboxAi(){if(sandboxRequest){sandboxRequest.controller.abort();sandboxRequest=null;}if(sandbox)sandbox.busy=false;}
+function boardView(){if(!sandbox||!state)return state;return {...state,lesson:sandbox.free?null:state.lesson,size:sandbox.board.length,board:sandbox.board,last_move:sandbox.last,marks:[],to_play:sandbox.toPlay,computer_turn:false};}
+function cancelSandboxAi(){if(sandboxRequest){sandboxRequest.controller.abort();sandboxRequest=null;}if(sandbox?.local)globalThis.LocalKataGo?.stop();if(sandbox)sandbox.busy=false;}
 function sandboxGroup(board,x,y){const size=board.length,color=board[y][x],stones=[],libs=new Set(),seen=new Set([x+','+y]),todo=[[x,y]];while(todo.length){const [a,b]=todo.pop();stones.push([a,b]);for(const [c,d] of [[a-1,b],[a+1,b],[a,b-1],[a,b+1]]){if(c<0||d<0||c>=size||d>=size)continue;const v=board[d][c],k=c+','+d;if(!v)libs.add(k);else if(v===color&&!seen.has(k)){seen.add(k);todo.push([c,d]);}}}return {stones,liberties:libs.size};}
 function applySandboxMove(x,y,{byAi=false,pass=false}={}){
  if(!sandbox)return false;
@@ -2209,11 +2220,13 @@ function applySandboxMove(x,y,{byAi=false,pass=false}={}){
 }
 async function requestSandboxAi(){
  if(!sandbox||sandbox.busy||!state)return;
- if(!navigator.onLine){sandbox.autoColor=0;sandbox.note='当前离线，联网后点“电脑一直下”重试。';render();return;}
+ if(!sandbox.local&&!navigator.onLine){sandbox.autoColor=0;sandbox.note='当前离线，联网后点“电脑一直下”重试。';render();return;}
  const target=sandbox,moveLen=sandbox.moves.length,color=sandbox.toPlay,op={controller:new AbortController()};
  sandboxRequest=op;sandbox.busy=true;sandbox.note='电脑正在算局部杀招…';render();
  try{
-  const res=await request('/api/sandbox-move',{method:'POST',body:JSON.stringify({size:state.size||sandbox.board.length,board:sandbox.board,initial_board:sandbox.baseBoard,initial_player:sandbox.basePlayer,to_play:color,moves:sandbox.moves}),signal:op.controller.signal,handleConflict:false,timeoutMs:50000});
+  const res=target.local?await LocalKataGo.move(target,op.controller.signal,note=>{
+   if(sandboxRequest===op&&sandbox===target){target.note=note;renderSandboxChrome();}
+  }):await request('/api/sandbox-move',{method:'POST',body:JSON.stringify({size:state.size||sandbox.board.length,board:sandbox.board,initial_board:sandbox.baseBoard,initial_player:sandbox.basePlayer,to_play:color,moves:sandbox.moves}),signal:op.controller.signal,handleConflict:false,timeoutMs:50000});
   if(sandboxRequest!==op||sandbox!==target||sandbox.moves.length!==moveLen||sandbox.toPlay!==color)return;
   sandboxRequest=null;sandbox.busy=false;
   if(res?.pass)applySandboxMove(0,0,{byAi:true,pass:true});
@@ -2221,7 +2234,7 @@ async function requestSandboxAi(){
  }catch(error){
   if(sandboxRequest!==op||sandbox!==target)return;
   sandboxRequest=null;sandbox.autoColor=0;
-  sandbox.busy=false;sandbox.note='已暂停，点“电脑一直下”重试。';toast(error.message||'KataGo 暂时没有完成应手。');render();
+  sandbox.busy=false;sandbox.note=target.local?'本机计算未完成，可重试或手动摆棋。':'已暂停，点“电脑一直下”重试。';toast(error.message||'KataGo 暂时没有完成应手。');render();
  }
 }
 function sandboxPlay(x,y){
@@ -2233,12 +2246,14 @@ function startSandbox(fromStart=false,keepAuto=false,empty=false,size=state?.siz
  if(!state)return;
  const prevAuto=keepAuto&&sandbox?sandbox.autoColor:0;
  cancelSandboxAi();
- const basePlayer=state.initial_player||state.to_play||1,defenderColor=3-basePlayer;
+ const local=typeof accountSession!=='undefined'&&accountSession?.private_library===false;
+ const basePlayer=empty?1:state.initial_player||state.to_play||1,defenderColor=keepAuto&&sandbox?sandbox.defenderColor:3-basePlayer;
  const baseBoard=empty?Array.from({length:size},()=>Array(size).fill(0)):(state.initial_board||state.board).map(row=>[...row]);
  const board=empty?baseBoard.map(row=>[...row]):((fromStart?state.initial_board:state.board)||state.board).map(row=>[...row]);
  const initialMoves=fromStart||empty?[]:(state.moves||[]).map(m=>m.pass?{color:m.color,pass:true}:{color:m.color,x:m.x,y:m.y});
  const priorKeys=fromStart||empty?[]:(state.history||[]).map(h=>h.board?.flat?.().join('')||'').filter(Boolean);
  sandbox={board,baseBoard,basePlayer,moves:initialMoves,seenKeys:priorKeys,toPlay:empty?1:fromStart?basePlayer:state.to_play,last:fromStart||empty?null:state.last_move,defenderColor,autoColor:prevAuto,busy:false,history:[],note:'',profileId:state.profile?.id,lessonId:state.lesson?.id,mode:state.mode,free:empty};
+ sandbox.local=local;
  pendingMove=null;inspection=null;render();
  if(sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();
 }
@@ -2248,12 +2263,18 @@ function renderSandboxChrome(){
  document.querySelector('.board-card')?.classList.toggle('sandbox-active',on);
  if(on){
   for(const id of ['open-coach','next-result','undo','pass','restart','ai-move'])$(id).hidden=true;
-  const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=!!state.engine?.available;
+  const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=sandbox.local?!!globalThis.LocalKataGo?.supported():!!state.engine?.available;
   $('sandbox-turn').textContent=`自己摆棋 · ${sandbox.busy?'KataGo 正在推演…':`轮到${sandbox.toPlay===1?'黑':'白'}`}`+(sandbox.note&&!sandbox.busy?' · '+sandbox.note:'');
   const toggle=$('sandbox-ai-toggle');
   if(toggle){toggle.hidden=!engineOk;toggle.disabled=!engineOk;toggle.setAttribute('aria-pressed',String(autoOn));toggle.textContent=autoOn?'⏸ 暂停电脑':'▶ 电脑一直下';}
   const help=$('sandbox-help');
   if(help)help.textContent=autoOn?`你执${atkName}，KataGo 执${defName}。它会推演局部变化，点“暂停电脑”就能自己摆。`:engineOk?`点“电脑一直下”，让 KataGo 执${defName}陪你练。不记成绩。`:'可以自己摆黑白两边的棋。不记成绩。';
+  $('sandbox-reset').textContent=sandbox.free?'重新摆棋':'回到题目开始';
+  if(sandbox.local){
+   toggle.textContent=autoOn?'暂停本机陪练':'开启本机陪练';
+   $('sandbox-turn').textContent=sandbox.busy?sandbox.note:`轮到${sandbox.toPlay===1?'黑':'白'}棋`+(sandbox.note?' · '+sandbox.note:'');
+   help.textContent=!engineOk?'这台设备暂不支持本机陪练，可以手动摆棋。':autoOn?`你执${atkName}，本机 KataGo 执${defName}。本局不保存、不计分。`:`KataGo 在本机计算，首次应手下载约 12 MB。本局不保存。`;
+  }
   $('sandbox-undo').disabled=!sandbox.history.length&&!sandbox.busy;
   $('sandbox-switch').disabled=sandbox.busy;
   $('sandbox-reset').disabled=sandbox.busy;

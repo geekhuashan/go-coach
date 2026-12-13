@@ -1,4 +1,5 @@
 .local/
+static/katago-v1/
 __pycache__/
 output/
 .playwright-cli/

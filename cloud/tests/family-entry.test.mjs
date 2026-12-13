@@ -54,7 +54,7 @@ test('default entry does not accept claimed household identity and deployment ke
   }
   const config=JSON.parse(readFileSync(new URL('../../wrangler.jsonc',import.meta.url),'utf8'));
   assert.equal(config.main,'cloud/entry.mjs');assert.equal(config.workers_dev,false);
-  assert.equal(config.assets.run_worker_first,true);
+  assert.deepEqual(config.assets.run_worker_first,['/*','!/katago-v1/*']);
   assert.match(readFileSync(new URL('../entry.mjs',import.meta.url),'utf8'),/export \{default\} from '\.\/accounts.mjs'/);
 });
 

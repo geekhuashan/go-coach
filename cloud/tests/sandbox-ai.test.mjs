@@ -382,4 +382,41 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
   assert.equal($('sandbox-ai-toggle').textContent, '▶ 电脑一直下');
   ctx.sandboxPlay(0, 0);
   assert.equal(calls.length, 2);
+
+  const localCalls = [];
+  ctx.accountSession = {private_library:false};
+  ctx.navigator.onLine = false;
+  ctx.state.engine.available = false;
+  ctx.LocalKataGo = {
+    supported: () => true,
+    stop() {},
+    move: (position, signal) => new Promise((resolve, reject) => localCalls.push({position, signal, resolve, reject})),
+  };
+  ctx.startSandbox(false, false, true, 19);
+  assert.equal($('sandbox-ai-toggle').textContent, '开启本机陪练');
+  $('sandbox-ai-toggle').onclick();
+  ctx.sandboxPlay(3, 3);
+  assert.equal(localCalls[0].position.board.length, 19);
+  localCalls[0].resolve({x:15, y:15});
+  await tick();
+  assert.equal(ctx.sandbox.board[15][15], 2);
+  ctx.sandboxPlay(3, 15);
+  $('sandbox-ai-toggle').onclick();
+  assert.equal(localCalls[1].signal.aborted, true);
+  localCalls[1].resolve({x:15, y:3});
+  await tick();
+  assert.equal(ctx.sandbox.board[3][15], 0);
+  $('sandbox-ai-toggle').onclick();
+  localCalls[2].reject(Error('unsupported'));
+  await tick();
+  assert.equal(ctx.sandbox.autoColor, 0);
+  assert.equal(ctx.sandbox.busy, false);
+  assert.equal(ctx.sandbox.board[15][3], 1);
+  $('sandbox-ai-toggle').onclick();
+  $('sandbox-exit').onclick();
+  assert.equal(localCalls[3].signal.aborted, true);
+  localCalls[3].resolve({x:15, y:3});
+  await tick();
+  assert.equal(ctx.sandbox, null);
+  assert.equal(calls.length, 2);
 });
