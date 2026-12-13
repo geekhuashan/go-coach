@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:beginner": "node beginner/build.cjs",
+    "dev:beginner": "npm run build:beginner && python3 -m http.server 8770 --bind 127.0.0.1 --directory .local/beginner",
+    "test:beginner": "node --test beginner/tests/*.test.mjs",
     "dev:cloud": "wrangler dev --port 8787",
     "deploy": "npm run build:patterns && wrangler deploy",
     "test:cloud": "node --test cloud/tests/*.test.mjs",
