@@ -1,4 +1,13 @@
-# 第三方围棋题目数据
+# 第三方题库与课程
+
+仓库根目录的 [MIT 许可证](../LICENSE)适用于项目自有代码及配套软件文档。第三方内容继续受各自许可约束。
+
+## 分发前核对
+
+- [入门互动版](../beginner/README.md)的构建只引入指定的原创练习和本地逻辑，不打包 Go Game Guru 题库、视频或 KataGo。
+- 完整版的非商业题库既有 `data/gogameguru/` 下的原题、转换数据与复核变化，也有 `cloud/builtin-lessons.json` 中的对应条目。`cloud/lesson-review.mjs` 还直接导入复核变化。未取得商业授权时，商用构建需排除这些内容，重新生成目录并核查实际产物及已导入数据库中的题目。
+- `static/teaching-videos.json` 收录的第三方课程链接不授予视频下载、转载或打包分发权。自行部署时请使用有权提供的教材和影音内容。
+- [本机引擎](LOCAL_KATAGO.md)和[云端 HumanSL 模型](../deploy/cloudflare/human-license.txt)有各自的许可和署名要求。
 
 ## Go Game Guru
 
@@ -6,7 +15,7 @@
 
 原题、原英文讲解及由它们转换出的结构化题目遵循 **Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International（CC BY-NC-SA 4.0，署名—非商业性使用—相同方式共享）**。完整许可保存在 [UPSTREAM_LICENSE](../data/gogameguru/UPSTREAM_LICENSE)，原项目说明保存在 [UPSTREAM_README.md](../data/gogameguru/UPSTREAM_README.md)。亦可核对[该提交的原许可](https://github.com/gogameguru/go-problems/blob/eee12b2e39d59dbe81a8b9eaa7d4f103978d9224/LICENSE)与[许可说明](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
 
-使用、展示或再分发这些数据时须保留作者署名、来源与许可证说明，注明做过的转换；仅限许可允许的非商业用途，分发改编题目时须按相同方式共享。题目数据的许可与应用代码许可分开；此数据导入没有为本项目代码添加或更换许可证，也不表示作者为本应用背书。
+使用、展示或再分发这些数据时须保留作者署名、来源与许可证说明，注明做过的转换。仅限许可允许的非商业用途，分发改编题目时须按相同方式共享。收录题目不表示作者为本应用背书。
 
 ## 转换范围与验证结果
 

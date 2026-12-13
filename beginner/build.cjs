@@ -23,7 +23,8 @@ const marker='<script type="module" src="./app.mjs"></script>';
 const template=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 if(template.split(marker).length!==2)throw new Error('找不到唯一的入门版脚本入口。');
 const script=build.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
-const html=template.replace(marker,()=>`<script>${script}</script>`)
+const license=fs.readFileSync(path.join(root,'LICENSE'),'utf8');
+const html=template.replace(marker,()=>`<script type="text/plain" id="software-license">${license}</script>\n<script>${script}</script>`)
  .replace("script-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'");
 if(/https?:\/\/|\.huashan\.app|\/api\/|fetch\s*\(|XMLHttpRequest|WebSocket|session_secret|Bearer /i.test(html)){
  throw new Error('入门版出现外部服务或凭据引用。');

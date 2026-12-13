@@ -77,4 +77,6 @@ node --test cloud/tests/local-katago.test.mjs cloud/tests/sandbox-ai.test.mjs cl
 
 构建使用锁定的 [xiaokuihua-engine-go 1.0.0](https://www.npmjs.com/package/xiaokuihua-engine-go/v/1.0.0)，包含 [KataGo v1.15.3](https://github.com/lightvector/KataGo/tree/v1.15.3) 的 Eigen WebAssembly 移植和 g170e-b10c128-s1141046784-d204142634 网络。发布时由[构建脚本](../scripts/build-katago.mjs)校验 SHA-256，拼接单线程适配器并保留[引擎许可及修改说明](https://go.huashan.app/katago-v1/LICENSE.md)与[第三方声明](https://go.huashan.app/katago-v1/source/THIRD-PARTY-NOTICES.txt)。移植接口源文件在依赖包的 `source/mt/katago-kgapi.cpp`。部署入口见[云端说明](CLOUD.md)。
 
+分发该引擎时请保留上游声明。依赖包标明 KataGo 采用 MIT，所用 g170 网络为 CC0，Eigen 3.4.0 采用 MPL 2.0。上游说明提到修改过 Eigen 的 SSE 代码，当前依赖包内尚未定位到对应修改的完整源码或补丁。再分发 WASM 前，请按 [MPL 2.0 第 3.2 节](https://www.mozilla.org/MPL/2.0/#distribution-of-executable-form)核实接收者可取得该构建所用的 MPL 组件源码（含修改），并提供获取方式。
+
 验收时使用隔离账号，打开网络面板。普通做题不请求 `/katago-v1/`。开启陪练并走到电脑回合，首次只取一个 `.js`、一个 `.wasm` 和 `go-net.data`。应手期间不应出现 `/api/analyze`、`/api/sandbox-move` 或用于 AI 的 `/api/action`。断网再下一手，确认电脑能回答。模拟模型加载失败、退出或换账号，确认不发生云端回退和跨局落子。
