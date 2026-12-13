@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+if(/\/_mobile$/.test(globalThis.location?.pathname))document.body.dataset.nativeToolbar='true';
 let activeView='board';
 let teachingPlayback=null,teachingPlaybackEpoch=0,teachingPlaybackRequest=null;
 function showView(view,{focus=false}={}){

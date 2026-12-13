@@ -596,7 +596,12 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
 #private-app .play-tools .primary-modes button[aria-pressed=true]{color:#fffdf6;background:var(--tool-green);box-shadow:0 2px 4px #1b473526}
 #private-app .play-tools #practice-controls{display:flex;align-items:center;flex:1;min-width:0;max-width:none;gap:8px;margin:0;padding:0;border:0;flex-wrap:nowrap}
 #private-app .play-tools label[for=practice-mode]{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-#private-app .play-tools #practice-mode{flex:none;width:auto;min-width:0;min-height:44px;padding:0 9px;border-radius:11px;background-color:#fffcf5;color:#584936;border:1px solid #d8cbb5;font-size:14px;font-weight:550;cursor:pointer}
+#private-app .play-tools #practice-mode{
+ appearance:none;flex:none;width:auto;min-width:0;min-height:44px;padding:0 29px 0 11px;border-radius:11px;
+ background:linear-gradient(45deg,transparent 49%,currentColor 51%) right 15px center/5px 5px no-repeat,
+ linear-gradient(135deg,currentColor 49%,transparent 51%) right 10px center/5px 5px no-repeat,#fffcf5;
+ color:#584936;border:1px solid #d8cbb5;font-size:14px;font-weight:550;cursor:pointer
+}
 #private-app .play-tools #pick-question{flex:none;margin:0;background:#f5ddaf;color:#654117;padding-inline:15px;font-size:15px}
 #private-app .play-tools #practice-progress{flex:0 1 auto;margin:0 0 0 8px;color:#5f6c59;font-size:12px;line-height:1.5;letter-spacing:.2px;font-variant-numeric:tabular-nums}
 #private-app .play-tools #practice-progress[style*="--solved"]::after{
@@ -641,7 +646,7 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
  #private-app .play-tools #practice-progress{grid-column:1/-1;width:100%;margin:0;display:flex;align-items:center;gap:10px;padding:0 6px;font-size:12px;color:#46573e}
  #private-app .play-tools #practice-progress[style*="--solved"]::after{flex:1;margin:0}
  #private-app .play-tools #pick-question{padding-inline:10px;font-size:14px}
- #private-app .play-tools #practice-mode{padding-inline:5px;font-size:14px}
+ #private-app .play-tools #practice-mode{padding-inline:7px 24px;font-size:14px}
  #private-app .play-tools :is(#open-menu,.go-fullscreen,.go-world-chip,#open-growth){padding-inline:6px}
  #private-app .play-tools #open-growth span span{display:none}
 }
@@ -655,7 +660,7 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
  main#private-app .play-tools .play-bar span.go-stars{padding:0 7px}
  #private-app .play-tools #current-learner{padding:3px 5px;font-size:12px}
  #private-app .play-tools #pick-question{gap:4px;padding-inline:8px}
- #private-app .play-tools #practice-mode{padding-inline:4px;min-width:86px}
+ #private-app .play-tools #practice-mode{padding-inline:6px 22px;min-width:86px;background-position:right 12px center,right 7px center}
 }
 @media(max-width:410px){
  #private-app .play-tools #pick-question svg{display:none}
@@ -672,3 +677,8 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
  #private-app .play-tools .primary-modes button{font-size:12px;padding-inline:2px}
  #private-app .play-tools .play-launcher[data-play-mode=lesson]{column-gap:3px}
 }
+body[data-native-toolbar] #private-app .play-tools :is(.go-back,.go-page-label,.go-fullscreen){display:none}
+body[data-native-toolbar] #private-app .play-tools #current-learner{display:block;margin-left:5px}
+body[data-native-toolbar] #private-app .play-tools #open-growth{flex-direction:row;font-size:14px;gap:5px;padding:0 8px}
+body[data-native-toolbar] #private-app .play-tools #open-menu span{display:inline}
+@media(forced-colors:active){#private-app .play-tools #practice-mode{appearance:auto;padding-inline:4px}}
