@@ -35,7 +35,15 @@ async function catalogResponse(env,hh){
 async function load(env,request,forcedId=null){
  for(let attempt=0;attempt<3;attempt++){try{return await loadOnce(env,request,forcedId)}catch(error){if(!error.catalogChanged||attempt===2)throw error}}
 }
-async function loadOnce(env,request,forcedId=null){const hh=household(env),family=await initialize(env);const profiles=await rows(env.DB.prepare('SELECT id,name FROM profiles WHERE household_id=? ORDER BY created_at,id').bind(hh));const proposed=forcedId||cookies(request).go_profile;const id=profiles.some(p=>p.id===proposed)?proposed:profiles.some(p=>p.id==='parent')?'parent':profiles[0]?.id;if(!id)fail('家庭档案不存在。',500);
+async function loadOnce(env,request,forcedId=null){
+ const hh=household(env),account=env.ACCOUNT;
+ const family=account?await env.DB.prepare('SELECT revision FROM households WHERE id=?').bind(hh).first():await initialize(env);
+ const profiles=account?.privateLibrary===false?[{id:account.id,name:account.name}]:account
+  ?await rows(env.DB.prepare('SELECT profile_id AS id,username AS name FROM go_accounts WHERE household_id=? ORDER BY profile_id').bind(hh))
+  :await rows(env.DB.prepare('SELECT id,name FROM profiles WHERE household_id=? ORDER BY created_at,id').bind(hh));
+ const proposed=forcedId||cookies(request).go_profile;
+ const id=account?account.id:profiles.some(p=>p.id===proposed)?proposed:profiles.some(p=>p.id==='parent')?'parent':profiles[0]?.id;
+ if(!family||!profiles.some(profile=>profile.id===id))fail('学习档案不存在。',403);
  const sync=await syncSnapshot(env,hh,id);sync.revision=family.revision;
  const [row,catalog,evidence,recent,total,notes,markers,completedRows]=await Promise.all([
  env.DB.prepare('SELECT * FROM profiles WHERE household_id=? AND id=?').bind(hh,id).first(),
@@ -52,7 +60,7 @@ async function loadOnce(env,request,forcedId=null){const hh=household(env),famil
  const independent=evidence.map(a=>parse(a.record_json)),latest=recent.map(a=>parse(a.record_json));const stats=learning(catalog,independent,total.count),chosen=recommend(catalog,independent,stats,latest,state.lesson?.id,completedRows.map(r=>r.lesson_id));
  const recommended=chosen?await fullLesson(env,hh,catalog,chosen.id):null;stats.recommendation=recommended?{...publicLesson(recommended),reason:chosen.reason,adjustment:chosen.adjustment}:null;
  const helped=[...new Set([...parse(row.helped_json,[]),...markers.map(m=>m.lesson_id)])];if(state.lesson&&helped.includes(state.lesson.id))state.assisted=true;
- return {hh,sync,revision:family.revision,profileId:id,profile:{id,name:row.name},profiles,state,matchRow,catalog,evidence:independent,recent:latest,learning:stats,helped,completed:completedRows.map(r=>r.lesson_id),runs:parse(row.runs_json,{}),row};
+ return {hh,sync,revision:family.revision,profileId:id,profile:{id,name:account?.name||row.name},profiles,state,matchRow,catalog,evidence:independent,recent:latest,learning:stats,helped,completed:completedRows.map(r=>r.lesson_id),runs:parse(row.runs_json,{}),row};
 }
 export async function contextKey(s){return digest(JSON.stringify({size:s.size,board:s.board,moves:s.moves,to_play:s.to_play,mode:s.mode,lesson:s.lesson?.id||null,match:s.match_id||null,demo:!!s.demo_active,...(s.assessment?.review?{review:s.assessment.review}:{})}));}
 async function completedMatchStates(env,ctx) {
@@ -142,7 +150,8 @@ async function publicContext(env,ctx,answered){const key=await contextKey(ctx.st
  ctx.state.lesson_attempted&&!ctx.state.demo_active?(answered?.state.lesson?.id===ctx.state.lesson?.id&&answered?.explanation!==undefined?answered.explanation:lessonExplanation(env,ctx.hh,ctx.state)):null]);
  let coach=null;
  try{coach=lessonCoach(ctx.state,notes);}catch{console.warn('Skipped unavailable lesson replay');}
- return {...publicState(ctx.state),lesson_coach:coach,sync:ctx.sync,practice_mode:ctx.runs._practice_mode||'recommended',practice_progress:practice(ctx,ctx.state.lesson?.id,ctx.runs._practice_mode||'recommended',true),revision:ctx.revision,profile:ctx.profile,profiles:ctx.profiles,learning:ctx.learning,completed_lesson_ids:ctx.completed||[],growth:growthFor(growthLessons,ctx.evidence,{profileId:ctx.profileId}),recent_attempts:ctx.recent.slice(0,10),recent_matches:matches.map(matchSummary),computer_turn:computerTurn(ctx.state),context_key:key,llm_explanation:await savedTeacherAnswer(env,ctx,explanation),rating,engine:engineConfiguration(env,ctx.state)};
+ const players=env.ACCOUNT?{profiles:[ctx.profile],match_players:ctx.profiles}:{profiles:ctx.profiles};
+ return {...publicState(ctx.state),lesson_coach:coach,sync:ctx.sync,practice_mode:ctx.runs._practice_mode||'recommended',practice_progress:practice(ctx,ctx.state.lesson?.id,ctx.runs._practice_mode||'recommended',true),revision:ctx.revision,profile:ctx.profile,...players,learning:ctx.learning,completed_lesson_ids:ctx.completed||[],growth:growthFor(growthLessons,ctx.evidence,{profileId:ctx.profileId}),recent_attempts:ctx.recent.slice(0,10),recent_matches:matches.map(matchSummary),computer_turn:computerTurn(ctx.state),context_key:key,llm_explanation:await savedTeacherAnswer(env,ctx,explanation),rating,engine:engineConfiguration(env,ctx.state)};
 }
 function guard(){return 'EXISTS(SELECT 1 FROM households WHERE id=? AND op_token=?)';}
 async function commit(env,ctx,build){const token=crypto.randomUUID(),expectedCatalog=snapshotVersion(ctx.catalog),statements=build(token);
@@ -152,6 +161,7 @@ async function commit(env,ctx,build){const token=crypto.randomUUID(),expectedCat
 async function conflict(env,request){return json({error:'棋盘已在另一设备更新，请查看最新局面后重试。',state:await publicContext(env,await load(env,request))},409);}
 function timeoutBudget(value,fallback,maximum){const numeric=Number(value);return Number.isFinite(numeric)&&numeric>0?Math.min(maximum,Math.max(1,Math.floor(numeric))):fallback;}
 function engineBackends(env){
+ if(env.ACCOUNT&&!env.ACCOUNT.privateLibrary)return {cloudflare:null,vps:null};
  const cloudflare=env.ENGINE?{label:'Cloudflare',backend:'cloudflare',stub:()=>env.ENGINE.get(env.ENGINE.idFromName('katago'))}:null;
  const vps=env.ENGINE_URL&&env.ENGINE_TOKEN?{url:env.ENGINE_URL,token:env.ENGINE_TOKEN,label:'VPS',backend:'vps'}:null;
  return {cloudflare,vps};
@@ -391,10 +401,14 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  if(path==='/api/health'&&request.method==='GET')return json({ok:true,cloud:true});
  if(path==='/api/session'&&request.method==='GET')return json({authenticated:await authenticated(request,env),cloud:true});
  if(path==='/api/login'&&request.method==='POST')return await login(env,request,await body(request));
- if(!await authenticated(request,env))return error('请先输入家庭密码登录。',401);
+ if(!env.ACCOUNT&&!await authenticated(request,env))return error('请先登录。',401);
  if(path.startsWith('/api/videos/'))return await videoResponse(request,env);
  if(path==='/api/logout'&&request.method==='POST')return json({authenticated:false,cloud:true},200,{'Set-Cookie':'go_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0'});
- if(request.method==='GET'&&path==='/api/sync')return json(await syncSnapshot(env,household(env),cookies(request).go_profile));
+ if(request.method==='GET'&&path==='/api/sync')return json(await syncSnapshot(env,household(env),env.ACCOUNT?.id||cookies(request).go_profile));
+ if(request.method==='GET'&&path==='/api/llm/settings'&&env.ACCOUNT){
+  const settings=env.ACCOUNT.privateLibrary?await llmSettings(env):{};
+  return json({enabled:!!settings.enabled,has_api_key:!!settings.encrypted_key});
+ }
  if(request.method==='GET'&&path==='/api/llm/settings')return json(safeSettings(await llmSettings(env)));
  if(request.method==='GET'&&path==='/api/lessons')return await catalogResponse(env,household(env));
  if(request.method==='POST'&&path==='/api/sandbox-move'){
@@ -413,13 +427,18 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
    for(const name of ['size','mode','match','match_id','initial_board','initial_player','moves'])state[name]=saved[name];
    return json({state,profile_id:ctx.profileId});
   }
-  if(path==='/api/profiles')return json(ctx.profiles);
+  if(path==='/api/profiles')return json(env.ACCOUNT?[ctx.profile]:ctx.profiles);
   if(path==='/api/history')return await historyRoute(env,ctx,url);
   if(path==='/api/sgf'){let state=ctx.state;const id=url.searchParams.get('match_id');if(id){const row=await env.DB.prepare('SELECT state_json FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(ctx.hh,id,ctx.profileId,ctx.profileId).first();if(!row)fail('找不到这位学习者参与的对局。',404);state=parse(row.state_json);}return new Response(sgf(state),{headers:{'Content-Type':'application/x-go-sgf; charset=utf-8','Content-Disposition':'attachment; filename="practice.sgf"','Cache-Control':'no-store'}});}
   return error('接口不存在。',404);
  }
  if(request.method!=='POST')return error('请求方法不支持。',405);
  const a=manualBody||await body(request,path==='/api/migrate'?5*1024*1024:path==='/api/lessons/import'?262144:32768);
+ if(env.ACCOUNT&&path==='/api/action'){
+  if(['add_profile','switch_profile'].includes(a.type))return error('请退出后登录其他账号。',403);
+  if(!env.ACCOUNT.privateLibrary&&['new','ai_move','review_move','lesson_playout'].includes(a.type))return error('此账号未开通对弈服务。',403);
+  if(a.expected_profile_id!==ctx.profileId)return error('账号已变更，请刷新。',403);
+ }
  if(path==='/api/llm/test')return await llmRoute(env,request,path,a,ctx);
  if(!Number.isInteger(a.revision)||a.revision!==ctx.revision)return conflict(env,request);
  if(path!=='/api/llm/settings'&&a.expected_profile_id!==ctx.profileId)return conflict(env,request);

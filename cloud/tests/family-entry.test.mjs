@@ -53,7 +53,9 @@ test('default entry does not accept claimed household identity and deployment ke
     assert.deepEqual(await(await worker.fetch(req('/api/session',{headers}),env)).json(),{authenticated:false,cloud:true});
   }
   const config=JSON.parse(readFileSync(new URL('../../wrangler.jsonc',import.meta.url),'utf8'));
-  assert.equal(config.main,'cloud/family-entry.mjs');assert.equal(config.workers_dev,false);assert.deepEqual(config.routes,[]);
+  assert.equal(config.main,'cloud/entry.mjs');assert.equal(config.workers_dev,false);
+  assert.equal(config.assets.run_worker_first,true);
+  assert.match(readFileSync(new URL('../entry.mjs',import.meta.url),'utf8'),/export \{default\} from '\.\/accounts.mjs'/);
 });
 
 test('family entry preserves both existing learners, selected profile and learning records',async()=>{

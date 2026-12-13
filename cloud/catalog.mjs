@@ -12,6 +12,8 @@ const missingSchema=error=>/no such table|does not exist/i.test(error?.message||
 const version=row=>row?`${row.epoch}:${row.revision}`:'empty:0';
 // Bump this presentation version if the bundled curriculum/curation changes.
 export const formatVersion='catalog-study-v3';
+const sharedBuiltins=Object.freeze([...builtinLessons]);
+snapshotDetails.set(sharedBuiltins,{version:formatVersion+':empty:0',publicText:null});
 export function catalogChanged(){return Object.assign(new Error('题库已更新，正在重新读取。'),{catalogChanged:true,status:503})}
 export async function catalogVersion(env,hh){
  try{const row=await env.DB.prepare('SELECT epoch,revision FROM catalog_versions WHERE household_id=?').bind(hh).first();return {token:formatVersion+':'+version(row),row};}
@@ -35,6 +37,7 @@ export async function syncSnapshot(env,hh,proposed){
 }
 function householdCache(env){let cache=caches.get(env.DB);if(!cache){cache=new Map();caches.set(env.DB,cache)}return cache}
 export async function loadCatalog(env,hh){
+ if(env.ACCOUNT?.privateLibrary===false)return sharedBuiltins;
  const cache=householdCache(env),previous=cache.get(hh),current=await catalogVersion(env,hh);
  if(current){
   if(previous?.version===current.token)return previous.catalog;
@@ -67,6 +70,7 @@ export async function growthCatalog(env,hh,catalog,evidence){
 }
 export async function fullLesson(env,hh,catalog,id){
  const builtin=builtinById.get(id);if(builtin)return builtin;
+ if(catalog===sharedBuiltins)return null;
  const details=snapshotDetails.get(catalog);if(!details?.version)return catalog.find(l=>l.id===id)||null;
  if(details.full.has(id)){const lesson=details.full.get(id);details.full.delete(id);details.full.set(id,lesson);return lesson;}
  const row=await env.DB.prepare('SELECT v.epoch,v.revision,l.lesson_json FROM catalog_versions v LEFT JOIN lessons l ON l.household_id=v.household_id AND l.id=? WHERE v.household_id=?').bind(id,hh).first();
@@ -77,7 +81,7 @@ export function lessonListItem(l){const out={};for(const k of ['id','title','pro
 export async function publicCatalogText(env,hh,catalog){
  const details=snapshotDetails.get(catalog);if(details?.publicText!==null&&details?.publicText!==undefined)return details.publicText;
  let list;
- if(details?.version){
+ if(details?.version&&catalog!==sharedBuiltins){
   const entries=await rows(env.DB.prepare('SELECT v.epoch,v.revision,c.id,c.public_json,c.objective_kind FROM catalog_versions v LEFT JOIN lesson_catalog c ON c.household_id=v.household_id WHERE v.household_id=? ORDER BY c.id LIMIT 2048').bind(hh));
   if(formatVersion+':'+version(entries[0])!==details.version)throw catalogChanged();
   list=[...builtinLessons,...entries.filter(r=>r.id!==null).map(r=>({...JSON.parse(r.public_json),objective:{kind:r.objective_kind}}))];

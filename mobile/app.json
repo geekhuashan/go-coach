@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "一手一懂",
+    "slug": "go-coach",
+    "scheme": "gocoach",
+    "version": "1.0.0",
+    "icon": "./assets/icon.png",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "app.huashan.gocoach",
+      "supportsTablet": true,
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.huashan.gocoach",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#e4ca96",
+        "foregroundImage": "./assets/adaptive-foreground.png"
+      },
+      "permissions": ["android.permission.INTERNET"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.CAMERA", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"]
+    },
+    "plugins": [
+      ["expo-secure-store", {"configureAndroidBackup": true}],
+      ["expo-splash-screen", {"image": "./assets/icon.png", "imageWidth": 144, "backgroundColor": "#f7f6ef"}],
+      "./plugins/withNativeBuildFixes"
+    ]
+  }
+}

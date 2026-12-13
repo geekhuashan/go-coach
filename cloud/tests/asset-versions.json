@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261213-toolbar-4",
-  "sha256": "fa60086ba0d11ab5530d5532dec2a0db1a31b96a8358db0b453d7204c8cb9873"
+  "v": "20261213-courses-2",
+  "sha256": "fcc71c5206e125db5678a662ac963ccf476396b46ceaf4ec0ab203e124b24199"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261213-toolbar-3",
-  "sha256": "87c010386a9d25d95861b35df86d98fe185fafc4d004617c6d1a1053a4f43e25"
+  "v": "20261213-courses-1",
+  "sha256": "e79b6fa6b8d7035ff2ef14e1aedbb45cd710bd1ff6ee99f9949f61384448c394"
  }
 }

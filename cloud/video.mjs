@@ -1,4 +1,3 @@
-// Called only after the Worker's household-session check; never touches D1.
 const BASE_HEADERS={
  'Cache-Control':'private, no-store',
  'X-Content-Type-Options':'nosniff',
@@ -19,7 +18,7 @@ function singleRange(value,size){
  if(first>=size||(last!==null&&last<first))throw new Error('Unsatisfiable range');
  return {start:first,end:last===null?size-1:Math.min(last,size-1)};
 }
-export async function videoResponse(request,env){
+export async function videoResponse(request,env,reserve=null){
  const match=/^\/api\/videos\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})\.mp4$/.exec(new URL(request.url).pathname);
  if(!match)return failure(request,404,'视频不存在。');
  if(!['GET','HEAD'].includes(request.method))return failure(request,405,'请求方法不支持。',{Allow:'GET, HEAD'});
@@ -34,6 +33,7 @@ export async function videoResponse(request,env){
   try{range=singleRange(request.headers.get('Range'),size);}
   catch{return failure(request,416,'请求的视频范围无效。',{'Content-Range':`bytes */${size}`});}
   const status=range?206:200,length=range?range.end-range.start+1:size;
+  if(reserve&&!await reserve(request.method==='HEAD'?0:length))return failure(request,429,'今日动画额度已用完，仍可练题和观看原站课程。');
   const headers={...BASE_HEADERS,'Content-Type':'video/mp4','Content-Length':String(length)};
   if(range)headers['Content-Range']=`bytes ${range.start}-${range.end}/${size}`;
   if(request.method==='HEAD')return new Response(null,{status,headers});

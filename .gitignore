@@ -12,3 +12,20 @@ node_modules/
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# Native mobile dependencies, generated projects, signing material and builds
+mobile/node_modules/
+mobile/.expo/
+mobile/ios/
+mobile/android/
+mobile/modules/*/android/build/
+mobile/.private/
+mobile/dist/
+mobile/*.apk
+mobile/*.ipa
+mobile/*.app
+mobile/**/*.p12
+mobile/**/*.p8
+mobile/**/*.mobileprovision
+mobile/**/*.keystore
+mobile/**/*.jks

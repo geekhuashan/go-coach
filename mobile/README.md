@@ -1,0 +1,64 @@
+# 一手一懂 · 独立移动 App
+
+应用 ID：`app.huashan.gocoach`。iPhone、iPad 和 Android 共用 Expo / React Native TypeScript 工程，服务固定为 `https://go.huashan.app/`，账号独立于小屋和个人学习站。
+
+原生界面负责登录、注册、账号中心、修改密码、学习进度和开始学习。棋盘复用本仓在线网页。首次以 Bearer 请求 `/app`，服务器换取同源 HttpOnly cookie，并以 303 跳转 `/?native=1`。安装包不包含题库、教材、家庭数据或凭据。
+
+## 运行与构建
+
+在本目录执行：
+
+```sh
+npm ci
+npm run assets:icons
+npm run typecheck
+npm test
+npm start
+```
+
+`npm start` 只启动 Metro，供已准备好的本地原生开发包使用。本项目包含网页会话清理原生模块，不能直接用 Expo Go 运行；下述 Release 包内置 JavaScript，启动时不依赖 Metro。
+
+Android 使用 OpenJDK 21 和 Android SDK，可通过 `JAVA_HOME` 和 `ANDROID_HOME` 指定工具链。iOS 使用完整 Xcode 和 CocoaPods。
+
+```sh
+npm run build:android
+npm run build:ios
+```
+
+- Android：生成 arm64 签名 Release APK，默认输出 `.private/releases/go-coach-1.0.0-1-arm64.apk`；首次生成本 App 独有的持久化 `.private/android-keystore/`。口令通过环境变量传给工具，不打印到日志，不写进工程或 APK。
+- iOS：生成含内置 `main.jsbundle` 的通用 iPhone/iPad Release `.app`，位于 `.private/ios-device/Build/Products/Release-iphoneos/`。当前命令明确禁用签名，不读取 Apple ID、证书或描述文件，不安装设备。该产物完成编译，但签名分发需后续单独操作。
+- 可选模拟器 Release 编译：`npm run build:ios -- --simulator`，输出 `.private/ios-simulator/`，同样不安装。
+- 构建前由 Expo prebuild 和 config plugin 生成 `ios/`、`android/`，不提交生成工程。iOS UTF-8 补丁兼容中文路径及本机 Ruby / CocoaPods；Android Release 必须使用独立签名配置，不回退到调试证书。
+- 原生模块依赖或 plugin 变化后，先运行 `CI=1 EXPO_NO_TELEMETRY=1 npx expo prebuild --no-install`，再重新构建。构建脚本不会自动清理已有工程。
+
+执行 `npm run prepare:ios` 生成工程后，运行 `bash scripts/sign-ios.sh` 使用 Xcode 自动签名并校验真机包。若本机有多个团队，需在环境中指定 `DEVELOPMENT_TEAM`。仅在设置 `IOS_DEVICE_UDID` 时安装到该设备。构建日志和产物在 `.private/`。签名私钥与口令文件应另行安全备份，不能进入公共仓库。
+
+应用图标沿用本仓 `static/favicon.svg` 的木色棋盘与黑白双子品牌，维护副本为 `assets/icon.svg`。`npm run assets:icons` 可重新生成 1024 像素的无透明 iOS 图标与留有安全边距的 Android adaptive 前景；生成 PNG 是应用必需资源，与矢量源一同维护。`expo-splash-screen` 使用同一品牌图作为启动图。图标或启动图配置变化后运行 prebuild 再构建。
+
+## 账号与接口
+
+| 操作 | 请求 | 客户端行为 |
+| --- | --- | --- |
+| 登录 / 注册 | `POST /api/account/login` 或 `/api/account/register`，JSON `{username,password}`，带 `X-Go-Client: mobile` | 接受 `{token,username}`，令牌存本 App 的 SecureStore |
+| 恢复账号 | `GET /api/account/me`，Bearer | 取得 `{username}` 后才进入学习首页，过期清除会话 |
+| 学习进度 | `GET /api/state`，Bearer | 显示 `practice_progress`、`lesson`、`learning`，返回首页、切回前台和下拉时刷新 |
+| 修改密码 | `POST /api/account/password`，Bearer，JSON `{password,newPassword}` | 保持当前令牌，提示其他设备需重登；当前密码错误时先验证会话，不误退当前账号 |
+| 退出 | `POST /api/account/logout`，Bearer | 先卸载棋盘与原生账号页，再清除本机令牌、进度和网页会话 |
+| 打开棋盘 | 首次 `GET /app` 带 Bearer | 接受同源 303 到 `/?native=1`；后续依靠 cookie，不向网页 JavaScript 注入令牌 |
+| 网页退出 | `window.ReactNativeWebView.postMessage('logout')` | 仅接受来自独立站同源页面的消息，进入相同退出流程；兼容 JSON `{type:"logout"}` |
+
+账号名为 2–24 位汉字、英数字、`_`、`-`，密码为 10–128 个字符。密码只保留在当前表单内存，开始请求后清空；不会写进日志、安全存储、URL 或 bundle。原生 API 使用 Bearer，忽略环境 cookie，并拒绝重定向。WebView 阻止跨源、文件与脚本 URL 导航，不自动打开外部窗口。
+
+WebView 允许独立站全部同源路径，包含 `/?native=1`、脚本、样式、题库及视频。仅 `/app` 和根文档的 401/403 触发过期退出；文档连接失败提供重连，其他资源的 401/403/404/5xx 不触发退出。
+
+`modules/go-coach-browser/` 是本地原生会话清理模块：iOS 清理本 App 的默认 WebKit 数据与原生 HTTP cookie/cache，棋盘使用非持久 WebView；Android 清理 cookie、WebStorage、缓存和历史。清理等待 React 卸载棋盘后才执行。令牌使用设备专属、解锁后可访问的 Keychain / Android Keystore 存储。Android 禁用应用备份。
+
+退出立即从界面和内存丢弃原账号，迟到的进度响应不能覆盖新账号。安全存储或网页会话清理失败时阻止重新登录，提供重试。断网退出仍清除本机；服务端撤销未确认会明确提示。启动时无法验证令牌则停在恢复页，不能打开旧账号的棋盘。
+
+## 验证与边界
+
+`npm test` 使用公开契约及隔离假数据，不接触生产账号。覆盖校验边界、客户端头、Bearer、改密、初次棋盘 URL、同源 303 目标、资源错误不误退出、网页退出消息、恢复过期、断网退出、安全存储失败、旧账号迟到响应、恢复失败后撤销令牌和清理失败后阻止登录。
+
+Android 构建执行 `apksigner verify`；两端构建均执行 `scripts/audit-package.cjs`，检查产物没有签名私钥、口令文件、私有配置和测试凭据，确认内置生产 JS bundle。`.private/`、生成工程和依赖均由仓库 `.gitignore` 排除。
+
+安装验收使用隔离测试账号。检查登录后打开棋盘、网页和 App 双向续练、切回前台、改密、退出换号及断网恢复。第三方课程仅在点播时嵌入 B 站官方播放器，限制在子框架内。顶层页面只允许围棋服务。验证关闭播放器后不再播放，退出后下一位棋手无法查看上一个人的进度。

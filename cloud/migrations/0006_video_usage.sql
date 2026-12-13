@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS go_video_usage (
+  scope TEXT PRIMARY KEY,
+  day TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  requests INTEGER NOT NULL
+);
