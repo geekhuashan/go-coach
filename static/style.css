@@ -220,6 +220,12 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #chapter-question-panel .chapter-list-label{font-size:15px;padding-top:12px}
 #chapter-browse-title{font-size:14px;text-align:center;color:#607065;margin:14px 0 10px}
 #picker-next{display:block;width:100%;min-height:48px;border-radius:12px}
+#picker-video,#picker-intro{width:100%;margin-top:8px;border-radius:12px;background:#f6ecd7;color:#664717}
+#picker-video{min-height:44px;font-size:14px;white-space:normal;text-wrap:balance}
+#picker-intro summary{cursor:pointer;padding:14px;font-weight:650;font-size:15px}
+#picker-intro p{margin:0 14px 10px;font-size:14px;line-height:1.55}
+#picker-intro-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:6px;padding:0 10px 10px}
+#picker-intro-list button{font-size:14px;text-align:left;white-space:normal;min-height:44px;padding:8px;background:#fffdf8}
 .picker-legend{display:flex;gap:20px;justify-content:center;font-size:13px;color:#357342;margin:14px 0 4px}
 .picker-legend span:first-child{color:#264e3a}
 #chapter-question-grid{gap:9px;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));padding:6px 2px}
@@ -513,7 +519,10 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
 #video-lesson-tools button:first-of-type{background:var(--green);color:white}
 #video-lesson-tools:not(:empty)+#video-player-status:empty{display:none}
 #teaching-video.board-zoom{object-fit:cover;aspect-ratio:1;width:min(100%,52dvh);height:auto;min-height:0;margin:auto}
-#teaching-video.board-zoom.upper-board{object-position:50% 28%}
+#teaching-video.board-zoom[data-focus=left]{object-position:21% center}
+#teaching-video.board-zoom[data-focus=andy]{object-position:36% center}
+#teaching-video.board-zoom[data-focus=wang]{object-position:5% center}
+#teaching-video.board-zoom[data-focus=gong]{object-position:32% center}
 #teaching-video:fullscreen{object-fit:contain}
 @media(min-width:640px) and (orientation:landscape){
  #video-player-dialog[open]:has(.portrait){display:grid;grid-template-columns:min(42%,76dvh) 1fr;gap:0 16px;padding:14px;align-items:center}

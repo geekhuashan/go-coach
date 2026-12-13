@@ -34,6 +34,8 @@ D1 按学习者、对局、作答、掌握证据、想法和讲解分别保存�
 
 ## KataGo 服务
 
+练习题的「自己摆棋 → 电脑一直下」调用无状态 `/api/sandbox-move`。Worker 在同一计算通道内依次请求 `/move` 初选、`/analyze` 补充局部候选，再对最多四个合法落点分组请求 `/review`。每组两个点，各以 128 次搜索访问为目标。比较以原棋块的局部归属预测为主。单一候选无需重复计算。只有初选没有合法局部落点且分析首选停一手时才停一手。引擎切换时从初选重新计算，禁止用简单规则或人类风格档位代答。服务端总预算 45 秒，页面等待 50 秒，超时保留手动摆棋。普通对局与答错后的「看对手怎么下」继续使用各自原有的策略。
+
 KataGo 主力跑在 Cloudflare Containers：`cloud/engine-container.mjs` 的 Durable Object `KataGoContainer`（绑定 `ENGINE`）按需启动一个容器（2 vCPU、6 GiB 内存，b10 分析模型和 HumanSL 陪练模型，与 VPS 使用相同文件）。容器没有公网端口、不能主动连外网，只有这个 Durable Object 能访问；桥接令牌由它第一次启动时随机生成、存在自己的存储里，启动容器时作为环境变量传进去，不需要另设 secret。最后一次请求后闲置 10 分钟自动停机，CPU 按实际用量计费（需要 Workers 付费版）。RackNerd VPS 上的 b10 通道（`ENGINE_URL`、`ENGINE_TOKEN`）作后备。
 
 - 实战 `/move` 和显式 `/review` 先问 Cloudflare。容器休眠或模型尚未载入时立即回答“预热中”，后台唤醒并尝试 VPS。本档人机应手的 Cloudflare 预算为 10 秒，VPS 为 12 秒；若刚遇到容器预热且 VPS 也失败，再对已唤醒的 Cloudflare 尝试一次，预算 15 秒。网页落子与应手等待为 48 秒，覆盖这些有界尝试和网络往返。普通练习应手仍使用 Cloudflare 8 秒、VPS 6 秒，显式复核为 Cloudflare 10 秒、VPS 8 秒。配置由 `ENGINE_CONTAINER_TIMEOUT_MS`、`ENGINE_FALLBACK_TIMEOUT_MS` 调整，并受各路径上限约束。成对比较的 128 visits／每点 3 秒预算、最少 24 visits 证据门槛保持，结果注明实际后端。模型意见不计对错或通关。

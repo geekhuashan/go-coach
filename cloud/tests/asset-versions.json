@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261212-bili-2",
-  "sha256": "8675c5df2088e4b2fc948ca2fe759675ae65fa9a9246db2fc9d1e7f8eccdd5c4"
+  "v": "20261213-courses-1",
+  "sha256": "2f6972055d775e24d0e82ee2dd723c99b4d81d5e06cc2d2e2656669cde35c96b"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,7 +20,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261212-bili-2",
-  "sha256": "6c397cd9a530f01e5ba399fc3891984f0b8a0688fb3d9b22ace1ee52a6845a1d"
+  "v": "20261213-courses-1",
+  "sha256": "2a61918ce6dd0e3d59df5d5c99806b51464d3519faac321d533085ea0f8d4442"
  }
 }

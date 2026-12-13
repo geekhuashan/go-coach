@@ -1,51 +1,23 @@
 [
   {
-    "id": "asan-smother",
-    "title": "每天5分钟，轻松学围棋。第九讲：闷吃",
-    "author": "阿三的围棋教室",
-    "url": "https://www.bilibili.com/video/BV1iv4y1P7FR/",
-    "duration_seconds": 282,
+    "id": "andy-smother",
+    "title": "闷吃（启蒙课程）",
+    "author": "见合围棋",
+    "url": "https://www.bilibili.com/video/BV1AJ4m1V7gL/",
+    "duration_seconds": 386,
     "skills": [],
-    "concepts": ["smother"],
-    "teacher": "阿三老师实物摆棋",
-    "focus": "白棋逃一步，为什么反而多了一口气？",
-    "focus_seconds": 55,
-    "portrait": true,
-    "board_position": "center",
-    "checked_at": "2026-12-12",
-    "playback_url": "/api/videos/asan-smother.mp4"
-  },
-  {
-    "id": "chen-make-smother",
-    "title": "围棋《制造闷吃》",
-    "author": "弈虎围棋教室陈老师",
-    "url": "https://www.bilibili.com/video/BV1K7411E7j9/",
-    "duration_seconds": 269,
-    "skills": [],
-    "concepts": ["make_smother"],
-    "teacher": "陈老师讲断点",
-    "focus": "先找断点。对方一逃，哪两颗棋就跑不掉了？",
-    "focus_seconds": 18,
-    "portrait": true,
-    "board_position": "upper",
-    "checked_at": "2026-12-12",
-    "playback_url": "/api/videos/chen-make-smother.mp4"
-  },
-  {
-    "id": "moon-smother-terms",
-    "title": "30天学会围棋｜第10课：门吃、抱吃",
-    "author": "月亮的围棋",
-    "url": "https://www.bilibili.com/video/BV1eu41157rN/",
-    "duration_seconds": 104,
-    "skills": [],
-    "concepts": ["smother"],
-    "teacher": "月亮老师出镜讲术语",
-    "supplement": true,
-    "focus": "月亮老师把门吃和抱吃合称为「闷吃」。",
-    "focus_seconds": 85,
-    "portrait": true,
-    "checked_at": "2026-12-12",
-    "playback_url": "/api/videos/moon-smother-terms.mp4"
+    "concepts": [
+      "smother"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "安迪老师讲闷吃",
+    "focus": "追三颗白子，它们能接回去。看看右边这一颗，往哪边打吃才跑不掉？",
+    "start_at_focus": true,
+    "board_position": "andy",
+    "focus_seconds": 212,
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/andy-smother-hd.mp4"
   },
   {
     "id": "zhou-make-smother",
@@ -54,13 +26,17 @@
     "url": "https://www.bilibili.com/video/BV15c411Z7yv/",
     "duration_seconds": 619,
     "skills": [],
-    "concepts": ["make_smother"],
+    "concepts": [
+      "make_smother"
+    ],
     "teacher": "周老师讲选目标",
-    "supplement": true,
     "focus": "白棋逃走后，还要继续追吗？看看下面那颗子。",
     "focus_seconds": 34,
-    "checked_at": "2026-12-12",
-    "playback_url": "/api/videos/zhou-make-smother.mp4"
+    "checked_at": "2026-12-13",
+    "board_position": "center",
+    "width": 1136,
+    "height": 720,
+    "playback_url": "/api/videos/zhou-make-smother-hd.mp4"
   },
   {
     "id": "smother-v1",
@@ -69,7 +45,9 @@
     "original": true,
     "duration_seconds": 44,
     "skills": [],
-    "concepts": ["smother"],
+    "concepts": [
+      "smother"
+    ],
     "checked_at": "2026-12-12",
     "playback_url": "/api/videos/smother-v1.mp4"
   },
@@ -80,7 +58,9 @@
     "original": true,
     "duration_seconds": 53,
     "skills": [],
-    "concepts": ["make_smother"],
+    "concepts": [
+      "make_smother"
+    ],
     "checked_at": "2026-12-12",
     "playback_url": "/api/videos/make-smother-v1.mp4"
   },
@@ -99,7 +79,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/count-liberties.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/count-liberties-hd.mp4"
   },
   {
     "id": "atari-capture",
@@ -116,7 +99,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/atari-capture.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/atari-capture-hd.mp4"
   },
   {
     "id": "escape",
@@ -132,7 +118,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/escape.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/escape-hd.mp4"
   },
   {
     "id": "connect-cut",
@@ -150,7 +139,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/connect-cut.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/connect-cut-hd.mp4"
   },
   {
     "id": "double-atari",
@@ -166,7 +158,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/double-atari.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/double-atari-hd.mp4"
   },
   {
     "id": "net",
@@ -183,7 +178,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/net.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/net-hd.mp4"
   },
   {
     "id": "gate",
@@ -199,7 +197,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/gate.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/gate-hd.mp4"
   },
   {
     "id": "ladder",
@@ -215,7 +216,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/ladder.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/ladder-hd.mp4"
   },
   {
     "id": "ladder-direction",
@@ -231,7 +235,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/ladder-direction.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/ladder-direction-hd.mp4"
   },
   {
     "id": "snapback",
@@ -247,7 +254,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/snapback.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/snapback-hd.mp4"
   },
   {
     "id": "connection-trap",
@@ -263,7 +273,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/connection-trap.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/connection-trap-hd.mp4"
   },
   {
     "id": "edge-capture",
@@ -279,7 +292,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/edge-capture.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/edge-capture-hd.mp4"
   },
   {
     "id": "eyes",
@@ -295,7 +311,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/eyes.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/eyes-hd.mp4"
   },
   {
     "id": "life-shapes",
@@ -311,7 +330,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "页面元数据与作者已核对；未逐集观看",
-    "playback_url": "/api/videos/life-shapes.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/life-shapes-hd.mp4"
   },
   {
     "id": "chen-1",
@@ -328,7 +350,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-1.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1142,
+    "height": 720,
+    "playback_url": "/api/videos/chen-1-hd.mp4"
   },
   {
     "id": "chen-2",
@@ -345,7 +371,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-2.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1140,
+    "height": 720,
+    "playback_url": "/api/videos/chen-2-hd.mp4"
   },
   {
     "id": "chen-4",
@@ -361,7 +391,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-4.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1140,
+    "height": 720,
+    "playback_url": "/api/videos/chen-4-hd.mp4"
   },
   {
     "id": "chen-8",
@@ -377,7 +411,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-8.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1140,
+    "height": 720,
+    "playback_url": "/api/videos/chen-8-hd.mp4"
   },
   {
     "id": "chen-10",
@@ -393,7 +431,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-10.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1140,
+    "height": 720,
+    "playback_url": "/api/videos/chen-10-hd.mp4"
   },
   {
     "id": "chen-11",
@@ -409,7 +451,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-11.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1144,
+    "height": 720,
+    "playback_url": "/api/videos/chen-11-hd.mp4"
   },
   {
     "id": "chen-12",
@@ -425,7 +471,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-12.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1142,
+    "height": 720,
+    "playback_url": "/api/videos/chen-12-hd.mp4"
   },
   {
     "id": "chen-13",
@@ -441,7 +491,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-13.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1142,
+    "height": 720,
+    "playback_url": "/api/videos/chen-13-hd.mp4"
   },
   {
     "id": "chen-14",
@@ -457,7 +511,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-14.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1142,
+    "height": 720,
+    "playback_url": "/api/videos/chen-14-hd.mp4"
   },
   {
     "id": "chen-15",
@@ -473,7 +531,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-15.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1142,
+    "height": 720,
+    "playback_url": "/api/videos/chen-15-hd.mp4"
   },
   {
     "id": "chen-30",
@@ -490,7 +552,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-30.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1138,
+    "height": 720,
+    "playback_url": "/api/videos/chen-30-hd.mp4"
   },
   {
     "id": "chen-31",
@@ -504,11 +570,16 @@
     ],
     "concepts": [
       "eyes",
-      "make_eyes"
+      "make_eyes",
+      "alive_dead"
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-31.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1138,
+    "height": 720,
+    "playback_url": "/api/videos/chen-31-hd.mp4"
   },
   {
     "id": "chen-32",
@@ -526,7 +597,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-32.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-32-hd.mp4"
   },
   {
     "id": "chen-52",
@@ -542,7 +617,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-52.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1150,
+    "height": 720,
+    "playback_url": "/api/videos/chen-52-hd.mp4"
   },
   {
     "id": "chen-53",
@@ -558,7 +637,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-53.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1148,
+    "height": 720,
+    "playback_url": "/api/videos/chen-53-hd.mp4"
   },
   {
     "id": "chen-54",
@@ -574,7 +657,11 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/chen-54.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1148,
+    "height": 720,
+    "playback_url": "/api/videos/chen-54-hd.mp4"
   },
   {
     "id": "peiqi-1",
@@ -590,7 +677,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-1.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-1-hd.mp4"
   },
   {
     "id": "peiqi-3",
@@ -606,7 +696,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-3.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-3-hd.mp4"
   },
   {
     "id": "peiqi-4",
@@ -622,7 +715,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-4.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-4-hd.mp4"
   },
   {
     "id": "peiqi-7",
@@ -638,7 +734,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-7.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-7-hd.mp4"
   },
   {
     "id": "peiqi-9",
@@ -654,7 +753,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-9.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-9-hd.mp4"
   },
   {
     "id": "peiqi-10",
@@ -670,7 +772,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-10.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-10-hd.mp4"
   },
   {
     "id": "peiqi-12",
@@ -686,7 +791,10 @@
     ],
     "checked_at": "2026-09-07",
     "verification": "原作者投稿、分集标题与时长已核对；未逐集观看",
-    "playback_url": "/api/videos/peiqi-12.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-12-hd.mp4"
   },
   {
     "id": "chen-38",
@@ -702,7 +810,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-38.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-38-hd.mp4"
   },
   {
     "id": "chen-40",
@@ -719,7 +831,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-40.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-40-hd.mp4"
   },
   {
     "id": "chen-41",
@@ -736,7 +852,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-41.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-41-hd.mp4"
   },
   {
     "id": "chen-16",
@@ -752,7 +872,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-16.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1142,
+    "height": 720,
+    "playback_url": "/api/videos/chen-16-hd.mp4"
   },
   {
     "id": "chen-62",
@@ -768,7 +892,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-62.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1156,
+    "height": 720,
+    "playback_url": "/api/videos/chen-62-hd.mp4"
   },
   {
     "id": "chen-63",
@@ -784,7 +912,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-63.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1168,
+    "height": 720,
+    "playback_url": "/api/videos/chen-63-hd.mp4"
   },
   {
     "id": "chen-66",
@@ -800,7 +932,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-66.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1166,
+    "height": 720,
+    "playback_url": "/api/videos/chen-66-hd.mp4"
   },
   {
     "id": "chen-67",
@@ -816,7 +952,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开视频元数据、分集标题与时长已核对；未逐集观看；概念讲解，不是本书逐题解答；在原作者页面观看",
-    "playback_url": "/api/videos/chen-67.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1166,
+    "height": 720,
+    "playback_url": "/api/videos/chen-67-hd.mp4"
   },
   {
     "id": "chen-9",
@@ -832,7 +972,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开分集、标题、作者与时长已核对；未逐集完整观看",
-    "playback_url": "/api/videos/chen-9.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1140,
+    "height": 720,
+    "playback_url": "/api/videos/chen-9-hd.mp4"
   },
   {
     "id": "peiqi-5",
@@ -848,7 +992,10 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开分集、标题、作者与时长已核对；未逐集完整观看",
-    "playback_url": "/api/videos/peiqi-5.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-5-hd.mp4"
   },
   {
     "id": "peiqi-11",
@@ -864,7 +1011,10 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开分集、标题、作者与时长已核对；未逐集完整观看",
-    "playback_url": "/api/videos/peiqi-11.mp4"
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/peiqi-11-hd.mp4"
   },
   {
     "id": "chen-74",
@@ -880,7 +1030,11 @@
     ],
     "checked_at": "2026-09-12",
     "verification": "原作者公开分集、标题、作者与时长已核对；未逐集完整观看",
-    "playback_url": "/api/videos/chen-74.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1166,
+    "height": 720,
+    "playback_url": "/api/videos/chen-74-hd.mp4"
   },
   {
     "id": "gu-48",
@@ -896,7 +1050,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-48.mp4"
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/gu-48-hd.mp4"
   },
   {
     "id": "gu-49",
@@ -912,7 +1068,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-49.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-49-hd.mp4"
   },
   {
     "id": "gu-50",
@@ -928,7 +1086,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-50.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-50-hd.mp4"
   },
   {
     "id": "eye-space",
@@ -944,7 +1104,10 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/eye-space.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/eye-space-hd.mp4"
   },
   {
     "id": "vital-point",
@@ -960,7 +1123,10 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/vital-point.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/vital-point-hd.mp4"
   },
   {
     "id": "gu-52",
@@ -976,7 +1142,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-52.mp4"
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/gu-52-hd.mp4"
   },
   {
     "id": "gu-55",
@@ -993,7 +1161,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-55.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-55-hd.mp4"
   },
   {
     "id": "gu-56",
@@ -1009,7 +1179,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-56.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-56-hd.mp4"
   },
   {
     "id": "shrink-eye-space",
@@ -1025,7 +1197,10 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/shrink-eye-space.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/shrink-eye-space-hd.mp4"
   },
   {
     "id": "enlarge-eye-space",
@@ -1041,7 +1216,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/enlarge-eye-space.mp4"
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/enlarge-eye-space-hd.mp4"
   },
   {
     "id": "gu-61",
@@ -1057,7 +1234,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-61.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-61-hd.mp4"
   },
   {
     "id": "gu-41",
@@ -1073,7 +1252,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-41.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-41-hd.mp4"
   },
   {
     "id": "gu-42",
@@ -1089,7 +1270,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-42.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-42-hd.mp4"
   },
   {
     "id": "chen-33",
@@ -1106,7 +1289,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chen-33.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-33-hd.mp4"
   },
   {
     "id": "chen-34",
@@ -1123,7 +1310,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chen-34.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-34-hd.mp4"
   },
   {
     "id": "gu-43",
@@ -1139,7 +1330,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-43.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-43-hd.mp4"
   },
   {
     "id": "gu-44",
@@ -1155,7 +1348,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-44.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-44-hd.mp4"
   },
   {
     "id": "chen-36",
@@ -1171,7 +1366,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chen-36.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-36-hd.mp4"
   },
   {
     "id": "chen-37",
@@ -1187,7 +1386,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chen-37.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-37-hd.mp4"
   },
   {
     "id": "chen-64",
@@ -1203,7 +1406,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chen-64.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1166,
+    "height": 720,
+    "playback_url": "/api/videos/chen-64-hd.mp4"
   },
   {
     "id": "gu-63",
@@ -1219,7 +1426,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-63.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-63-hd.mp4"
   },
   {
     "id": "race-basics",
@@ -1235,7 +1444,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/race-basics.mp4"
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/race-basics-hd.mp4"
   },
   {
     "id": "gu-66",
@@ -1252,7 +1463,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/gu-66.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gu-66-hd.mp4"
   },
   {
     "id": "race-extend-liberties",
@@ -1269,7 +1482,10 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/race-extend-liberties.mp4"
+    "width": 720,
+    "height": 1280,
+    "portrait": true,
+    "playback_url": "/api/videos/race-extend-liberties-hd.mp4"
   },
   {
     "id": "chen-68",
@@ -1285,7 +1501,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chen-68.mp4"
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1166,
+    "height": 720,
+    "playback_url": "/api/videos/chen-68-hd.mp4"
   },
   {
     "id": "kaodan",
@@ -1301,7 +1521,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/kaodan.mp4"
+    "width": 846,
+    "height": 480,
+    "playback_url": "/api/videos/kaodan-hd.mp4"
   },
   {
     "id": "second-line",
@@ -1318,7 +1540,9 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/second-line.mp4"
+    "width": 640,
+    "height": 480,
+    "playback_url": "/api/videos/second-line-hd.mp4"
   },
   {
     "id": "ng-b2-001",
@@ -1337,7 +1561,10 @@
       6
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-001.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-001-hd.mp4"
   },
   {
     "id": "ng-b2-007",
@@ -1356,7 +1583,10 @@
       12
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-007.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-007-hd.mp4"
   },
   {
     "id": "ng-b2-013",
@@ -1375,7 +1605,10 @@
       18
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-013.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-013-hd.mp4"
   },
   {
     "id": "ng-b2-019",
@@ -1394,7 +1627,10 @@
       24
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-019.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-019-hd.mp4"
   },
   {
     "id": "ng-b2-025",
@@ -1413,7 +1649,10 @@
       30
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-025.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-025-hd.mp4"
   },
   {
     "id": "ng-b2-031",
@@ -1432,7 +1671,10 @@
       36
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-031.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-031-hd.mp4"
   },
   {
     "id": "ng-b2-037",
@@ -1451,7 +1693,10 @@
       42
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-037.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-037-hd.mp4"
   },
   {
     "id": "ng-b2-043",
@@ -1470,7 +1715,10 @@
       48
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-043.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-043-hd.mp4"
   },
   {
     "id": "ng-b2-049",
@@ -1489,7 +1737,10 @@
       54
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-049.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-049-hd.mp4"
   },
   {
     "id": "ng-b2-055",
@@ -1508,7 +1759,10 @@
       60
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-055.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-055-hd.mp4"
   },
   {
     "id": "ng-b2-061",
@@ -1527,7 +1781,10 @@
       66
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-061.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-061-hd.mp4"
   },
   {
     "id": "ng-b2-067",
@@ -1546,7 +1803,10 @@
       72
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-067.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-067-hd.mp4"
   },
   {
     "id": "ng-b2-079",
@@ -1565,7 +1825,10 @@
       84
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-079.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-079-hd.mp4"
   },
   {
     "id": "ng-b2-085",
@@ -1584,7 +1847,10 @@
       90
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-085.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-085-hd.mp4"
   },
   {
     "id": "ng-b2-091",
@@ -1603,7 +1869,10 @@
       96
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-091.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-091-hd.mp4"
   },
   {
     "id": "ng-b2-097",
@@ -1622,7 +1891,10 @@
       102
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-097.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-097-hd.mp4"
   },
   {
     "id": "ng-b2-103",
@@ -1641,7 +1913,10 @@
       108
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-103.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-103-hd.mp4"
   },
   {
     "id": "ng-b2-109",
@@ -1660,7 +1935,10 @@
       114
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-109.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-109-hd.mp4"
   },
   {
     "id": "ng-b2-115",
@@ -1679,7 +1957,10 @@
       120
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-115.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-115-hd.mp4"
   },
   {
     "id": "ng-b2-121",
@@ -1698,7 +1979,10 @@
       126
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-121.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-121-hd.mp4"
   },
   {
     "id": "ng-b2-127",
@@ -1717,7 +2001,10 @@
       132
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-127.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-127-hd.mp4"
   },
   {
     "id": "ng-b2-133",
@@ -1736,7 +2023,10 @@
       138
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-133.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-133-hd.mp4"
   },
   {
     "id": "ng-b2-139",
@@ -1755,7 +2045,10 @@
       144
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-139.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-139-hd.mp4"
   },
   {
     "id": "ng-b2-145",
@@ -1774,7 +2067,10 @@
       150
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-145.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-145-hd.mp4"
   },
   {
     "id": "ng-b2-151",
@@ -1793,7 +2089,10 @@
       156
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-151.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-151-hd.mp4"
   },
   {
     "id": "ng-b2-157",
@@ -1812,7 +2111,10 @@
       162
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-157.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-157-hd.mp4"
   },
   {
     "id": "ng-b2-163",
@@ -1831,7 +2133,10 @@
       168
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-163.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-163-hd.mp4"
   },
   {
     "id": "ng-b2-169",
@@ -1850,7 +2155,10 @@
       174
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-169.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-169-hd.mp4"
   },
   {
     "id": "ng-b2-175",
@@ -1869,7 +2177,10 @@
       180
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-175.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-175-hd.mp4"
   },
   {
     "id": "ng-b2-181",
@@ -1888,7 +2199,10 @@
       186
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-181.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-181-hd.mp4"
   },
   {
     "id": "ng-b2-187",
@@ -1907,7 +2221,10 @@
       192
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-187.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-187-hd.mp4"
   },
   {
     "id": "ng-b2-193",
@@ -1926,7 +2243,10 @@
       198
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-193.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-193-hd.mp4"
   },
   {
     "id": "ng-b2-199",
@@ -1945,7 +2265,10 @@
       204
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-199.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-199-hd.mp4"
   },
   {
     "id": "ng-b2-205",
@@ -1964,7 +2287,10 @@
       210
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-205.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-205-hd.mp4"
   },
   {
     "id": "ng-b2-211",
@@ -1983,7 +2309,10 @@
       216
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-211.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-211-hd.mp4"
   },
   {
     "id": "ng-b2-217",
@@ -2002,7 +2331,10 @@
       222
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-217.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-217-hd.mp4"
   },
   {
     "id": "ng-b2-223",
@@ -2021,7 +2353,10 @@
       228
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-223.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-223-hd.mp4"
   },
   {
     "id": "ng-b2-229",
@@ -2040,7 +2375,10 @@
       234
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-229.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-229-hd.mp4"
   },
   {
     "id": "ng-b2-235",
@@ -2059,7 +2397,10 @@
       240
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-235.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-235-hd.mp4"
   },
   {
     "id": "ng-b2-241",
@@ -2078,7 +2419,10 @@
       246
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-241.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-241-hd.mp4"
   },
   {
     "id": "ng-b2-247",
@@ -2097,7 +2441,10 @@
       252
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-247.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-247-hd.mp4"
   },
   {
     "id": "ng-b2-253",
@@ -2116,7 +2463,10 @@
       258
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-253.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-253-hd.mp4"
   },
   {
     "id": "ng-b2-259",
@@ -2135,7 +2485,10 @@
       264
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-259.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-259-hd.mp4"
   },
   {
     "id": "ng-b2-265",
@@ -2154,7 +2507,10 @@
       270
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-265.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-265-hd.mp4"
   },
   {
     "id": "ng-b2-271",
@@ -2173,7 +2529,10 @@
       276
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-271.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-271-hd.mp4"
   },
   {
     "id": "ng-b2-277",
@@ -2192,7 +2551,10 @@
       282
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-277.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-277-hd.mp4"
   },
   {
     "id": "ng-b2-283",
@@ -2211,7 +2573,10 @@
       288
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-283.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-283-hd.mp4"
   },
   {
     "id": "ng-b2-289",
@@ -2230,7 +2595,10 @@
       294
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-289.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-289-hd.mp4"
   },
   {
     "id": "ng-b2-295",
@@ -2249,7 +2617,10 @@
       300
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-295.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-295-hd.mp4"
   },
   {
     "id": "ng-b2-301",
@@ -2268,7 +2639,10 @@
       306
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-301.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-301-hd.mp4"
   },
   {
     "id": "ng-b2-307",
@@ -2287,7 +2661,10 @@
       312
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-307.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-307-hd.mp4"
   },
   {
     "id": "ng-b2-313",
@@ -2306,7 +2683,10 @@
       318
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-313.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-313-hd.mp4"
   },
   {
     "id": "ng-b2-319",
@@ -2325,7 +2705,10 @@
       324
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-319.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-319-hd.mp4"
   },
   {
     "id": "ng-b2-325",
@@ -2344,7 +2727,10 @@
       330
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-325.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-325-hd.mp4"
   },
   {
     "id": "ng-b2-331",
@@ -2363,7 +2749,10 @@
       336
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-331.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-331-hd.mp4"
   },
   {
     "id": "ng-b2-337",
@@ -2382,7 +2771,10 @@
       342
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-337.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-337-hd.mp4"
   },
   {
     "id": "ng-b2-343",
@@ -2401,7 +2793,10 @@
       348
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-343.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-343-hd.mp4"
   },
   {
     "id": "ng-b2-349",
@@ -2420,7 +2815,10 @@
       354
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-349.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-349-hd.mp4"
   },
   {
     "id": "ng-b2-355",
@@ -2439,7 +2837,10 @@
       360
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-355.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-355-hd.mp4"
   },
   {
     "id": "ng-b2-361",
@@ -2458,7 +2859,10 @@
       366
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-361.mp4"
+    "board_position": "left",
+    "width": 1152,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-361-hd.mp4"
   },
   {
     "id": "ng-b2-367",
@@ -2477,7 +2881,10 @@
       372
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-367.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-367-hd.mp4"
   },
   {
     "id": "ng-b2-373",
@@ -2496,7 +2903,10 @@
       378
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-373.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-373-hd.mp4"
   },
   {
     "id": "ng-b2-379",
@@ -2515,7 +2925,10 @@
       384
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-379.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-379-hd.mp4"
   },
   {
     "id": "ng-b2-385",
@@ -2534,7 +2947,10 @@
       390
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-385.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-385-hd.mp4"
   },
   {
     "id": "ng-b2-391",
@@ -2553,7 +2969,10 @@
       396
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/ng-b2-391.mp4"
+    "board_position": "left",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/ng-b2-391-hd.mp4"
   },
   {
     "id": "xjj-b2-073",
@@ -2572,7 +2991,10 @@
       76
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-073.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-073-hd.mp4"
   },
   {
     "id": "xjj-b2-077",
@@ -2591,7 +3013,10 @@
       80
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-077.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-077-hd.mp4"
   },
   {
     "id": "xjj-b2-397",
@@ -2610,7 +3035,10 @@
       400
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-397.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-397-hd.mp4"
   },
   {
     "id": "xjj-b2-401",
@@ -2629,7 +3057,10 @@
       404
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-401.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-401-hd.mp4"
   },
   {
     "id": "xjj-b2-405",
@@ -2648,7 +3079,10 @@
       408
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-405.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-405-hd.mp4"
   },
   {
     "id": "xjj-b2-409",
@@ -2667,7 +3101,10 @@
       412
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-409.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-409-hd.mp4"
   },
   {
     "id": "xjj-b2-413",
@@ -2686,7 +3123,10 @@
       416
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-413.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-413-hd.mp4"
   },
   {
     "id": "xjj-b2-417",
@@ -2705,7 +3145,10 @@
       420
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-417.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-417-hd.mp4"
   },
   {
     "id": "xjj-b2-421",
@@ -2724,7 +3167,10 @@
       424
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-421.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-421-hd.mp4"
   },
   {
     "id": "xjj-b2-425",
@@ -2743,7 +3189,10 @@
       428
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-425.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-425-hd.mp4"
   },
   {
     "id": "xjj-b2-429",
@@ -2762,7 +3211,10 @@
       432
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-429.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-429-hd.mp4"
   },
   {
     "id": "xjj-b2-433",
@@ -2781,7 +3233,10 @@
       436
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-433.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-433-hd.mp4"
   },
   {
     "id": "xjj-b2-437",
@@ -2800,7 +3255,10 @@
       440
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-437.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-437-hd.mp4"
   },
   {
     "id": "xjj-b2-441",
@@ -2819,7 +3277,10 @@
       444
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-441.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-441-hd.mp4"
   },
   {
     "id": "xjj-b2-445",
@@ -2838,7 +3299,10 @@
       448
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-445.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-445-hd.mp4"
   },
   {
     "id": "xjj-b2-449",
@@ -2857,7 +3321,10 @@
       452
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-449.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-449-hd.mp4"
   },
   {
     "id": "xjj-b2-453",
@@ -2876,7 +3343,10 @@
       456
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-453.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-453-hd.mp4"
   },
   {
     "id": "xjj-b2-457",
@@ -2895,7 +3365,10 @@
       460
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-457.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-457-hd.mp4"
   },
   {
     "id": "xjj-b2-461",
@@ -2914,7 +3387,10 @@
       464
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-461.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-461-hd.mp4"
   },
   {
     "id": "xjj-b2-465",
@@ -2933,7 +3409,10 @@
       468
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-465.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-465-hd.mp4"
   },
   {
     "id": "xjj-b2-469",
@@ -2952,7 +3431,10 @@
       472
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-469.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-469-hd.mp4"
   },
   {
     "id": "xjj-b2-473",
@@ -2971,7 +3453,10 @@
       476
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-473.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-473-hd.mp4"
   },
   {
     "id": "xjj-b2-477",
@@ -2990,7 +3475,10 @@
       480
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-477.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-477-hd.mp4"
   },
   {
     "id": "xjj-b2-481",
@@ -3009,7 +3497,10 @@
       484
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-481.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-481-hd.mp4"
   },
   {
     "id": "xjj-b2-485",
@@ -3028,7 +3519,10 @@
       488
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-485.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-485-hd.mp4"
   },
   {
     "id": "xjj-b2-489",
@@ -3047,7 +3541,10 @@
       492
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-489.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-489-hd.mp4"
   },
   {
     "id": "xjj-b2-493",
@@ -3066,7 +3563,10 @@
       496
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-493.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-493-hd.mp4"
   },
   {
     "id": "xjj-b2-497",
@@ -3085,7 +3585,10 @@
       500
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-497.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-497-hd.mp4"
   },
   {
     "id": "xjj-b2-501",
@@ -3104,7 +3607,10 @@
       504
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-501.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-501-hd.mp4"
   },
   {
     "id": "xjj-b2-505",
@@ -3123,7 +3629,10 @@
       508
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-505.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-505-hd.mp4"
   },
   {
     "id": "xjj-b2-509",
@@ -3142,7 +3651,10 @@
       512
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-509.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-509-hd.mp4"
   },
   {
     "id": "xjj-b2-513",
@@ -3161,7 +3673,10 @@
       516
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-513.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-513-hd.mp4"
   },
   {
     "id": "xjj-b2-517",
@@ -3180,7 +3695,10 @@
       520
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-517.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-517-hd.mp4"
   },
   {
     "id": "xjj-b2-521",
@@ -3199,7 +3717,10 @@
       524
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-521.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-521-hd.mp4"
   },
   {
     "id": "xjj-b2-525",
@@ -3218,7 +3739,10 @@
       528
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-525.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-525-hd.mp4"
   },
   {
     "id": "xjj-b2-529",
@@ -3237,7 +3761,10 @@
       532
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-529.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-529-hd.mp4"
   },
   {
     "id": "xjj-b2-533",
@@ -3256,7 +3783,10 @@
       536
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-533.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-533-hd.mp4"
   },
   {
     "id": "xjj-b2-537",
@@ -3275,7 +3805,10 @@
       540
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-537.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-537-hd.mp4"
   },
   {
     "id": "xjj-b2-541",
@@ -3294,7 +3827,10 @@
       544
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-541.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-541-hd.mp4"
   },
   {
     "id": "xjj-b2-545",
@@ -3313,7 +3849,10 @@
       548
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-545.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-545-hd.mp4"
   },
   {
     "id": "xjj-b2-549",
@@ -3332,7 +3871,10 @@
       552
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-549.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-549-hd.mp4"
   },
   {
     "id": "xjj-b2-553",
@@ -3351,7 +3893,10 @@
       556
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-553.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-553-hd.mp4"
   },
   {
     "id": "xjj-b2-557",
@@ -3370,7 +3915,10 @@
       560
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-557.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-557-hd.mp4"
   },
   {
     "id": "xjj-b2-561",
@@ -3389,7 +3937,10 @@
       564
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-561.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-561-hd.mp4"
   },
   {
     "id": "xjj-b2-565",
@@ -3408,7 +3959,10 @@
       568
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-565.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-565-hd.mp4"
   },
   {
     "id": "xjj-b2-569",
@@ -3427,7 +3981,10 @@
       572
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-569.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-569-hd.mp4"
   },
   {
     "id": "xjj-b2-573",
@@ -3446,7 +4003,10 @@
       576
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-573.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-573-hd.mp4"
   },
   {
     "id": "xjj-b2-577",
@@ -3465,7 +4025,10 @@
       580
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-577.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-577-hd.mp4"
   },
   {
     "id": "xjj-b2-581",
@@ -3484,7 +4047,10 @@
       584
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-581.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-581-hd.mp4"
   },
   {
     "id": "xjj-b2-585",
@@ -3503,7 +4069,10 @@
       588
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-585.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-585-hd.mp4"
   },
   {
     "id": "xjj-b2-589",
@@ -3522,7 +4091,10 @@
       592
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-589.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-589-hd.mp4"
   },
   {
     "id": "xjj-b2-593",
@@ -3541,7 +4113,10 @@
       596
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-593.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-593-hd.mp4"
   },
   {
     "id": "xjj-b2-597",
@@ -3560,7 +4135,10 @@
       600
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-597.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-597-hd.mp4"
   },
   {
     "id": "xjj-b2-601",
@@ -3579,7 +4157,10 @@
       604
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-601.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-601-hd.mp4"
   },
   {
     "id": "xjj-b2-605",
@@ -3598,7 +4179,10 @@
       608
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-605.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-605-hd.mp4"
   },
   {
     "id": "xjj-b2-609",
@@ -3617,7 +4201,10 @@
       612
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-609.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-609-hd.mp4"
   },
   {
     "id": "xjj-b2-613",
@@ -3636,7 +4223,10 @@
       616
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-613.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-613-hd.mp4"
   },
   {
     "id": "xjj-b2-617",
@@ -3655,7 +4245,10 @@
       620
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-617.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-617-hd.mp4"
   },
   {
     "id": "xjj-b2-621",
@@ -3674,7 +4267,10 @@
       624
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-621.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-621-hd.mp4"
   },
   {
     "id": "xjj-b2-625",
@@ -3693,7 +4289,10 @@
       628
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-625.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-625-hd.mp4"
   },
   {
     "id": "xjj-b2-629",
@@ -3712,7 +4311,10 @@
       632
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-629.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-629-hd.mp4"
   },
   {
     "id": "xjj-b2-633",
@@ -3731,7 +4333,10 @@
       636
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-633.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-633-hd.mp4"
   },
   {
     "id": "xjj-b2-637",
@@ -3750,7 +4355,10 @@
       640
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-637.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-637-hd.mp4"
   },
   {
     "id": "xjj-b2-641",
@@ -3769,7 +4377,10 @@
       644
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-641.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-641-hd.mp4"
   },
   {
     "id": "xjj-b2-645",
@@ -3788,7 +4399,10 @@
       648
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-645.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-645-hd.mp4"
   },
   {
     "id": "xjj-b2-649",
@@ -3807,7 +4421,10 @@
       652
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-649.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-649-hd.mp4"
   },
   {
     "id": "xjj-b2-653",
@@ -3826,7 +4443,10 @@
       656
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-653.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-653-hd.mp4"
   },
   {
     "id": "xjj-b2-657",
@@ -3845,7 +4465,10 @@
       660
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-657.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-657-hd.mp4"
   },
   {
     "id": "xjj-b2-661",
@@ -3864,7 +4487,10 @@
       664
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-661.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-661-hd.mp4"
   },
   {
     "id": "xjj-b2-665",
@@ -3883,7 +4509,10 @@
       668
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-665.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-665-hd.mp4"
   },
   {
     "id": "xjj-b2-669",
@@ -3902,7 +4531,10 @@
       672
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-669.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-669-hd.mp4"
   },
   {
     "id": "xjj-b2-673",
@@ -3921,7 +4553,10 @@
       676
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-673.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-673-hd.mp4"
   },
   {
     "id": "xjj-b2-677",
@@ -3940,7 +4575,10 @@
       680
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-677.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-677-hd.mp4"
   },
   {
     "id": "xjj-b2-681",
@@ -3959,7 +4597,10 @@
       684
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-681.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-681-hd.mp4"
   },
   {
     "id": "xjj-b2-685",
@@ -3978,7 +4619,10 @@
       688
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-685.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-685-hd.mp4"
   },
   {
     "id": "xjj-b2-689",
@@ -3997,7 +4641,10 @@
       692
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-689.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-689-hd.mp4"
   },
   {
     "id": "xjj-b2-693",
@@ -4016,7 +4663,10 @@
       696
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-693.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-693-hd.mp4"
   },
   {
     "id": "xjj-b2-697",
@@ -4035,7 +4685,10 @@
       700
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-697.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-697-hd.mp4"
   },
   {
     "id": "xjj-b2-701",
@@ -4054,7 +4707,10 @@
       704
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-701.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-701-hd.mp4"
   },
   {
     "id": "xjj-b2-705",
@@ -4073,7 +4729,10 @@
       708
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-705.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-705-hd.mp4"
   },
   {
     "id": "xjj-b2-709",
@@ -4092,7 +4751,10 @@
       712
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-709.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-709-hd.mp4"
   },
   {
     "id": "xjj-b2-713",
@@ -4111,7 +4773,10 @@
       716
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-713.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-713-hd.mp4"
   },
   {
     "id": "xjj-b2-717",
@@ -4130,7 +4795,10 @@
       720
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-717.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-717-hd.mp4"
   },
   {
     "id": "xjj-b2-721",
@@ -4149,7 +4817,10 @@
       724
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-721.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-721-hd.mp4"
   },
   {
     "id": "xjj-b2-725",
@@ -4168,7 +4839,10 @@
       728
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-725.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-725-hd.mp4"
   },
   {
     "id": "xjj-b2-729",
@@ -4187,7 +4861,10 @@
       732
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-729.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-729-hd.mp4"
   },
   {
     "id": "xjj-b2-733",
@@ -4206,7 +4883,10 @@
       736
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-733.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-733-hd.mp4"
   },
   {
     "id": "xjj-b2-737",
@@ -4225,7 +4905,10 @@
       740
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-737.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-737-hd.mp4"
   },
   {
     "id": "xjj-b2-741",
@@ -4244,7 +4927,10 @@
       744
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-741.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-741-hd.mp4"
   },
   {
     "id": "xjj-b2-745",
@@ -4263,7 +4949,10 @@
       748
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-745.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-745-hd.mp4"
   },
   {
     "id": "xjj-b2-749",
@@ -4282,7 +4971,10 @@
       752
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-749.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-749-hd.mp4"
   },
   {
     "id": "xjj-b2-753",
@@ -4301,7 +4993,10 @@
       756
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-753.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-753-hd.mp4"
   },
   {
     "id": "xjj-b2-757",
@@ -4320,7 +5015,10 @@
       760
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-757.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-757-hd.mp4"
   },
   {
     "id": "xjj-b2-761",
@@ -4339,7 +5037,10 @@
       764
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-761.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-761-hd.mp4"
   },
   {
     "id": "xjj-b2-765",
@@ -4358,7 +5059,10 @@
       768
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-b2-765.mp4"
+    "board_position": "left",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-b2-765-hd.mp4"
   },
   {
     "id": "gong-b3-403",
@@ -4377,7 +5081,10 @@
       408
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-403.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-403-hd.mp4"
   },
   {
     "id": "gong-b3-409",
@@ -4396,7 +5103,10 @@
       414
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-409.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-409-hd.mp4"
   },
   {
     "id": "gong-b3-415",
@@ -4415,7 +5125,10 @@
       420
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-415.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-415-hd.mp4"
   },
   {
     "id": "gong-b3-421",
@@ -4434,7 +5147,10 @@
       426
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-421.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-421-hd.mp4"
   },
   {
     "id": "gong-b3-427",
@@ -4453,7 +5169,10 @@
       432
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-427.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-427-hd.mp4"
   },
   {
     "id": "gong-b3-499",
@@ -4472,7 +5191,10 @@
       504
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-499.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-499-hd.mp4"
   },
   {
     "id": "gong-b3-505",
@@ -4491,7 +5213,10 @@
       510
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-505.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-505-hd.mp4"
   },
   {
     "id": "gong-b3-511",
@@ -4510,7 +5235,10 @@
       516
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-511.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-511-hd.mp4"
   },
   {
     "id": "gong-b3-517",
@@ -4529,7 +5257,10 @@
       522
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-517.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-517-hd.mp4"
   },
   {
     "id": "gong-b3-523",
@@ -4548,7 +5279,10 @@
       528
     ],
     "verification": "逐题讲解：标题题号与本书章节一致，抽查棋形与已导入题目逐子相符；未逐集完整观看",
-    "playback_url": "/api/videos/gong-b3-523.mp4"
+    "board_position": "gong",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/gong-b3-523-hd.mp4"
   },
   {
     "id": "wang-05",
@@ -4565,7 +5299,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-05.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-05-hd.mp4"
   },
   {
     "id": "wang-06",
@@ -4582,7 +5320,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-06.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-06-hd.mp4"
   },
   {
     "id": "wang-07",
@@ -4599,7 +5341,12 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-07.mp4"
+    "teacher": "王老师",
+    "focus_seconds": 3,
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-07-hd.mp4"
   },
   {
     "id": "wang-10",
@@ -4615,7 +5362,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-10.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-10-hd.mp4"
   },
   {
     "id": "wang-12",
@@ -4631,7 +5382,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-12.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-12-hd.mp4"
   },
   {
     "id": "wang-13",
@@ -4647,7 +5402,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-13.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-13-hd.mp4"
   },
   {
     "id": "wang-14",
@@ -4663,11 +5422,15 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-14.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-14-hd.mp4"
   },
   {
     "id": "wang-16",
-    "title": "围棋基础班《第16课：直四、方四》",
+    "title": "围棋基础班第16课 · 直四与弯四",
     "url": "https://www.bilibili.com/video/BV1XB4y1o7Di/",
     "author": "广州围棋王老师",
     "duration_seconds": 240,
@@ -4680,7 +5443,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-16.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-16-hd.mp4"
   },
   {
     "id": "wang-17",
@@ -4696,7 +5463,12 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-17.mp4"
+    "teacher": "王老师",
+    "focus_seconds": 11,
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-17-hd.mp4"
   },
   {
     "id": "wang-18",
@@ -4712,7 +5484,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-18.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-18-hd.mp4"
   },
   {
     "id": "wang-19",
@@ -4728,7 +5504,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-19.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-19-hd.mp4"
   },
   {
     "id": "wang-20",
@@ -4744,7 +5524,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-20.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-20-hd.mp4"
   },
   {
     "id": "wang-26",
@@ -4760,7 +5544,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/wang-26.mp4"
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-26-hd.mp4"
   },
   {
     "id": "sha-05",
@@ -4776,7 +5564,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-05.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-05-hd.mp4"
   },
   {
     "id": "sha-06",
@@ -4792,7 +5584,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-06.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-06-hd.mp4"
   },
   {
     "id": "sha-08",
@@ -4808,7 +5604,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-08.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-08-hd.mp4"
   },
   {
     "id": "sha-16",
@@ -4825,7 +5625,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-16.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-16-hd.mp4"
   },
   {
     "id": "sha-24",
@@ -4842,7 +5646,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-24.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-24-hd.mp4"
   },
   {
     "id": "sha-25",
@@ -4858,7 +5666,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-25.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-25-hd.mp4"
   },
   {
     "id": "sha-28",
@@ -4874,7 +5686,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-28.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-28-hd.mp4"
   },
   {
     "id": "sha-35",
@@ -4890,7 +5706,11 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/sha-35.mp4"
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-35-hd.mp4"
   },
   {
     "id": "chenchen-third-line",
@@ -4906,7 +5726,12 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/chenchen-third-line.mp4"
+    "teacher": "晨晨老师实物摆棋",
+    "focus_seconds": 21,
+    "width": 720,
+    "height": 960,
+    "portrait": true,
+    "playback_url": "/api/videos/chenchen-third-line-hd.mp4"
   },
   {
     "id": "xjj-third-line",
@@ -4922,6 +5747,635 @@
     ],
     "checked_at": "2026-10-24",
     "verification": "页面元数据、作者与原创标识已核对；抽帧确认棋盘内容与标题一致；未逐集完整观看",
-    "playback_url": "/api/videos/xjj-third-line.mp4"
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/xjj-third-line-hd.mp4"
+  },
+  {
+    "id": "chen-35",
+    "title": "丁四和方四",
+    "author": "棋士陈林涛",
+    "url": "https://www.bilibili.com/video/BV1sGNkeYEbV/?p=35",
+    "duration_seconds": 213,
+    "skills": [],
+    "concepts": [
+      "four_space_eyes"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "陈林涛老师",
+    "board_position": "center",
+    "width": 1132,
+    "height": 720,
+    "playback_url": "/api/videos/chen-35-hd.mp4"
+  },
+  {
+    "id": "chenchen-first-line",
+    "title": "【围棋吃子训练一】吃一线子～ 吃一线子就是这么爽！",
+    "author": "晨晨老师讲围棋",
+    "url": "https://www.bilibili.com/video/BV1dV41157nu/",
+    "duration_seconds": 89,
+    "skills": [],
+    "concepts": [
+      "first_line"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "晨晨老师实物摆棋",
+    "focus_seconds": 11,
+    "width": 720,
+    "height": 960,
+    "portrait": true,
+    "playback_url": "/api/videos/chenchen-first-line-hd.mp4"
+  },
+  {
+    "id": "chenchen-second-line",
+    "title": "【围棋吃子训练】吃二线子 把对手盖在里面！然后吃掉！",
+    "author": "晨晨老师讲围棋",
+    "url": "https://www.bilibili.com/video/BV1ox4y1X7xs/",
+    "duration_seconds": 118,
+    "skills": [],
+    "concepts": [
+      "second_line"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "晨晨老师实物摆棋",
+    "focus_seconds": 6,
+    "width": 720,
+    "height": 960,
+    "portrait": true,
+    "playback_url": "/api/videos/chenchen-second-line-hd.mp4"
+  },
+  {
+    "id": "live-check",
+    "title": "⚫⚪围棋入门：活棋与死棋",
+    "author": "乌鹭围棋",
+    "url": "https://www.bilibili.com/video/BV1CKWXzaE61/",
+    "duration_seconds": 96,
+    "skills": [],
+    "concepts": [
+      "alive_dead"
+    ],
+    "checked_at": "2026-12-13",
+    "width": 720,
+    "height": 960,
+    "portrait": true,
+    "playback_url": "/api/videos/live-check-hd.mp4"
+  },
+  {
+    "id": "race-three",
+    "title": "三气对杀（启蒙课程）",
+    "author": "见合围棋",
+    "url": "https://www.bilibili.com/video/BV1bm41167NF/",
+    "duration_seconds": 848,
+    "skills": [],
+    "concepts": [
+      "three_liberties"
+    ],
+    "checked_at": "2026-12-13",
+    "focus_seconds": 26,
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/race-three-hd.mp4"
+  },
+  {
+    "id": "race-two",
+    "title": "二气的对杀",
+    "author": "栾昌友",
+    "url": "https://www.bilibili.com/video/BV1F54y197pH/",
+    "duration_seconds": 423,
+    "skills": [],
+    "concepts": [
+      "two_liberties"
+    ],
+    "checked_at": "2026-12-13",
+    "focus_seconds": 10,
+    "width": 792,
+    "height": 618,
+    "playback_url": "/api/videos/race-two-hd.mp4"
+  },
+  {
+    "id": "sha-02",
+    "title": "第2章 逃子",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=2",
+    "duration_seconds": 140,
+    "skills": [],
+    "concepts": [
+      "escape"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "focus_seconds": 16,
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-02-hd.mp4"
+  },
+  {
+    "id": "sha-11",
+    "title": "第11章 打吃后吃子",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=11",
+    "duration_seconds": 148,
+    "skills": [],
+    "concepts": [
+      "atari"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "focus_seconds": 22,
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-11-hd.mp4"
+  },
+  {
+    "id": "sha-15",
+    "title": "第15章 直四死活",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=15",
+    "duration_seconds": 109,
+    "skills": [],
+    "concepts": [
+      "straight_bent_four"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-15-hd.mp4"
+  },
+  {
+    "id": "sha-21",
+    "title": "第21章 倒扑和接不归",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=21",
+    "duration_seconds": 121,
+    "skills": [],
+    "concepts": [
+      "snapback",
+      "connection_trap"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-21-hd.mp4"
+  },
+  {
+    "id": "sha-22",
+    "title": "第22章 枷吃",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=22",
+    "duration_seconds": 101,
+    "skills": [],
+    "concepts": [
+      "net"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/sha-22-hd.mp4"
+  },
+  {
+    "id": "sha-23",
+    "title": "第23章 吃一路子",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=23",
+    "duration_seconds": 142,
+    "skills": [],
+    "concepts": [
+      "first_line"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-23-hd.mp4"
+  },
+  {
+    "id": "sha-37",
+    "title": "第37章 净活",
+    "author": "围棋沙师弟",
+    "url": "https://www.bilibili.com/video/BV1fw411o7dB/?p=37",
+    "duration_seconds": 112,
+    "skills": [],
+    "concepts": [
+      "make_eyes"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "围棋沙师弟",
+    "focus_seconds": 31,
+    "board_position": "center",
+    "width": 852,
+    "height": 480,
+    "playback_url": "/api/videos/sha-37-hd.mp4"
+  },
+  {
+    "id": "wang-08",
+    "title": "围棋基础班《第8课：打吃后逃》",
+    "author": "广州围棋王老师",
+    "url": "https://www.bilibili.com/video/BV1yC4y1g7CN/",
+    "duration_seconds": 244,
+    "skills": [],
+    "concepts": [
+      "escape"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-08-hd.mp4"
+  },
+  {
+    "id": "wang-23",
+    "title": "围棋基础班《第23课：连接（双、尖、渡）》",
+    "author": "广州围棋王老师",
+    "url": "https://www.bilibili.com/video/BV1nC4y1H74z/",
+    "duration_seconds": 196,
+    "skills": [],
+    "concepts": [
+      "connection"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-23-hd.mp4"
+  },
+  {
+    "id": "wang-24",
+    "title": "围棋基础班《第24课：分断》",
+    "author": "广州围棋王老师",
+    "url": "https://www.bilibili.com/video/BV1C84y1X7Nq/",
+    "duration_seconds": 241,
+    "skills": [],
+    "concepts": [
+      "cutting"
+    ],
+    "checked_at": "2026-12-13",
+    "teacher": "王老师",
+    "board_position": "wang",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wang-24-hd.mp4"
+  },
+  {
+    "id": "wide-ladder",
+    "title": "围棋吃子技巧---宽征",
+    "author": "萝卜聊围棋教育",
+    "url": "https://www.bilibili.com/video/BV1Cx4y1J772/",
+    "duration_seconds": 332,
+    "skills": [],
+    "concepts": [
+      "loose_ladder"
+    ],
+    "checked_at": "2026-12-13",
+    "focus_seconds": 3,
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/wide-ladder-hd.mp4"
+  },
+  {
+    "id": "intro-001",
+    "title": "手筋专项训练入门-10（连接 1-6 ）录制老师：水灵老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV17c411b7XX/",
+    "duration_seconds": 209,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      1,
+      6
+    ],
+    "preview": "连接",
+    "teacher": "水灵老师出镜",
+    "board_position": "center",
+    "width": 960,
+    "height": 640,
+    "playback_url": "/api/videos/intro-001-hd.mp4"
+  },
+  {
+    "id": "intro-007",
+    "title": "手筋专项训练入门-10（连接 7-12 ）主讲老师：孔老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1Cc411b7rB/",
+    "duration_seconds": 168,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      7,
+      12
+    ],
+    "preview": "粘的连接",
+    "teacher": "孔老师出镜",
+    "board_position": "center",
+    "width": 854,
+    "height": 398,
+    "playback_url": "/api/videos/intro-007-hd.mp4"
+  },
+  {
+    "id": "intro-013",
+    "title": "手筋专项训练入门-10（尖的连接 13-18 ）主讲老师：段老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1cG411B7Pt/",
+    "duration_seconds": 403,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      13,
+      18
+    ],
+    "preview": "尖的连接",
+    "teacher": "段老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/intro-013-hd.mp4"
+  },
+  {
+    "id": "intro-019",
+    "title": "手筋专项训练入门-10（双连接 19-24 ）主讲老师：牛老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV18a4y127mL/",
+    "duration_seconds": 254,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      19,
+      24
+    ],
+    "preview": "双连接",
+    "teacher": "牛老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 692,
+    "playback_url": "/api/videos/intro-019-hd.mp4"
+  },
+  {
+    "id": "intro-031",
+    "title": "手筋专项训练入门-10（虎连接31-36 ）主讲老师：顾森老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1mK411s7hH/",
+    "duration_seconds": 585,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      31,
+      36
+    ],
+    "preview": "虎连接",
+    "teacher": "顾森老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/intro-031-hd.mp4"
+  },
+  {
+    "id": "intro-037",
+    "title": "手筋专项训练入门-10（提子连接37-42 ）主讲老师：彩彩老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV16a4y1m7d3/",
+    "duration_seconds": 578,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      37,
+      42
+    ],
+    "preview": "提子连接",
+    "teacher": "彩彩老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/intro-037-hd.mp4"
+  },
+  {
+    "id": "intro-049",
+    "title": "手筋专项训练入门-10（分断49-54 ）主讲老师：宋老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1nw411g7Ja/",
+    "duration_seconds": 316,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      49,
+      54
+    ],
+    "preview": "分断",
+    "teacher": "宋老师出镜",
+    "board_position": "center",
+    "width": 1080,
+    "height": 720,
+    "playback_url": "/api/videos/intro-049-hd.mp4"
+  },
+  {
+    "id": "intro-055",
+    "title": "手筋专项训练入门-10（分断的运用55-60）主讲老师：杨凯老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1Dw411E7KE/",
+    "duration_seconds": 385,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      55,
+      60
+    ],
+    "preview": "分断运用",
+    "teacher": "杨凯老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 710,
+    "playback_url": "/api/videos/intro-055-hd.mp4"
+  },
+  {
+    "id": "intro-061",
+    "title": "手筋专项训练入门-10（双叫吃61-66）主讲老师：顾老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1cQ4y1L7KM/",
+    "duration_seconds": 598,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      61,
+      66
+    ],
+    "preview": "双打吃",
+    "teacher": "顾老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/intro-061-hd.mp4"
+  },
+  {
+    "id": "intro-067",
+    "title": "手筋专项训练入门-10（双叫吃67-72）主讲老师：冯老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1MN4y1i7Pj/",
+    "duration_seconds": 349,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      67,
+      72
+    ],
+    "preview": "双打吃",
+    "teacher": "冯老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 610,
+    "playback_url": "/api/videos/intro-067-hd.mp4"
+  },
+  {
+    "id": "intro-073",
+    "title": "手筋专项训练入门-10（双叫吃73-78）主讲老师：赵赵老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1RQ4y157Tx/",
+    "duration_seconds": 269,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      73,
+      78
+    ],
+    "preview": "双打吃",
+    "teacher": "赵赵老师出镜",
+    "board_position": "center",
+    "width": 1080,
+    "height": 720,
+    "playback_url": "/api/videos/intro-073-hd.mp4"
+  },
+  {
+    "id": "intro-079",
+    "title": "手筋专项训练入门-10（双叫吃79-84）主讲老师：水灵老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1U64y1P7So/",
+    "duration_seconds": 504,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      79,
+      84
+    ],
+    "preview": "双打吃",
+    "teacher": "水灵老师出镜",
+    "board_position": "center",
+    "width": 1080,
+    "height": 720,
+    "playback_url": "/api/videos/intro-079-hd.mp4"
+  },
+  {
+    "id": "intro-085",
+    "title": "手筋专项训练入门-10（双叫吃85-90）主讲老师：孔老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1eK4y1z7fA/",
+    "duration_seconds": 392,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      85,
+      90
+    ],
+    "preview": "双打吃",
+    "teacher": "孔老师出镜",
+    "board_position": "center",
+    "width": 854,
+    "height": 398,
+    "playback_url": "/api/videos/intro-085-hd.mp4"
+  },
+  {
+    "id": "intro-091",
+    "title": "手筋专项训练入门-10（双叫吃91-96）主讲老师：段老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1R94y1T7rb/",
+    "duration_seconds": 452,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      91,
+      96
+    ],
+    "preview": "双打吃",
+    "teacher": "段老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 720,
+    "playback_url": "/api/videos/intro-091-hd.mp4"
+  },
+  {
+    "id": "intro-097",
+    "title": "手筋专项训练入门-10（制造双叫吃97-102）主讲老师：牛老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1XZ421a7y7/",
+    "duration_seconds": 429,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      97,
+      102
+    ],
+    "preview": "制造双打吃",
+    "teacher": "牛老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 660,
+    "playback_url": "/api/videos/intro-097-hd.mp4"
+  },
+  {
+    "id": "intro-103",
+    "title": "手筋专项训练入门-10（制造双打吃103-108 ）主讲老师：小徐老师",
+    "author": "围棋水灵老师",
+    "url": "https://www.bilibili.com/video/BV1Bk4y1S72M/",
+    "duration_seconds": 596,
+    "skills": [],
+    "concepts": [],
+    "checked_at": "2026-12-13",
+    "book": "beginner-tesuji",
+    "problems": [
+      103,
+      108
+    ],
+    "preview": "制造双打吃",
+    "teacher": "小徐老师出镜",
+    "board_position": "center",
+    "width": 1280,
+    "height": 710,
+    "playback_url": "/api/videos/intro-103-hd.mp4"
   }
 ]

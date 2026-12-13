@@ -8,7 +8,7 @@ import {freePlayFor,countArea,scoringRequested,scorePosition,scoreWithDead,verif
 import {clone,play,key,coord} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
 import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
-import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion} from './local-reply.mjs';
+import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion,sandboxCandidates,sandboxEnginePosition,sandboxComparison} from './local-reply.mjs';
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
 import {teacherReplay,teacherResponse,TEACHER_REPLAY_PROMPT,repairLessonExplanation} from './teacher-replay.mjs';
@@ -232,6 +232,51 @@ export async function bridge(env,path,state,options={}){
  fail(cloudflare&&vps?`两个KataGo通道均未完成${work}，请稍后重试；练题和双人对弈仍可用。`:`${attempts[0].config.label}计算服务暂时未完成${work}，请稍后重试；练题和双人对弈仍可用。`,503);
 }
 
+export async function sandboxMove(env,state){
+ const {cloudflare,vps}=engineBackends(env),backends=[cloudflare,vps].filter(Boolean);
+ if(!backends.length)fail('计算服务尚未连接，仍可手动摆棋。',503);
+ const region=lessonRegion(state,SANDBOX_MARGIN),payload=sandboxEnginePosition(state);
+ if(region)payload.region=region;
+ const framed=frameOutsideRegion(payload,region),deadline=Date.now()+45000;
+ for(const config of backends){
+  const backendDeadline=Math.min(deadline,Date.now()+(config.backend==='cloudflare'?25000:20000));
+  const request=async(path,position,limit)=>{
+   const remaining=backendDeadline-Date.now();
+   if(remaining<500)throw backendError(config.label,'摆棋计算已超时。',true);
+   return backendRequest(config,path,position,Math.min(limit,remaining));
+  };
+  try{
+   const proposal=await request('move',payload,15000);
+   if(proposal.opponent_level!==undefined||proposal.local_fallback===true)throw backendError(config.label,'返回了非摆棋搜索结果。',true);
+   const analysis=await request('analyze',framed,8000);
+   if(analysis.engine!=='KataGo'||analysis.opponent_level!==undefined||!Number.isSafeInteger(analysis.rootInfo?.visits)||analysis.rootInfo.visits<24)throw backendError(config.label,'未完成摆棋候选搜索。',true);
+   const search={profile:'sandbox-advanced',candidate_visits:analysis.rootInfo.visits,comparison_moves:[],comparison_visits:[],local_ownership:[]};
+   const reply=move=>({...move,pass:move.pass===true,engine:'KataGo',engine_backend:config.backend,local_fallback:false,search});
+   const preferred=analysis.moves.find(move=>move?.order===0);
+   const localProposal=sandboxCandidates(state,region,proposal,{moves:[]}).length>0;
+   if(!localProposal&&typeof preferred?.move==='string'&&preferred.move.toLowerCase()==='pass'){search.candidates=['pass'];return reply({pass:true})}
+   const candidates=sandboxCandidates(state,region,proposal,analysis);
+   if(!candidates.length)throw backendError(config.label,'未找到合法局部候选点。',true);
+   search.candidates=candidates.map(point=>coord(point.x,point.y,state.size));
+   if(candidates.length===1)return reply(candidates[0]);
+   let best=null;
+   for(let index=0;index<candidates.length;index+=2){
+    const pair=candidates.slice(index,index+2),single=pair.length===1;
+    if(single)pair.unshift(best.move);
+    const result=await request('review',{...framed,review:{candidate:pair[0],reference:pair[1]}},12000);
+    let comparison;try{comparison=sandboxComparison(state,pair,result)}catch{throw backendError(config.label,'未完成可靠的摆棋局部比较。',true)}
+    search.comparison_moves.push(pair.map(point=>coord(point.x,point.y,state.size)));
+    search.comparison_visits.push(comparison.visits);search.local_ownership.push(comparison.ownership);
+    if(!best||single||comparison.quality>best.quality+0.02)best=comparison;
+   }
+   return reply(best.move);
+  }catch(error){
+   if(error.retryable!==true)throw error;
+  }
+ }
+ fail('KataGo 尚未完成加强局部计算，请稍后重试；当前摆棋已保留，可以继续手动摆棋。',503);
+}
+
 function persistState(s){const saved=clone(s);saved.feedback=[];delete saved.revision;return sizeCheck(saved);}
 function matchStatements(env,ctx,s,token){if(s.mode!=='free'||!s.match)return [];const source=s.demo_active?s._demo_backup:s;const match=source.match;return [env.DB.prepare(`INSERT INTO matches(household_id,id,mode,size,black_profile_id,white_profile_id,black_json,white_json,move_number,ended,result_json,state_json,version,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard()} ON CONFLICT(household_id,id) DO UPDATE SET move_number=excluded.move_number,ended=excluded.ended,result_json=excluded.result_json,state_json=excluded.state_json,version=excluded.version,updated_at=excluded.updated_at`).bind(ctx.hh,match.id,match.mode,source.size,match.black.profile_id||null,match.white.profile_id||null,JSON.stringify(match.black),JSON.stringify(match.white),source.move_number,source.ended?1:0,match.result?JSON.stringify(match.result):null,persistState(source),ctx.revision+1,now(),ctx.hh,token)];}
 async function resultChanges(env,ctx,state){if(!state.match?.result||ctx.state.match?.id===state.match.id&&ctx.state.match?.result)return [];const match=state.match,result=match.result,profiles=[match.black,match.white].filter(p=>p.profile_id);const changes=profiles.map(p=>{const side=match.black.profile_id===p.profile_id?'black':'white';return {id:p.profile_id,wins:result.winner===side?1:0,losses:result.winner!=='draw'&&result.winner!==side?1:0,draws:result.winner==='draw'?1:0}});
@@ -352,8 +397,7 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  if(request.method==='GET'&&path==='/api/lessons')return await catalogResponse(env,household(env));
  if(request.method==='POST'&&path==='/api/sandbox-move'){
   const sandboxState=validateSandboxPosition(await body(request));
-  const move=await bridge(env,'move',sandboxState,{region:lessonRegion(sandboxState,SANDBOX_MARGIN),waitWarm:true});
-  return json(move.pass?{pass:true,engine_backend:move.engine_backend,local_fallback:!!move.local_fallback}:{x:move.x,y:move.y,pass:false,engine_backend:move.engine_backend,local_fallback:!!move.local_fallback});
+  return json(await sandboxMove(env,sandboxState));
  }
  let manualBody=null;if(path==='/api/llm/explain'&&request.method==='POST'){manualBody=await body(request);if(manualBody.trigger!=='manual')return json({error:'请刷新页面后手动请求讲解。',code:'manual_required'},400);}
  const ctx=await load(env,request);

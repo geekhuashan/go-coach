@@ -10,26 +10,26 @@ const videos=JSON.parse(readFileSync(new URL('../../static/teaching-videos.json'
 const studyPathSource=readFileSync(new URL('../study-path.mjs',import.meta.url),'utf8');
 const chapters=vm.runInNewContext('('+studyPathSource.match(/^const chapters=(\{[\s\S]*?\n\});$/m)[1]+')');
 const c=vm.createContext({});
-vm.runInContext([constant('chapterVideoConcepts').replace(/^const /,'var '),code('videoTags'),code('problemTeachingVideos'),code('relatedTeachingVideos')].join('\n'),c);
+vm.runInContext([constant('chapterVideoConcepts').replace(/^const /,'var '),code('course'),code('review'),code('lessonCourse').split('const chapterVideoConcepts=')[0],code('videoTags'),code('problemTeachingVideos'),code('relatedTeachingVideos'),code('renderPickerVideos')].join('\n'),c);
 const related=lesson=>Array.from(c.relatedTeachingVideos(lesson,videos),v=>v.id);
 const concepts=id=>videos.find(v=>v.id===id).concepts;
 const answers=(book,number)=>Array.from(c.problemTeachingVideos({study_path:{id:book,role:'main',number}},videos),v=>v.id);
 
 test('闷吃 and 制造闷吃 have separate lessons and never fall back to 门吃 or 打吃',()=>{
  for(const [chapter,ids,bvid] of [
-  ['闷吃',['asan-smother','moon-smother-terms','smother-v1'],'BV1iv4y1P7FR'],
-  ['制造闷吃',['chen-make-smother','zhou-make-smother','make-smother-v1'],'BV1K7411E7j9']
+  ['闷吃',['andy-smother','smother-v1'],'BV1AJ4m1V7gL'],
+  ['制造闷吃',['zhou-make-smother','make-smother-v1'],'BV15c411Z7yv']
  ]){
   const lesson={concept:'门吃',skill:'tsumego',study_path:{id:'beginner-tesuji',role:'main',chapter}};
   assert.deepEqual(related(lesson),ids);
   assert.deepEqual(related({concept:chapter}),ids);
-  const [main,extra,animation]=c.relatedTeachingVideos(lesson,[...videos].reverse());
-  assert.deepEqual([main.id,extra.id,animation.id],ids);
+  const [main,animation]=c.relatedTeachingVideos(lesson,[...videos].reverse());
+  assert.deepEqual([main.id,animation.id],ids);
   assert.equal(main.url,`https://www.bilibili.com/video/${bvid}/`);
-  assert.ok(main.title.includes(chapter)&&!main.supplement&&extra.supplement&&animation.original);
-  for(const video of [main,extra]){
-   assert.ok(video.teacher&&video.focus&&video.focus_seconds>0&&video.focus_seconds<video.duration_seconds);
-  }
+  assert.ok(main.title.includes(chapter)&&!main.supplement&&animation.original);
+  assert.ok(main.teacher&&main.focus&&main.focus_seconds>0&&main.focus_seconds<main.duration_seconds);
+  assert.ok(main.height>=720&&main.width>=1100);
+  if(chapter==='闷吃')assert.ok(main.start_at_focus&&main.focus_seconds===212);
   assert.deepEqual(Array.from(c.relatedTeachingVideos(lesson,videos.filter(video=>!video.teacher)),video=>video.id),[animation.id]);
  }
  for(const chapter of ['门吃','关门吃']){
@@ -42,6 +42,59 @@ test('闷吃 and 制造闷吃 have separate lessons and never fall back to 门�
   assert.ok(ids.length&&ids.every(id=>concepts(id).includes('atari')));
  }
  assert.deepEqual(answers('beginner-tesuji',241),[]);
+});
+
+test('book and chapter pin the lesson before ranking, even for identically named chapters',()=>{
+ const expected={
+  'beginner-tesuji':'andy-smother zhou-make-smother chen-11 wang-05 sha-02 atari-capture chen-14 wang-06 chen-15 wang-07 chen-16 chenchen-first-line chenchen-second-line chenchen-third-line wang-26 sha-11',
+  'intermediate-tesuji':'race-two race-extend-liberties race-three chen-40 gu-63 chen-38 sha-35 chen-62 chen-63 chen-66 chen-67 chen-53 race-two chen-41 wang-23 wang-24 kaodan wide-ladder',
+  'beginner-life':'chen-30 wang-13 wang-14 eyes chen-30 wang-14 gu-50 sha-08 gu-42 gu-43 chen-33 sha-37 wang-18 wang-19 wang-17 sha-37 chen-31'
+ };
+ for(const [id,rows] of Object.entries(chapters)){
+  const first=expected[id].split(' ');
+  assert.equal(first.length,rows.length);
+  rows.forEach(([chapter,number],index)=>{
+   const lesson={study_path:{role:'main',id,chapter,number},concept:'门吃'};
+   const match=c.lessonCourse(lesson);
+   const picks=Array.from(c.relatedTeachingVideos(lesson,[...videos].reverse()));
+   assert.deepEqual(picks.map(video=>video.id),Array.from(match.ids),chapter);
+   assert.equal(picks[0].id,first[index],chapter);
+   assert.ok(match.prompt&&picks.every(video=>!video.problems));
+   assert.deepEqual(Array.from(c.relatedTeachingVideos(lesson,[])),[]);
+  });
+ }
+ const byNumber=(id,chapter,number)=>related({study_path:{role:'main',id,chapter,number}})[0];
+ for(const [number,video] of [[420,'atari-capture'],[421,'wang-26'],[445,'sha-11'],[457,'wang-26']])assert.equal(byNumber('beginner-tesuji','杀棋',number),video);
+ for(const [number,video] of [[303,'gu-43'],[304,'gu-44'],[307,'gu-43'],[312,'gu-44']])assert.equal(byNumber('beginner-life','五格六格眼位',number),video);
+ assert.deepEqual(related({study_path:{role:'extra'},skill:'tsumego'}),[]);
+});
+
+test('missing printed problems have separate video previews that cannot change the active exercise',()=>{
+ const elements=new Map(),played=[];
+ c.$=id=>{
+  if(!elements.has(id))elements.set(id,{dataset:{},replaceChildren(...items){this.items=items;}});
+  return elements.get(id);
+ };
+ c.textEl=(tag,textContent)=>({tag,textContent});
+ c.teachingVideos=videos;
+ c.state={lesson:{id:'six'}};
+ c.openTeachingVideo=video=>played.push(video.id);
+ const chapter={items:[{study_path:{role:'main',id:'beginner-tesuji',chapter:'闷吃',number:241}}]};
+ c.renderPickerVideos({id:'beginner-tesuji',chapters:[chapter]},chapter);
+ assert.equal(c.$('picker-intro').dataset.gap,'yes');
+ const previews=c.$('picker-intro-list').items;
+ assert.equal(previews.length,16);
+ assert.match(previews[0].textContent,/1–6.*连接/);
+ previews[0].onclick();c.$('picker-video').onclick();
+ assert.deepEqual(played,['intro-001','andy-smother']);
+ for(const number of [25,30,43,48,109,240])assert.deepEqual(answers('beginner-tesuji',number),[]);
+ assert.deepEqual(answers('beginner-tesuji',1),['intro-001']);
+ c.renderPickerVideos({id:'beginner-life',chapters:[chapter]},chapter);
+ assert.equal(c.$('picker-intro').dataset.gap,'');
+ const shapes={items:[303,304].map(number=>({id:number===304?'six':'five',study_path:{id:'beginner-life',role:'main',chapter:'五格六格眼位',number}}))};
+ c.renderPickerVideos({id:'beginner-life',chapters:[shapes]},shapes);
+ c.$('picker-video').onclick();
+ assert.equal(played.at(-1),'gu-44');
 });
 
 test('every chapter of the three books has an explicit video mapping backed by the catalog',()=>{
@@ -61,16 +114,18 @@ test('a 做眼 problem no longer falls back to unrelated tsumego videos',()=>{
  assert.ok(related({concept:'破眼',skill:'tsumego'}).every(id=>concepts(id).includes('destroy_eyes')));
  assert.deepEqual(related({concept:'综合运用',skill:'tsumego'}),[]);
 });
-test('ties prefer different authors and lessons without a concept keep the skill fallback',()=>{
- const authors=related({concept:'二气杀二气',skill:'tsumego'}).map(id=>videos.find(v=>v.id===id).author);
- assert.equal(new Set(authors).size,3);
+test('specific concepts stay separate and only untagged lessons use skill fallback',()=>{
+ for(const [topic,id] of [['二气杀二气','race-two'],['三气杀三气','race-three'],['制造倒扑','wang-06'],['制造枷吃','wang-05']]){
+  assert.deepEqual(related({concept:topic,skill:'tsumego'}),[id]);
+ }
  assert.ok(related({skill:'escape'}).length>0);
  assert.ok(related({skill:'tsumego'}).every(id=>concepts(id).some(x=>['life_shapes','eyes'].includes(x))));
 });
 test('catalog entries are unique and play only from the private video route',()=>{
  assert.equal(new Set(videos.map(v=>v.id)).size,videos.length);
  for(const v of videos){
-  assert.equal(v.playback_url,`/api/videos/${v.id}.mp4`);
+  assert.equal(v.playback_url,`/api/videos/${v.id}${v.original?'':'-hd'}.mp4`);
+  if(!v.original)assert.ok(Math.min(v.width,v.height)>=390&&Math.max(v.width,v.height)>=640,v.id);
   if(v.original){assert.equal(v.url,undefined);assert.equal(v.author,'小棋老师');}
   else assert.match(v.url,/^https:\/\/www\.bilibili\.com\/video\/BV\w+\/(\?p=\d+)?$/);
   if(v.problems){assert.ok(Object.hasOwn(chapters,v.book));assert.ok(v.problems[0]<=v.problems[1]);assert.deepEqual(v.concepts,[]);}else assert.ok(v.concepts.length>0);

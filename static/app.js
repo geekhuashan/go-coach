@@ -145,7 +145,7 @@ async function lightSync(){
  })();
  pending.epoch=epoch;syncRequest=pending;try{return await pending;}finally{if(syncRequest===pending)syncRequest=null;}
 }
-function clearPrivateUI(){clearTeacherReplay();teacherVoiceOn=false;$('board-teacher').hidden=true;$('picker-next').onclick=null;$('ai-opponent').replaceChildren();$('ai-ladder').replaceChildren();$('rating-ai').textContent='';$('ai-matchmaking').textContent='';matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-match-state');document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
+function clearPrivateUI(){clearTeacherReplay();teacherVoiceOn=false;$('board-teacher').hidden=true;$('picker-next').onclick=null;$('picker-video').onclick=null;$('picker-intro-list').replaceChildren();$('picker-intro').open=false;$('ai-opponent').replaceChildren();$('ai-ladder').replaceChildren();$('rating-ai').textContent='';$('ai-matchmaking').textContent='';matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-match-state');document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
 function lockSession(){authEpoch++;authenticated=false;resetSessionRecovery();refresh.renderPending=false;clearTimeout(pollTimer);clearPrivateUI();$('login-panel').hidden=false;$('logout').hidden=true;navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_PRIVATE_CACHE'});}
 function schedulePoll(){clearTimeout(pollTimer);const epoch=authEpoch;if(authenticated&&!document.hidden)pollTimer=setTimeout(async()=>{if(epoch!==authEpoch||document.hidden)return;if(!busy)await lightSync();if(epoch===authEpoch)schedulePoll()},Math.max(12000,syncRetryAt-Date.now()));}
 function setState(next,{inspectionAck=false,growthAction=null}={}){
@@ -382,6 +382,7 @@ function pickerPage(page){
  $('picker-chapter').hidden=page!=='questions';
  $('chapter-book-tabs').hidden=page!=='books';
  $('chapter-list').hidden=page!=='chapters';
+ $('picker-intro').hidden=page!=='chapters'||!$('picker-intro').dataset.gap;
  $('picker-questions').hidden=page!=='questions';
  panel.scrollTop=0;
  $('picker-title').focus?.({preventScroll:true});
@@ -411,6 +412,8 @@ function renderChapterNavigation(){
  $('chapter-question-toggle').disabled=disabled;$('chapter-question-toggle').setAttribute('aria-expanded',String(chapterNavigationOpen));
  panel.hidden=!chapterNavigationOpen;
  if(!chapterNavigationOpen){
+  $('picker-video').onclick=null;
+  $('picker-intro').open=false;
   if(panel.open)panel.close();
   if(chapterGridItems){for(const id of ['chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();}
   chapterPanelSignature=null;chapterGridItems=null;return;
@@ -428,6 +431,7 @@ function renderChapterNavigation(){
   button.setAttribute('aria-pressed',String(chapter.key===browseKey));button.setAttribute('aria-label',`${chapterDisplayName(chapter)}，做对 ${count} / ${total} 题${chapter.key===key?'，正在练':''}`);
   button.append(textEl('span',chapterDisplayName(chapter),'chapter-chip-name'),textEl('span',`${count}/${total}`,'chapter-chip-count'));button.onclick=()=>browseChapter(chapter.key);return button;};
  const main=book.chapters.filter(c=>!c.supplement),extra=book.chapters.filter(c=>c.supplement);
+ renderPickerVideos(book,browsing);
  chips.replaceChildren(...main.map(chip),...(extra.length?[textEl('span','配套巩固','chapter-list-label'),...extra.map(chip)]:[]));
  const {count,total}=chapterProgress(browsing,done);
  $('picker-book-name').textContent=bookShortTitle(book.title);
@@ -480,7 +484,7 @@ function bookNote(book){
  if(book.id==='gogameguru')return 'Go Game Guru 的公开每周围棋题，由 David Ormerod 与职业棋手 An Younggil 编写。作为三本教材之后的选做补充，原题保留作者与许可。';
  if(!items.length)return '本组为配套巩固，按知识点选做；有对应教材时，以书题作为学习主线。';
  if(first===null)return '按章节顺序练习。';
- if(book.id==='beginner-tesuji')return `当前已收录第${first}–${last}题${first>1?`，前${first-1}题尚未入库`:''}。按原书顺序练习，配套巩固在最下面，按需展开。`;
+ if(book.id==='beginner-tesuji')return `当前已收录第${first}–${last}题${first>1?`，前${first-1}题尚未入库`:''}。${first===241?'题面从原书第 45 页开始。点「换章节」可看闷吃前的视频预习。':'按原书题号练习。'}`;
  if(book.id==='intermediate-tesuji')return `前后部分已合并，按第${first}–${last}题接续${first<=421&&last>=421&&!numbers.includes(421)?'；第421题因原图答案不清暂未收录':''}。`;
  return `当前已收录第${first}–${last}题，按原书章节和题号练习。`;
 }
@@ -707,7 +711,7 @@ $('picker-back').onclick=()=>{
 $('chapter-question-panel').addEventListener('close',()=>{
  if($('chapter-question-panel').open)return;
  chapterNavigationOpen=false;chapterBrowseKey=null;
- $('picker-next').onclick=null;
+ $('picker-next').onclick=null;$('picker-video').onclick=null;$('picker-intro-list').replaceChildren();$('picker-intro').open=false;
  if(state)renderChapterNavigation();
 });
 $('next-result').onclick=()=>act('next_lesson');if($('next-lesson'))$('next-lesson').onclick=()=>act('next_lesson');
@@ -1301,12 +1305,82 @@ let teachingVideos=[],teachingVideosPromise=null,teachingVideosFailed=false,teac
 const videoTopicNames={liberties:'气与提子',capture:'吃子技巧',escape:'逃子',atari:'打吃',connect:'连接',connection:'连接',cut:'分断',cutting:'分断',eyes:'眼与做活',life_death:'死活',tsumego:'死活',ladder:'征子',net:'枷吃',snapback:'倒扑',ko:'劫',rules:'基本规则',opening:'布局',endgame:'官子',double_atari:'双打吃',gate:'关门吃',connection_trap:'接不归',edge_chase:'边线追吃',life_shapes:'基本死活形',hug:'抱吃',wedge:'挖吃'};
 Object.assign(videoTopicNames,{capture_race:'攻杀与对杀',eye_vs_no_eye:'有眼杀无眼',extend_liberties:'延气',squeeze:'滚打包收',golden_rooster:'金鸡独立',rat_steals_oil:'老鼠偷油',big_head_ghost:'大头鬼',under_the_stones:'倒脱靴'});
 Object.assign(videoTopicNames,{make_eyes:'做眼',destroy_eyes:'破眼',enlarge_eyes:'扩大眼位',vital_point:'占据要点',three_space_eyes:'三格眼位',four_space_eyes:'四格眼位',straight_bent_four:'直四曲四',five_six_space_eyes:'五格六格眼位',swell_kill:'胀死牛',loose_ladder:'宽征（缓征）',kaodan:'靠单',second_line:'吃二线子',third_line:'吃三线子',make_net:'制造枷吃',make_snapback:'制造倒扑',counter_mistake:'反击错着'});
-// Every chapter of the three books is listed. An empty list marks a mixed chapter without a dedicated video.
-Object.assign(videoTopicNames,{smother:'闷吃',make_smother:'制造闷吃'});
+Object.assign(videoTopicNames,{smother:'闷吃',make_smother:'制造闷吃',first_line:'吃一线子',two_liberties:'二气对杀',three_liberties:'三气对杀',alive_dead:'活棋与死棋'});
+function course(prompt,...ids){return {prompt,ids};}
+function review(prompt,...ids){return {prompt,ids,review:true};}
+const chapterCourses={
+ 'beginner-tesuji':{
+  '闷吃':course('闷吃，就是把对方逼到跑一步也长不出气的地方。先数一数，它能往哪儿跑？','andy-smother','smother-v1'),
+  '制造闷吃':course('现在还闷不住。先打吃一下，等它应手，哪一块就跑不掉了？','zhou-make-smother','make-smother-v1'),
+  '枷吃':course('这次先别贴着追。隔开一步，能把几条逃跑的路一起拦住吗？','chen-11','sha-22','net'),
+  '制造枷吃':course('如果现在张网还有缺口，能先打吃，逼它往网里跑吗？','wang-05'),
+  '逃子':course('往两边各试着走一步，哪边能多长出几口气？','sha-02','chen-52','peiqi-4'),
+  '杀棋':review('数一数白棋的气。哪一块快被提走了？','atari-capture','sha-11'),
+  '倒扑':course('先送一颗子。对方提走后，连在一起的大块棋还剩几口气？','chen-14','snapback'),
+  '制造倒扑':course('能先打吃让对方接上，再送一颗子，下一手提回更多吗？','wang-06'),
+  '接不归':course('让两块棋试着接起来。接完以后还能再跑吗？','chen-15','connection-trap','peiqi-12'),
+  '倒扑和接不归':course('把对方的两种回答都想一遍。它提掉一颗会怎样？它接上又会怎样？','wang-07','sha-21'),
+  '滚打包收':course('每打吃一次，看看对方的棋是不是挤得更紧了。','chen-16','sha-35'),
+  '吃一线子':course('最靠边的线外面没有气。白子沿着边跑一步，还剩几口气？','chenchen-first-line','sha-23'),
+  '吃二线子':course('如果把它赶向中间，它会长出几口气？想想怎么把它压在二线上。','chenchen-second-line','sha-24','second-line'),
+  '吃三线子':course('先找断点。白子一逃，第二步从哪边追才能挡住出口？','chenchen-third-line','sha-25','xjj-third-line'),
+  '反击错着':course('对方刚刚走的这一手，留下了断点，还是让自己的气变少了？','wang-26'),
+  '综合运用':review('先看对方最紧的那块棋。直接打吃能抓住吗？不行再试试张网。','sha-11','chen-11')
+ },
+ 'intermediate-tesuji':{
+  '二气杀二气':course('两边都是两口气，谁能先把对方逼到只剩一口气？','race-two'),
+  '二气杀多气':review('我们只有两口气。直接追来得及吗？先找一步给自己长气的棋。','race-extend-liberties','chen-41'),
+  '三气杀三气':course('双方各有三口气，哪几口是两边一起用的？','race-three','chen-38'),
+  '有眼杀无眼':course('把眼里的那口气单独圈出来。对方什么时候才能进去？','chen-40','gu-66'),
+  '实战常形':review('找出互相包围的两块棋，先数各自的气，再看共用的气。','gu-63','race-basics'),
+  '综合运用':review('两块棋都危险时，哪一步能一边救自己，一边紧对方的气？','chen-38','chen-41'),
+  '滚打包收':course('每次打吃后，对方必须往哪里接？最后能把整块一起收住吗？','sha-35','chen-16'),
+  '金鸡独立':course('看边上那颗孤零零的子。对方真的能从两边都紧气吗？','chen-62'),
+  '老鼠偷油':course('看角里的空点。能偷偷钻进去，让对方两边顾不过来吗？','chen-63'),
+  '大头鬼':course('想象对方把送进去的子都吃了。它的棋会挤成什么形状？','chen-66'),
+  '倒脱靴':course('先让对方提走一串。空出来的地方，哪一点能反过来吃它？','chen-67'),
+  '摆脱对杀':review('一定要拼气吗？先找找能连回自己大块棋的路。','chen-53','chen-41'),
+  '二气的对杀':course('只剩两口气，救一颗和弃一颗，哪种能让整块棋脱险？','race-two'),
+  '延气对杀':course('数一数自己现在有几口气，再找一步能多长气的棋。','chen-41','race-extend-liberties'),
+  '连接':course('两块棋想牵手。对方先挡一边，我们能从另一边接吗？','wang-23','chen-53'),
+  '分断':course('换你替对方下，最想在哪里连接？抢先占住那个点试试。','wang-24','chen-54'),
+  '靠单':course('先靠住对方一颗孤单的子。它往哪边走会留下断点？','kaodan'),
+  '宽征':course('不用每步都打吃。离开一步，白子往两边逃，你分别怎么拦？','wide-ladder','chen-68')
+ },
+ 'beginner-life':{
+  '真眼假眼':course('看小空点四周的棋，再看看斜角。围住空点的棋会被提掉吗？','chen-30','eyes'),
+  '做眼':course('先找一只眼。剩下的地方够不够再围一只？','wang-13','sha-05','gu-50'),
+  '破眼':course('如果让对方先做眼，它最想下哪儿？你能先占那里吗？','wang-14','sha-06','gu-55'),
+  '判断真眼假眼（一至十）':course('每个小空点都检查一遍。去掉假眼后，黑棋还剩几只真眼？','eyes','chen-30'),
+  '判断真眼假眼（十一至十二）':review('轮到黑棋先下。它能从斜角挤进去，让白棋的眼变假吗？','chen-30','wang-14'),
+  '判断真眼假眼（十三）':review('现在你来破眼。抢哪一个点，白棋就围不出完整的眼？','wang-14','sha-06'),
+  '做完整眼':review('围住了空点，还要看斜角。补在哪儿才能让这只眼站得稳？','gu-50','chen-30'),
+  '三格眼位':course('三格排成一条线或拐个弯，哪一点能把它分成两只眼？','sha-08','gu-41','chen-32'),
+  '四格眼位':course('同样四格，排成一行和摆成一个方块，哪里不一样？','gu-42','chen-35'),
+  '五格六格眼位':course('先数格子，再看形状。有没有一个点能把大眼分成两只小眼？','gu-43','gu-44'),
+  '直四曲四':course('直四拐了个弯，还有两个分眼的点吗？试试对方占一个，你占另一个。','chen-33','chen-34','sha-16'),
+  '做眼综合运用':review('先找能做眼的空间。要先扩大一点，还是现在就分成两只眼？','sha-37','wang-13','wang-19'),
+  '胀死牛':course('先别急着提子。提完以后还够做两只眼吗？','wang-18','chen-64','sha-28'),
+  '扩大眼位':course('里面太小，先往外走一步。哪里能给第二只眼留出位置？','wang-19','gu-61'),
+  '占据要点':course('找找虎口。虎口对面有没有一点，能把里面分成两只眼？','wang-17'),
+  '综合测试':review('黑先做活。先在心里圈出两只眼的位置，再决定第一手。','sha-37','chen-31'),
+  '判断活棋死棋':course('如果对方先下，这块棋还能保住两只分开的真眼吗？','chen-31','live-check')
+ }
+};
+function lessonCourse(lesson){
+ const path=lesson?.study_path;
+ if(path?.role!=='main')return null;
+ if(path.id==='beginner-tesuji'&&path.chapter==='杀棋'){
+  if(path.number>=421&&path.number<=444||path.number>=457&&path.number<=468)return review('白棋刚走了一步。它留下了哪处破绽，让黑棋能反击？','wang-26','sha-11');
+  if(path.number>=445&&path.number<=456)return review('打吃以后，白棋能往哪里跑？再想一步，看看能不能提掉它。','sha-11','atari-capture');
+ }
+ if(path.id==='beginner-life'&&path.chapter==='五格六格眼位'&&[304,305,306,311,312].includes(path.number))return course('看这六格眼位。它们排成了什么形状？中间哪一点最关键？','gu-44','chen-37','gu-43');
+ return chapterCourses[path.id]?.[path.chapter]||null;
+}
 const chapterVideoConcepts={
- '闷吃':['smother'],'制造闷吃':['make_smother'],'门吃':['gate'],'关门吃':['gate'],'制造门吃':['gate'],'打吃':['atari'],'叫吃':['atari'],'枷吃':['net'],'制造枷吃':['make_net','net'],'逃子':['escape'],'杀棋':['liberties','atari'],'倒扑':['snapback'],'制造倒扑':['make_snapback','snapback'],'接不归':['connection_trap'],'倒扑和接不归':['snapback','connection_trap'],'滚打包收':['squeeze'],'吃一线子':['edge_chase'],'吃二线子':['second_line','edge_chase'],'吃三线子':['third_line'],'反击错着':['counter_mistake'],'综合运用':[],
- '二气杀二气':['capture_race'],'二气杀多气':['capture_race','extend_liberties'],'三气杀三气':['capture_race'],'有眼杀无眼':['eye_vs_no_eye'],'实战常形':['capture_race','life_shapes'],'金鸡独立':['golden_rooster'],'老鼠偷油':['rat_steals_oil'],'大头鬼':['big_head_ghost'],'倒脱靴':['under_the_stones'],'摆脱对杀':['capture_race'],'二气的对杀':['capture_race'],'延气对杀':['extend_liberties','capture_race'],'连接':['connection','connect'],'分断':['cutting','cut'],'靠单':['kaodan'],'宽征':['loose_ladder'],
- '真眼假眼':['eyes'],'做眼':['make_eyes'],'破眼':['destroy_eyes'],'判断真眼假眼（一至十）':['eyes'],'判断真眼假眼（十一至十二）':['eyes'],'判断真眼假眼（十三）':['eyes'],'做完整眼':['make_eyes','eyes'],'三格眼位':['three_space_eyes'],'四格眼位':['four_space_eyes'],'五格六格眼位':['five_six_space_eyes'],'直四曲四':['straight_bent_four','four_space_eyes'],'做眼综合运用':['make_eyes','eyes'],'胀死牛':['swell_kill'],'扩大眼位':['enlarge_eyes'],'占据要点':['vital_point'],'综合测试':['eyes','life_shapes'],'判断活棋死棋':['eyes','life_shapes'],
+ '闷吃':['smother'],'制造闷吃':['make_smother'],'门吃':['gate'],'关门吃':['gate'],'制造门吃':['gate'],'打吃':['atari'],'叫吃':['atari'],'枷吃':['net'],'制造枷吃':['make_net'],'逃子':['escape'],'杀棋':['liberties','atari'],'倒扑':['snapback'],'制造倒扑':['make_snapback'],'接不归':['connection_trap'],'倒扑和接不归':['snapback','connection_trap'],'滚打包收':['squeeze'],'吃一线子':['first_line'],'吃二线子':['second_line'],'吃三线子':['third_line'],'反击错着':['counter_mistake'],'综合运用':[],
+ '二气杀二气':['two_liberties'],'二气杀多气':['extend_liberties'],'三气杀三气':['three_liberties'],'有眼杀无眼':['eye_vs_no_eye'],'实战常形':['capture_race'],'金鸡独立':['golden_rooster'],'老鼠偷油':['rat_steals_oil'],'大头鬼':['big_head_ghost'],'倒脱靴':['under_the_stones'],'摆脱对杀':['capture_race'],'二气的对杀':['two_liberties'],'延气对杀':['extend_liberties'],'连接':['connection','connect'],'分断':['cutting','cut'],'靠单':['kaodan'],'宽征':['loose_ladder'],
+ '真眼假眼':['eyes'],'做眼':['make_eyes'],'破眼':['destroy_eyes'],'判断真眼假眼（一至十）':['eyes'],'判断真眼假眼（十一至十二）':['eyes'],'判断真眼假眼（十三）':['eyes'],'做完整眼':['make_eyes','eyes'],'三格眼位':['three_space_eyes'],'四格眼位':['four_space_eyes'],'五格六格眼位':['five_six_space_eyes'],'直四曲四':['straight_bent_four','four_space_eyes'],'做眼综合运用':['make_eyes','eyes'],'胀死牛':['swell_kill'],'扩大眼位':['enlarge_eyes'],'占据要点':['vital_point'],'综合测试':['eyes','life_shapes'],'判断活棋死棋':['alive_dead'],
 };
 function videoTags(value){return Array.isArray(value)?value.filter(v=>typeof v==='string'):typeof value==='string'?[value]:[];}
 function videoTopics(video){const concepts=videoTags(video.concepts);return concepts.length?concepts:videoTags(video.skills);}
@@ -1319,7 +1393,9 @@ function teachingPlaybackUrl(video){
 function stopTeachingPlayback(){
  teachingPlaybackEpoch++;teachingPlaybackRequest?.abort();teachingPlaybackRequest=null;teachingPlayback=null;
  const player=$('teaching-video');player.onloadedmetadata=null;player.pause();player.removeAttribute('src');player.load();
- player.classList.remove('portrait','board-zoom','upper-board');
+ player.classList.remove('portrait','board-zoom');
+ delete player.dataset.focus;
+ $('video-player-retry').onclick=null;
  $('video-lesson-tools')?.replaceChildren();
  $('video-player-retry').hidden=true;
 }
@@ -1328,24 +1404,29 @@ function videoByline(video){
  if(!video.teacher)return video.author||'教学视频';
  return `${video.supplement?'补充 · ':''}${video.teacher} · B站 ${video.author}`;
 }
-function renderVideoTools(video,epoch){
+function renderVideoTools(video,epoch,group){
  const player=$('teaching-video');
  player.classList.toggle('portrait',!!video.portrait);
- if(!video.teacher)return;
+ if(!video.teacher&&!video.board_position&&!group.length)return;
  const tools=$('video-lesson-tools')||textEl('div');
  if(!tools.id){tools.id='video-lesson-tools';player.after(tools);}
  const seconds=video.focus_seconds;
- const jump=textEl('button',`▶ 看重点 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`,'secondary');
- jump.onclick=()=>{
+ if(video.focus)tools.append(textEl('p',video.focus));
+ if(seconds>0&&seconds<video.duration_seconds){
+  const jump=textEl('button',`▶ 看重点 ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`,'secondary');
   const seek=()=>{player.onloadedmetadata=null;if(epoch===teachingPlaybackEpoch)player.currentTime=seconds;};
-  if(player.readyState)seek();else player.onloadedmetadata=seek;
-  player.play().catch(()=>{if(epoch===teachingPlaybackEpoch)$('video-player-status').textContent='请点播放器里的播放按钮。';});
- };
- tools.append(textEl('p',video.focus),jump);
+  const locate=()=>{if(player.readyState)seek();else player.onloadedmetadata=seek;};
+  if(video.start_at_focus)locate();
+  jump.onclick=()=>{
+   locate();
+   player.play().catch(()=>{if(epoch===teachingPlaybackEpoch)$('video-player-status').textContent='请点播放器里的播放按钮。';});
+  };
+  tools.append(jump);
+ }
  if(video.board_position){
   const zoom=textEl('button','放大棋盘','secondary');
   zoom.setAttribute('aria-pressed','false');
-  player.classList.toggle('upper-board',video.board_position==='upper');
+  player.dataset.focus=video.board_position;
   zoom.onclick=()=>{
    const enlarged=player.classList.toggle('board-zoom');
    zoom.setAttribute('aria-pressed',String(enlarged));
@@ -1353,10 +1434,10 @@ function renderVideoTools(video,epoch){
   };
   tools.append(zoom);
  }
- const other=teachingVideos.find(item=>item.teacher&&item.id!==video.id&&item.concepts.includes(video.concepts[0])&&teachingPlaybackUrl(item));
- if(other){
-  const change=textEl('button',`${other.supplement?'补充':'主课'} · ${other.teacher}`,'secondary');
-  change.onclick=()=>openTeachingVideo(other);
+ for(const other of group){
+  if(other.original||other.problems||other.id===video.id||!teachingPlaybackUrl(other))continue;
+  const change=textEl('button',`再看 · ${other.title}`,'secondary');
+  change.onclick=()=>openTeachingVideo(other,group);
   tools.append(change);
  }
 }
@@ -1374,9 +1455,10 @@ async function checkTeachingPlayback(url,epoch){
  }catch(error){if(epoch===teachingPlaybackEpoch&&error.name!=='AbortError'){$('video-player-status').textContent='视频暂时无法连接，请检查网络后重试。';$('video-player-retry').hidden=false;}return false;}
  finally{if(teachingPlaybackRequest===controller)teachingPlaybackRequest=null;}
 }
-async function openTeachingVideo(video){
+async function openTeachingVideo(video,group=[]){
  const url=teachingPlaybackUrl(video);if(!url||!authenticated)return;
- stopTeachingPlayback();teachingPlayback=video;const epoch=teachingPlaybackEpoch;
+ stopTeacherVoice();stopTeachingPlayback();teachingPlayback=video;const epoch=teachingPlaybackEpoch;
+ $('video-player-retry').onclick=()=>openTeachingVideo(video,group);
  $('video-player-title').textContent=video.title;$('video-player-author').textContent=videoByline(video);
  const source=$('video-original-link');
  source.hidden=!video.url;
@@ -1385,11 +1467,10 @@ async function openTeachingVideo(video){
  if(!$('video-player-dialog').open)$('video-player-dialog').showModal();document.body.classList.add('drawer-open');
  if(await checkTeachingPlayback(url,epoch)){
   if(epoch!==teachingPlaybackEpoch||!$('video-player-dialog').open)return;
-  $('teaching-video').src=url;renderVideoTools(video,epoch);
+  $('teaching-video').src=url;renderVideoTools(video,epoch,group);
   $('video-player-status').textContent=video.teacher?'':'点击播放器的播放按钮开始观看。';
  }
 }
-$('video-player-retry').onclick=()=>{if(teachingPlayback)openTeachingVideo(teachingPlayback);};
 $('video-player-dialog').addEventListener('cancel',stopTeachingPlayback);
 $('video-player-dialog').addEventListener('close',()=>{if(!$('video-player-dialog').open)stopTeachingPlayback();});
 $('teaching-video').addEventListener('playing',()=>{$('video-player-status').textContent='';});
@@ -1401,12 +1482,12 @@ $('teaching-video').addEventListener('error',async()=>{
  }
 });
 window.addEventListener('pagehide',stopTeachingPlayback);
-function videoItem(video){
+function videoItem(video,group=[]){
  const li=textEl('li'),playback=teachingPlaybackUrl(video);
  const seconds=Number(video.duration_seconds),duration=seconds>0?`${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')}`:'时长未提供';
  if(playback){
   const title=textEl('strong',video.title,'video-title'),play=textEl('button','▶ 在 App 内播放','video-play-button');
-  play.setAttribute('aria-label',`在 App 内播放：${video.title}`);play.setAttribute('aria-haspopup','dialog');play.setAttribute('aria-controls','video-player-dialog');play.onclick=()=>openTeachingVideo(video);
+  play.setAttribute('aria-label',`在 App 内播放：${video.title}`);play.setAttribute('aria-haspopup','dialog');play.setAttribute('aria-controls','video-player-dialog');play.onclick=()=>openTeachingVideo(video,group);
   li.append(title,textEl('small',`${Array.isArray(video.problems)?`本书第 ${video.problems[0]}–${video.problems[1]} 题讲解 · `:''}${videoByline(video)} · ${duration}`));
   if(video.focus)li.append(textEl('small',video.focus));
   li.append(play);
@@ -1422,6 +1503,9 @@ function problemTeachingVideos(lesson,videos){
  return path?.role==='main'&&number>0?videos.filter(video=>Array.isArray(video.problems)&&video.book===path.id&&number>=video.problems[0]&&number<=video.problems[1]):[];
 }
 function relatedTeachingVideos(lesson,videos){
+ const match=lessonCourse(lesson);
+ if(match)return match.ids.map(id=>videos.find(video=>video.id===id&&!video.problems)).filter(Boolean);
+ if(lesson?.study_path?.role==='extra')return [];
  const chapter=lesson?.study_path?.role==='main'&&lesson.study_path.chapter;
  const topics=Object.hasOwn(chapterVideoConcepts,chapter)?[chapter]:[...videoTags(lesson?.concept),...videoTags(lesson?.concepts)];
  const concepts=new Set((topics.length?topics:lesson?.skill==='tsumego'?['life_shapes','eyes']:[]).flatMap(concept=>chapterVideoConcepts[concept]||[concept]));
@@ -1439,14 +1523,32 @@ function relatedTeachingVideos(lesson,videos){
  }
  return related;
 }
+function renderPickerVideos(book,chapter){
+ const lesson=chapter.items.find(item=>item.id&&item.id===state?.lesson?.id)||chapter.items[0];
+ const match=lessonCourse(lesson),clips=match?relatedTeachingVideos(lesson,teachingVideos):[];
+ const play=$('picker-video'),intro=$('picker-intro');
+ play.hidden=!clips.length;
+ play.textContent=clips.length?`▶ ${match.review?'复习':'先看'} · ${clips[0].title}`:'';
+ play.onclick=clips.length?()=>openTeachingVideo(clips[0],clips):null;
+ const first=book.chapters.find(item=>!item.supplement)?.items[0];
+ intro.dataset.gap=book.id==='beginner-tesuji'&&first?.study_path?.number===241?'yes':'';
+ if(!intro.dataset.gap){intro.open=false;return;}
+ const previews=teachingVideos.filter(video=>video.book===book.id&&video.preview&&video.problems?.[1]<241).sort((left,right)=>left.problems[0]-right.problems[0]);
+ $('picker-intro-list').replaceChildren(...previews.map(video=>{
+  const button=textEl('button',`▶ ${video.problems.join('–')}  ${video.preview}`,'secondary');
+  button.type='button';button.onclick=()=>openTeachingVideo(video);return button;
+ }));
+ $('picker-intro-label').textContent=previews.length?`闷吃之前 · ${previews.length} 节视频预习`:'为什么从第 241 题开始？';
+}
 function renderTeachingVideos(){
  const lesson=state?.lesson,answers=problemTeachingVideos(lesson,teachingVideos),shown=state?.lesson_attempted?answers:[],clips=relatedTeachingVideos(lesson,teachingVideos),related=[...shown,...clips.slice(0,Math.max(1,3-shown.length))];
  const chapter=lesson?.study_path?.role==='main'?lesson.study_path.chapter:lesson?.concept;
  const topic=chapterVideoConcepts[chapter]?chapter:videoTopicNames[chapter],mixed=chapterVideoConcepts[topic]?.length===0,waiting=answers.length&&!shown.length?'作答后这里会出现本题的讲解视频。':'';
  renderBoardTeacher(chapter,related[0]);
  $('lesson-videos').querySelector('summary').textContent=topic?`${topic} · 视频讲解`:'中文视频讲解';
- $('lesson-video-list').replaceChildren(...related.map(videoItem));
+ $('lesson-video-list').replaceChildren(...related.map(video=>videoItem(video,video.problems?[]:clips)));
  $('lesson-video-status').textContent=teachingVideosFailed?'视频目录暂时无法加载，棋盘练习可继续。':!teachingVideosLoaded?'正在载入视频目录…':!lesson?'可以到题库的“基础视频目录”按主题观看。':related.length?waiting:waiting||(mixed?'这一章是综合练习，没有专门对应的视频，可到题库的视频目录按主题查看。':'当前题目暂无匹配视频，可到题库查看基础视频目录。');
+ if(lessonCourse(lesson)?.review&&clips.length&&!teachingVideosFailed)$('lesson-video-status').textContent=waiting+'本章配的是相关手法复习课。';
  renderVideoLibrary();
 }
 const shapePrompts={
@@ -1535,13 +1637,14 @@ function gateSample(shape='gate'){
 function renderBoardTeacher(chapter,clip){
  const box=$('board-teacher'),lesson=state?.lesson,coach=state?.lesson_coach;
  const shape=chapterVideoConcepts[chapter]?.[0]||chapter||lesson?.skill,gate=['gate','smother','make_smother'].includes(shape);
- const prompt=shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||shapePrompts[lesson?.skill];
+ const match=lessonCourse(lesson);
+ const prompt=match?.prompt||shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||shapePrompts[lesson?.skill];
  const result=state?.assessment?.correct;
  const tip=coach?.text||(state?.lesson_attempted?state.assessment?.why||state.assessment?.explanation:prompt);
  box.hidden=!lesson||state.mode!=='lesson'||!!sandbox||state.demo_active||(!tip&&!clip);
  if(box.hidden){$('board-teacher-tip').textContent='';stopTeacherVoice();return;}
  if(gate&&!state.demo_active&&/^[黑白]先，找出这道题的手筋。$/.test(lesson.prompt))$('board-prompt').hidden=true;
- const title=videoTopicNames[shape]||chapter;
+ const title=match?chapter:videoTopicNames[shape]||chapter;
  const verdict=result===true?'为什么对':result===false?'再看一看':state.lesson_progress?.status==='unlisted'?'这步没收录，先不判错':title;
  $('board-teacher-name').textContent='小棋老师'+(verdict?' · '+verdict:'');
  $('board-teacher-tip').textContent=tip||'先看一段棋形讲解，再回来试试。';
@@ -1550,15 +1653,15 @@ function renderBoardTeacher(chapter,clip){
  $('teacher-compare').hidden=!coach?.replay?.steps?.length;
  $('teacher-compare').textContent=coach?.replay?.examples?.length?'对比下法':'看这一步';
  $('teacher-video').hidden=!clip;
- $('teacher-video').textContent=clip?.problems?'▶ 本题视频':clip?.teacher?`▶ ${title}真人课`:gate?`▶ ${title}视频`:'▶ 看视频';
+ $('teacher-video').textContent=clip?.problems?'▶ 本题视频':clip?.original?'▶ 棋形动画':match?.review?'▶ 手法复习':clip?.teacher?`▶ ${title}真人课`:'▶ 看视频';
  updateTeacherVoice();
 }
 $('teacher-compare').onclick=()=>openTeacherReplay({replay:{...state.lesson_coach?.replay,auto:true}});
 $('teacher-video').onclick=()=>{
  stopTeacherVoice();
  const answer=state.lesson_attempted&&problemTeachingVideos(state.lesson,teachingVideos)[0];
- const clip=answer||relatedTeachingVideos(state.lesson,teachingVideos)[0];
- if(clip&&teachingPlaybackUrl(clip))openTeachingVideo(clip);
+ const group=answer?[]:relatedTeachingVideos(state.lesson,teachingVideos),clip=answer||group[0];
+ if(clip&&teachingPlaybackUrl(clip))openTeachingVideo(clip,group);
  else{$('lesson-videos').open=true;openDrawer('coach-drawer');}
 };
 function renderVideoLibrary(){
@@ -1568,8 +1671,8 @@ function renderVideoLibrary(){
  $('video-topic').value=topics.includes(previous)?previous:'all';
  $('video-author').replaceChildren(...['all',...authors].map(author=>{const o=textEl('option',author==='all'?'全部作者':author);o.value=author;return o}));
  $('video-author').value=authors.includes(previousAuthor)?previousAuthor:'all';
- const selected=$('video-topic').value,author=$('video-author').value,videos=library.filter(video=>(selected==='all'||videoTopics(video).includes(selected))&&(author==='all'||(video.author||'教学视频')===author)),perProblem=teachingVideos.length-library.length;
- $('video-library-list').replaceChildren(...videos.map(videoItem));
+ const selected=$('video-topic').value,author=$('video-author').value,videos=library.filter(video=>(selected==='all'||videoTopics(video).includes(selected))&&(author==='all'||(video.author||'教学视频')===author)),perProblem=teachingVideos.filter(video=>video.problems&&!video.preview).length;
+ $('video-library-list').replaceChildren(...videos.map(video=>videoItem(video)));
  $('video-library-status').textContent=teachingVideosFailed?'视频目录暂时无法加载，稍后刷新重试。':teachingVideosLoaded?(videos.length?`${videos.length} 条中文视频`:'当前主题与作者组合暂无视频，可切换筛选。')+(perProblem?`；另有 ${perProblem} 条书题逐题讲解，作答后在对应题目的视频讲解里出现。`:''):'正在载入视频目录…';
 }
 function loadTeachingVideos(refresh=false){
@@ -1577,7 +1680,7 @@ function loadTeachingVideos(refresh=false){
  if(!teachingVideosPromise){teachingVideosCheckedAt=Date.now();teachingVideosFailed=false;teachingVideosPromise=fetch('/teaching-videos.json',{credentials:'omit',cache:'no-store'}).then(response=>{if(!response.ok)throw new Error('video catalog');return response.json();}).then(data=>{
   const videos=Array.isArray(data)?data:data.videos;if(!Array.isArray(videos))throw new Error('video catalog');
   teachingVideos=videos.filter(video=>{if(video.original===true)return !!video.title&&!video.url&&!!teachingPlaybackUrl(video);try{const url=new URL(video.url);return !!video.title&&url.protocol==='https:'&&!url.username&&!url.password;}catch{return false;}});
- }).catch(()=>{teachingVideosFailed=true;}).finally(()=>{teachingVideosLoaded=true;if(authenticated)renderTeachingVideos();});}
+ }).catch(()=>{teachingVideosFailed=true;}).finally(()=>{teachingVideosLoaded=true;if(authenticated){renderTeachingVideos();if(chapterNavigationOpen){chapterPanelSignature=null;renderChapterNavigation();}}});}
  else renderTeachingVideos();
  return teachingVideosPromise;
 }
@@ -1761,19 +1864,19 @@ function applySandboxMove(x,y,{byAi=false,pass=false}={}){
 }
 async function requestSandboxAi(){
  if(!sandbox||sandbox.busy||!state)return;
- if(!navigator.onLine){toast('当前离线，联网后电脑才能应手。');return;}
+ if(!navigator.onLine){sandbox.autoColor=0;sandbox.note='当前离线，联网后点“电脑一直下”重试。';render();return;}
  const target=sandbox,moveLen=sandbox.moves.length,color=sandbox.toPlay,op={controller:new AbortController()};
  sandboxRequest=op;sandbox.busy=true;sandbox.note='电脑正在算局部杀招…';render();
  try{
-  const res=await request('/api/sandbox-move',{method:'POST',body:JSON.stringify({size:state.size||sandbox.board.length,board:sandbox.board,initial_board:sandbox.baseBoard,initial_player:sandbox.basePlayer,to_play:color,moves:sandbox.moves}),signal:op.controller.signal,handleConflict:false,timeoutMs:22000});
+  const res=await request('/api/sandbox-move',{method:'POST',body:JSON.stringify({size:state.size||sandbox.board.length,board:sandbox.board,initial_board:sandbox.baseBoard,initial_player:sandbox.basePlayer,to_play:color,moves:sandbox.moves}),signal:op.controller.signal,handleConflict:false,timeoutMs:50000});
   if(sandboxRequest!==op||sandbox!==target||sandbox.moves.length!==moveLen||sandbox.toPlay!==color)return;
   sandboxRequest=null;sandbox.busy=false;
   if(res?.pass)applySandboxMove(0,0,{byAi:true,pass:true});
-  else if(!applySandboxMove(res?.x,res?.y,{byAi:true})){sandbox.note='电脑未找到合法局部应手。';render();}
+  else if(!applySandboxMove(res?.x,res?.y,{byAi:true})){sandbox.autoColor=0;sandbox.note='没有找到合法应手，已暂停电脑。';render();}
  }catch(error){
-  if(error?.cancelled||sandbox!==target)return;
-  if(sandboxRequest===op)sandboxRequest=null;
-  sandbox.busy=false;sandbox.note='';toast(error.message||'电脑暂时没有完成应手，可再试一次。');render();
+  if(sandboxRequest!==op||sandbox!==target)return;
+  sandboxRequest=null;sandbox.autoColor=0;
+  sandbox.busy=false;sandbox.note='已暂停，点“电脑一直下”重试。';toast(error.message||'KataGo 暂时没有完成应手。');render();
  }
 }
 function sandboxPlay(x,y){
@@ -1801,11 +1904,11 @@ function renderSandboxChrome(){
  if(on){
   for(const id of ['open-coach','next-result','undo','pass','restart','ai-move'])$(id).hidden=true;
   const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=!!state.engine?.available;
-  $('sandbox-turn').textContent=`自己摆棋 · ${sandbox.busy?'电脑思考中…':`轮到${sandbox.toPlay===1?'黑':'白'}`}`+(sandbox.note&&!sandbox.busy?' · '+sandbox.note:'');
+  $('sandbox-turn').textContent=`自己摆棋 · ${sandbox.busy?'KataGo 正在推演…':`轮到${sandbox.toPlay===1?'黑':'白'}`}`+(sandbox.note&&!sandbox.busy?' · '+sandbox.note:'');
   const toggle=$('sandbox-ai-toggle');
   if(toggle){toggle.hidden=!engineOk;toggle.disabled=!engineOk;toggle.setAttribute('aria-pressed',String(autoOn));toggle.textContent=autoOn?'⏸ 暂停电脑':'▶ 电脑一直下';}
   const help=$('sandbox-help');
-  if(help)help.textContent=autoOn?`电脑正在自动应${defName}棋：你每走一手${atkName}棋，电脑都会设法围死${atkName}棋；点“暂停电脑”改回手动。`:`默认手动摆棋；点“电脑一直下”后，你走${atkName}棋、电脑会自动应${defName}棋，随时可暂停。不记成绩。`;
+  if(help)help.textContent=autoOn?`你执${atkName}，KataGo 执${defName}。它会推演局部变化，点“暂停电脑”就能自己摆。`:engineOk?`点“电脑一直下”，让 KataGo 执${defName}陪你练。不记成绩。`:'可以自己摆黑白两边的棋。不记成绩。';
   $('sandbox-undo').disabled=!sandbox.history.length&&!sandbox.busy;
   $('sandbox-switch').disabled=sandbox.busy;
   $('sandbox-reset').disabled=sandbox.busy;

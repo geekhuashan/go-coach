@@ -1,4 +1,4 @@
-import {clone,group,neighbors,play,key} from './rules.mjs';
+import {clone,group,neighbors,play,key,coord,COLS} from './rules.mjs';
 
 // A problem is a local fight: the computer's reply after leaving the answer tree must
 // stay next to the stones, not take a big point elsewhere on an empty board.
@@ -121,6 +121,66 @@ export function frameOutsideRegion(payload, region) {
     if (fCurr[y][x] && (group(fCurr, x, y).liberties.length < 2 || group(fInit, x, y).liberties.length < 2)) fCurr[y][x] = fInit[y][x] = 0;
   }
   return {...payload, board: fCurr, initial_board: fInit};
+}
+
+export function sandboxCandidates(state, region, proposal, analysis) {
+  const seen = [key(state.board), ...(state.history || []).map(snapshot => key(snapshot.board))];
+  const candidates = [];
+  const add = point => {
+    if (!point || point.pass || !Number.isInteger(point.x) || !Number.isInteger(point.y) ||
+        point.x < 0 || point.y < 0 || point.x >= state.size || point.y >= state.size ||
+        !inRegion(region, point) || candidates.some(candidate => candidate.x === point.x && candidate.y === point.y)) return;
+    try { play(state.board, point.x, point.y, state.to_play, seen); } catch { return; }
+    candidates.push({x: point.x, y: point.y});
+  };
+  add(proposal);
+  for (const move of analysis.moves.filter(move => move && typeof move === 'object').sort((first, second) => (first.order ?? 999) - (second.order ?? 999))) {
+    const match = typeof move.move === 'string' && /^([A-HJ-Z])([1-9]\d*)$/i.exec(move.move);
+    if (match) add({x: COLS.indexOf(match[1].toUpperCase()), y: state.size - Number(match[2])});
+  }
+  return candidates.slice(0, 4);
+}
+
+export function sandboxEnginePosition(state) {
+  const payload = {};
+  for (const name of ['size','board','initial_board','moves','to_play','initial_player','revision']) payload[name] = state[name];
+  const last = state.moves.at(-1);
+  if (last && (last.color === state.to_play || last.pass && state.moves.at(-2)?.pass)) {
+    payload.initial_board = state.board;
+    payload.initial_player = state.to_play;
+    payload.moves = [];
+  }
+  return payload;
+}
+
+export function sandboxComparison(state, candidates, result) {
+  if (result?.engine !== 'KataGo' || result.opponent_level !== undefined ||
+      result.revision !== state.revision || result.perspective !== 'black') throw new Error('摆棋复核来源或版本无效。');
+  const sign = state.to_play === 1 ? 1 : -1;
+  const choices = candidates.map((point, index) => {
+    const name = coord(point.x, point.y, state.size), evidence = result[index ? 'reference' : 'candidate'];
+    const visits = evidence?.rootInfo?.visits;
+    if (evidence?.move !== name || !Number.isSafeInteger(visits) || visits < 24 ||
+        !Array.isArray(evidence.moves) || !evidence.moves.length ||
+        evidence.moves.some(move => move.move !== name) ||
+        !Array.isArray(evidence.ownership) || evidence.ownership.length !== state.size ** 2 ||
+        evidence.ownership.some(value => !Number.isFinite(value) || Math.abs(value) > 1)) throw new Error('摆棋复核的计算量或归属证据不足。');
+    let total = 0, weight = 0;
+    for (let y = 0; y < state.size; y++) for (let x = 0; x < state.size; x++) {
+      const color = state.board[y][x];
+      if (!color) continue;
+      const importance = color === state.to_play ? 1 : state.initial_board?.[y]?.[x] === color ? 3 : 2;
+      total += evidence.ownership[y * state.size + x] * sign * importance;
+      weight += importance;
+    }
+    const lead = evidence.rootInfo?.scoreLead;
+    if (!Number.isFinite(lead)) throw new Error('摆棋复核缺少有效目数。');
+    return {point, visits, ownership: weight ? total / weight : null, lead: lead * sign};
+  });
+  const [first, second] = choices;
+  const advantage = first.ownership === null ? second.lead - first.lead : second.ownership - first.ownership;
+  const selected = advantage > 0.02 ? second : first;
+  return {move: selected.point, quality: selected.ownership ?? selected.lead, visits: choices.map(choice => choice.visits), ownership: choices.map(choice => choice.ownership)};
 }
 
 // Rule-only fallback when an engine ignores the region: capture, escape atari,

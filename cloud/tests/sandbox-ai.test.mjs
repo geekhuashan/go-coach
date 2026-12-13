@@ -2,12 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import worker from '../worker.mjs';
+import worker, {sandboxMove} from '../worker.mjs';
 import {makeSession} from '../auth.mjs';
-import {validateSandboxPosition,lessonRegion,SANDBOX_MARGIN} from '../local-reply.mjs';
+import {validateSandboxPosition,lessonRegion,SANDBOX_MARGIN,sandboxCandidates,sandboxEnginePosition,sandboxComparison} from '../local-reply.mjs';
+import {coord,play} from '../rules.mjs';
 
 const empty = size => Array.from({length: size}, () => Array(size).fill(0));
 const tick = () => new Promise(resolve => setImmediate(resolve));
+const analysisFor = (state, moves = ['C19', 'B19']) => ({
+  engine: 'KataGo', revision: state.revision, rootInfo: {visits: 65},
+  moves: moves.map((move, order) => ({move, order, visits: 32})),
+});
+const reviewFor = state => ({
+  engine: 'KataGo', revision: state.revision, perspective: 'black',
+  ...Object.fromEntries(['candidate', 'reference'].map(label => {
+    const point = state.review[label], move = coord(point.x, point.y, state.size);
+    return [label, {move, rootInfo: {visits: 128, scoreLead: -5}, moves: [{move, visits: 127}], ownership: Array(state.size ** 2).fill(0)}];
+  })),
+});
+function engineReply(path, state) {
+  if (path === '/move') return {x: 2, y: 0};
+  if (path === '/analyze') return analysisFor(state);
+  if (path === '/review') return reviewFor(state);
+  throw new Error(`unexpected engine path ${path}`);
+}
 
 test('validateSandboxPosition verifies liberties, replays valid moves, and degrades safely after colour switch', () => {
   const init = empty(19);
@@ -34,7 +52,7 @@ test('validateSandboxPosition verifies liberties, replays valid moves, and degra
   assert.throws(() => validateSandboxPosition({size: 9, board: illegal, to_play: 2}));
 });
 
-test('/api/sandbox-move requires auth, performs zero D1 queries, and waits on warm container with local region', async () => {
+test('/api/sandbox-move requires auth, performs zero D1 queries, and deepens local KataGo candidates', async () => {
   const secret = 's'.repeat(40);
   let dbTouched = false;
   const sent = [];
@@ -45,8 +63,9 @@ test('/api/sandbox-move requires auth, performs zero D1 queries, and waits on wa
       idFromName: () => 'id',
       get: () => ({
         async fetch(req) {
-          sent.push({headers: Object.fromEntries(req.headers.entries()), body: await req.json()});
-          return new Response(JSON.stringify({x: 2, y: 0}), {status: 200, headers: {'Content-Type': 'application/json'}});
+          const path = new URL(req.url).pathname, body = await req.json();
+          sent.push({path, headers: Object.fromEntries(req.headers.entries()), body});
+          return Response.json(engineReply(path, body.state));
         },
       }),
     },
@@ -73,11 +92,205 @@ test('/api/sandbox-move requires auth, performs zero D1 queries, and waits on wa
   }), env);
   assert.equal(authed.status, 200);
   assert.equal(dbTouched, false);
-  assert.equal(sent.length, 1);
+  assert.deepEqual(sent.map(request => request.path), ['/move', '/analyze', '/review']);
   assert.equal(sent[0].headers['x-engine-warm-only'], undefined);
   assert.ok(Array.isArray(sent[0].body.state.region) && sent[0].body.state.region.length > 0);
+  assert.ok(sent.every(request => request.body.state.opponent_level === undefined && request.body.state.opponent_seed === undefined));
+  assert.deepEqual(sent[0].body.state.board, board);
+  assert.notDeepEqual(sent[1].body.state.board, board);
+  assert.deepEqual(sent[1].body.state.board, sent[2].body.state.board);
   const body = await authed.json();
-  assert.deepEqual(body, {x: 2, y: 0, pass: false, engine_backend: 'cloudflare', local_fallback: false});
+  assert.deepEqual(body, {
+    x: 2, y: 0, pass: false, engine: 'KataGo', engine_backend: 'cloudflare', local_fallback: false,
+    search: {profile: 'sandbox-advanced', candidates: ['C19', 'B19'], candidate_visits: 65, comparison_moves: [['C19', 'B19']], comparison_visits: [[128, 128]], local_ownership: [[0, 0]]},
+  });
+});
+
+test('sandbox comparison chooses local survival and capture over distant score, for either colour', () => {
+  for (const color of [1, 2]) {
+    const board = empty(19); board[1][1] = 3 - color;
+    const state = validateSandboxPosition({size: 19, board, to_play: color});
+    const candidates = [{x: 1, y: 0}, {x: 0, y: 1}];
+    const result = reviewFor({...state, review: {candidate: candidates[0], reference: candidates[1]}});
+    result.candidate.rootInfo.scoreLead = color === 1 ? 100 : -100;
+    result.reference.ownership[20] = color === 1 ? 0.9 : -0.9;
+    assert.deepEqual(sandboxComparison(state, candidates, result).move, candidates[1]);
+    for (const corrupt of [
+      value => {value.engine = 'HumanSL';},
+      value => {value.opponent_level = 6;},
+      value => {value.revision++;},
+      value => {value.reference.move = 'T1';},
+      value => {value.reference.moves[0].move = 'T1';},
+      value => {value.reference.rootInfo.visits = 23;},
+      value => {value.reference.ownership[0] = NaN;},
+      value => {value.reference.ownership.pop();},
+    ]) {
+      const invalid = structuredClone(result); corrupt(invalid);
+      assert.throws(() => sandboxComparison(state, candidates, invalid));
+    }
+  }
+});
+
+test('sandbox candidates reject occupied, remote, illegal and repeated positions', () => {
+  const board = empty(19); board[0][0] = 1; board[0][1] = 2;
+  const state = validateSandboxPosition({size: 19, board, to_play: 2});
+  const repeated = play(board, 0, 1, 2).board;
+  state.history = [{board: repeated}];
+  const candidates = sandboxCandidates(state, lessonRegion(state), {x: 15, y: 15},
+    analysisFor(state, ['A19', 'A18', 'T1', 'pass', 'I19', 'B18', 'B18', 'C19']));
+  assert.deepEqual(candidates, [{x: 1, y: 1}, {x: 2, y: 0}]);
+});
+
+test('sandbox engine gets the actual next colour after manual switching while rule history remains available', () => {
+  for (const size of [9, 19]) for (const toPlay of [1, 2]) {
+    const initial = empty(size), board = empty(size); board[0][0] = toPlay;
+    const state = validateSandboxPosition({size, initial_board: initial, initial_player: toPlay,
+      board, moves: [{color: toPlay, x: 0, y: 0}], to_play: toPlay});
+    assert.equal(state.moves.length, 1);
+    assert.equal(state.history.length, 1);
+    const payload = sandboxEnginePosition(state);
+    assert.deepEqual(payload.moves, []);
+    assert.deepEqual(payload.initial_board, board);
+    assert.equal(payload.initial_player, toPlay);
+    assert.equal(state.history.length, 1);
+    const normal = sandboxEnginePosition({...state, to_play: 3 - toPlay});
+    assert.equal(normal.moves.length, 1);
+    assert.deepEqual(normal.initial_board, initial);
+    const passed = sandboxEnginePosition({...state, moves: [{color: toPlay, pass: true}, {color: 3 - toPlay, pass: true}]});
+    assert.deepEqual(passed.moves, []);
+  }
+});
+
+test('sandbox keeps a sole legal searched candidate without comparing the same point twice', async () => {
+  for (const size of [9, 19]) {
+    const board = empty(size); board[1][0] = 1;
+    const state = validateSandboxPosition({size, board, to_play: 2}), paths = [];
+    const env = {ENGINE: {idFromName: () => 'id', get: () => ({async fetch(request) {
+      const path = new URL(request.url).pathname, {state} = await request.json(); paths.push(path);
+      assert.notEqual(path, '/review');
+      return Response.json(path === '/move' ? {x: 2, y: 0} : analysisFor(state, [coord(2, 0, size)]));
+    }})}};
+    const result = await sandboxMove(env, state);
+    assert.deepEqual([result.x, result.y], [2, 0]);
+    assert.deepEqual(result.search.comparison_visits, []);
+    assert.deepEqual(paths, ['/move', '/analyze']);
+  }
+});
+
+test('sandbox evaluates up to four distinct candidates and never compares a point with itself', async () => {
+  for (const names of [['C19', 'B19', 'D19'], ['C19', 'B19', 'D19', 'A19']]) {
+    const board = empty(19); board[1][1] = 1;
+    const state = validateSandboxPosition({size: 19, board, to_play: 2}), pairs = [];
+    const env = {ENGINE: {idFromName: () => 'id', get: () => ({async fetch(request) {
+      const path = new URL(request.url).pathname, {state} = await request.json();
+      if (path === '/analyze') return Response.json(analysisFor(state, names));
+      if (path === '/move') return Response.json({x: 2, y: 0});
+      const result = reviewFor(state);
+      assert.notDeepEqual(state.review.candidate, state.review.reference);
+      pairs.push(state.review);
+      for (const label of ['candidate', 'reference']) if (state.review[label].x === 3) result[label].ownership[20] = -0.9;
+      return Response.json(result);
+    }})}};
+    const result = await sandboxMove(env, state);
+    assert.deepEqual([result.x, result.y], [3, 0]);
+    assert.equal(pairs.length, 2);
+    assert.equal(result.search.candidates.length, names.length);
+    assert.equal(result.search.comparison_visits.length, 2);
+  }
+});
+
+test('sandbox preserves a genuine KataGo pass on 9 and 19 lines without inventing a rule move', async () => {
+  for (const size of [9, 19]) {
+    const board = empty(size); board[1][0] = 1;
+    const state = validateSandboxPosition({size, board, to_play: 2}), paths = [];
+    const env = {ENGINE: {idFromName: () => 'id', get: () => ({async fetch(request) {
+      const path = new URL(request.url).pathname, {state} = await request.json(); paths.push(path);
+      assert.notEqual(path, '/review');
+      return Response.json(path === '/move' ? {pass: true} : analysisFor(state, ['pass', coord(2, 0, size)]));
+    }})}};
+    const result = await sandboxMove(env, state);
+    assert.equal(result.pass, true);
+    assert.equal(result.local_fallback, false);
+    assert.equal(result.x, undefined);
+    assert.deepEqual(result.search.candidates, ['pass']);
+    assert.deepEqual(paths, ['/move', '/analyze']);
+  }
+});
+
+test('a preferred analysis pass does not stop a legal local move proposal', async () => {
+  for (const size of [9, 19]) for (const anotherCandidate of [false, true]) {
+    const board = empty(size); board[1][0] = 1;
+    const state = validateSandboxPosition({size, board, to_play: 2}), paths = [];
+    const env = {ENGINE: {idFromName: () => 'id', get: () => ({async fetch(request) {
+      const path = new URL(request.url).pathname, {state} = await request.json(); paths.push(path);
+      if (path === '/move') return Response.json({x: 2, y: 0});
+      if (path === '/analyze') return Response.json(analysisFor(state, anotherCandidate ? ['pass', coord(1, 0, size)] : ['pass']));
+      return Response.json(reviewFor(state));
+    }})}};
+    const result = await sandboxMove(env, state);
+    assert.equal(result.pass, false);
+    assert.deepEqual([result.x, result.y], [2, 0]);
+    assert.deepEqual(paths, anotherCandidate ? ['/move', '/analyze', '/review'] : ['/move', '/analyze']);
+    assert.deepEqual(result.search.candidates, anotherCandidate ? [coord(2, 0, size), coord(1, 0, size)] : [coord(2, 0, size)]);
+  }
+});
+
+test('sandbox uses a computed local candidate when the move proposal is outside the region', async () => {
+  const board = empty(19); board[1][0] = 1;
+  const state = validateSandboxPosition({size: 19, board, to_play: 2});
+  const paths = [];
+  const env = {ENGINE: {idFromName: () => 'id', get: () => ({async fetch(request) {
+    const path = new URL(request.url).pathname, {state} = await request.json(); paths.push(path);
+    return Response.json(path === '/move' ? {x: 15, y: 15} : engineReply(path, state));
+  }})}};
+  const result = await sandboxMove(env, state);
+  assert.equal(result.local_fallback, false);
+  assert.deepEqual([result.x, result.y], [2, 0]);
+  assert.deepEqual(paths, ['/move', '/analyze', '/review']);
+});
+
+test('sandbox fails explicitly on weak or missing evidence without using the rules fallback', async () => {
+  const board = empty(19); board[1][0] = 1;
+  const state = validateSandboxPosition({size: 19, board, to_play: 2});
+  for (const invalid of ['low-visits', 'human', 'no-local-move', 'review', 'rules']) {
+    const env = {ENGINE: {idFromName: () => 'id', get: () => ({async fetch(request) {
+      const path = new URL(request.url).pathname, {state} = await request.json();
+      const result = engineReply(path, state);
+      if (path === '/move' && invalid === 'rules') result.local_fallback = true;
+      if (path === '/move' && invalid === 'no-local-move') Object.assign(result, {x: 15, y: 15});
+      if (path === '/analyze' && invalid === 'low-visits') result.rootInfo.visits = 1;
+      if (path === '/analyze' && invalid === 'human') result.opponent_level = 6;
+      if (path === '/analyze' && invalid === 'no-local-move') result.moves = [{move: 'T1', order: 0}];
+      if (path === '/review' && invalid === 'review') result.reference.rootInfo.visits = 2;
+      return Response.json(result);
+    }})}};
+    await assert.rejects(sandboxMove(env, state), error => error.status === 503 && /加强局部计算/.test(error.message), invalid);
+  }
+});
+
+test('sandbox retries a failed comparison on the VPS with the same search protocol', async () => {
+  const board = empty(19); board[1][0] = 1;
+  const state = validateSandboxPosition({size: 19, board, to_play: 2});
+  const sent = [], original = globalThis.fetch;
+  const respond = async (backend, request) => {
+    const path = new URL(request.url).pathname, {state} = await request.json();
+    sent.push({backend, path, state});
+    return backend === 'cloudflare' && path === '/review' ? Response.json({error: 'busy'}, {status: 503}) : Response.json(engineReply(path, state));
+  };
+  const env = {
+    ENGINE: {idFromName: () => 'id', get: () => ({fetch: request => respond('cloudflare', request)})},
+    ENGINE_URL: 'https://vps.example', ENGINE_TOKEN: 'test-only',
+  };
+  globalThis.fetch = (url, init) => respond('vps', new Request(url, init));
+  try {
+    const result = await sandboxMove(env, state);
+    assert.equal(result.engine_backend, 'vps');
+    assert.equal(result.local_fallback, false);
+    for (const backend of ['cloudflare', 'vps']) assert.deepEqual(sent.filter(item => item.backend === backend).map(item => item.path), ['/move', '/analyze', '/review']);
+    assert.deepEqual(sent[0].state, sent[3].state);
+    assert.deepEqual(sent[1].state, sent[4].state);
+    assert.deepEqual(sent[2].state, sent[5].state);
+  } finally { globalThis.fetch = original; }
 });
 
 test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs undo cleanly', async () => {

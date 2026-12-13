@@ -18,6 +18,7 @@ function client(items){
  const elements=new Map(),calls=[],views=[];const c=vm.createContext({lessons:items,state:{mode:'lesson',practice_mode:'recommended',lesson:items[0],completed_lesson_ids:[]},
  chapterDirectoryCache:null,chapterNavigationOpen:false,chapterNavigationKey:null,chapterBrowseKey:null,chapterPanelSignature:null,chapterGridItems:null,
  libraryBookId:null,librarySignature:null,completedCache:{ids:null,set:new Set()},busy:false,busyAction:null,actionRequest:null,
+ renderPickerVideos(book){c.$('picker-intro').dataset.gap=book.id==='beginner-tesuji'?'yes':'';},
  $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);},document:{createElement:element},textEl:(tag,text,className='')=>({...element(),textContent:text,className}),
  act:(type,extra)=>calls.push({type,...extra}),clearInspection:()=>{},showView:view=>views.push(view)});
  vm.runInContext(FUNCTIONS.map(code).join('\n'),c);
