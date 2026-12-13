@@ -6,6 +6,8 @@ globalThis.LocalKataGo = (() => {
     'katago-nosimd.wasm':'0a163b2917e88e286f03c066ba51108bfc26fdce6439f9a9dcbe6f8f73453e94'
   };
   let worker = null;
+  const profiles = new Map();
+  const grade = size => profiles.get(size)?.grade;
   const supported = () => !!(globalThis.Worker && globalThis.WebAssembly && globalThis.crypto?.subtle);
   const color = value => value === 1 ? 'B' : 'W';
 
@@ -48,6 +50,7 @@ globalThis.LocalKataGo = (() => {
 
   function move(board, signal, report) {
     const position = positionOf(board);
+    const profile = profiles.get(position.size)?.profile;
     return new Promise((resolve, reject) => {
       const download = new AbortController();
       const timer = setTimeout(fail, 60000);
@@ -72,20 +75,22 @@ globalThis.LocalKataGo = (() => {
           const name = simd ? 'katago' : 'katago-nosimd';
           [binary, model] = await Promise.all([asset(name+'.wasm', download.signal), asset('go-net.data', download.signal)]);
           if (download.signal.aborted) return;
-          worker = new Worker(root + name + '.js');
+          worker = new Worker(root + name + '.js?v=20261213-auto-2');
         }
-        report('KataGo 正在本机思考…');
+        report(profile?'KataGo 正在本机思考…':'正在用第一手棋测算本机速度…');
         worker.onerror = worker.onmessageerror = fail;
         worker.onmessage = ({data}) => {
-          if (!data?.move) return fail();
+          if (download.signal.aborted) return;
+          if (!data?.move || !data.profile || !data.grade) return fail();
+          profiles.set(position.size, {profile:data.profile, grade:data.grade});
           clear();
           worker.onmessage = worker.onerror = worker.onmessageerror = null;
           resolve(data.move);
         };
-        worker.postMessage({position, binary, model}, binary ? [binary, model] : []);
+        worker.postMessage({position, profile, binary, model}, binary ? [binary, model] : []);
       }
       run().catch(fail);
     });
   }
-  return {supported, move, stop};
+  return {supported, move, stop, grade};
 })();

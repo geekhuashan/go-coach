@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261213-local-3",
-  "sha256": "43b6399437cd1950a5ff080373be21c82163f68adc067797059a36c9eb706573"
+  "v": "20261213-auto-2",
+  "sha256": "73156d25a4991ff75ea071901fb5ce5142d3c9c7aaeb9cd1ea4759f78799b7e7"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -12,8 +12,8 @@
   "sha256": "6868ff68b8c3dd5eda355be2e538601498e1b99a1f1aed1b3522f535c298a29e"
  },
  "/local-katago.js": {
-  "v": "20261213-local-1",
-  "sha256": "35169bf411f33cf16970459d938386ea62a5a88f292d75652fdce0f6fa2b4770"
+  "v": "20261213-auto-2",
+  "sha256": "eb0b8bf1cb402cc40834ca512abfa5c9c0448d0b4b95b50bed6d9a5b583bbb1b"
  },
  "/match-patterns.js": {
   "v": "20260913-manual",

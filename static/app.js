@@ -2273,7 +2273,10 @@ function renderSandboxChrome(){
   if(sandbox.local){
    toggle.textContent=autoOn?'暂停本机陪练':'开启本机陪练';
    $('sandbox-turn').textContent=sandbox.busy?sandbox.note:`轮到${sandbox.toPlay===1?'黑':'白'}棋`+(sandbox.note?' · '+sandbox.note:'');
-   help.textContent=!engineOk?'这台设备暂不支持本机陪练，可以手动摆棋。':autoOn?`你执${atkName}，本机 KataGo 执${defName}。本局不保存、不计分。`:`KataGo 在本机计算，首次应手下载约 12 MB。本局不保存。`;
+   const grade=globalThis.LocalKataGo?.grade?.(sandbox.board.length);
+   const speed=grade?`自动 · ${grade.name}（下一手目标 ${grade.visits} 次搜索）`:'首手自动测速';
+   const detail=autoOn?`你执${atkName}，本机 KataGo 执${defName}`:'KataGo 在本机计算，首次下载约 12 MB';
+   help.textContent=!engineOk?'这台设备暂不支持本机陪练，可以手动摆棋。':`${detail}。${speed}。本局不保存、不计分。`;
   }
   $('sandbox-undo').disabled=!sandbox.history.length&&!sandbox.busy;
   $('sandbox-switch').disabled=sandbox.busy;

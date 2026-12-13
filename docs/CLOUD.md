@@ -28,7 +28,7 @@
 
 普通账号只加载共享的内置题库。服务端拦截云端分析、AI 应手、摆棋计算和模型讲解，同时移除容器绑定与 VPS 凭据。公开的「本机陪练」由设备计算，详见[本机 KataGo](LOCAL_KATAGO.md)。普通账号的前台定时检查间隔为 60 至 70 秒，切回前台立即检查。并发提交按档案和版本校验，冲突后刷新。
 
-Wrangler 构建时执行 `npm run build:katago`，将校验过的引擎、权重及许可写入 `static/katago-v1/`。仅 `/katago-v1/*` 直接由静态资源服务返回，`static/_headers` 限制该目录的 Worker 联网。其他路径保持账号服务优先，尤其是 `/api/*` 和 `/teaching-videos.json`。引擎内容变化需同时升级目录名、资源引用、构建与缓存版本，避免旧客户端取到不匹配的文件。
+Wrangler 构建时执行 `npm run build:katago`，将校验过的引擎、权重及许可写入 `static/katago-v1/`。仅 `/katago-v1/*` 直接由静态资源服务返回，`static/_headers` 限制该目录的 Worker 联网。其他路径保持账号服务优先，尤其是 `/api/*` 和 `/teaching-videos.json`。引擎二进制或权重变化需同步升级目录名、资源引用、校验值、构建与缓存版本。仅修改兼容的 Worker 适配器时，在 `static/local-katago.js` 更新 Worker 的 `?v=`，同步更新页面脚本版本和 Service Worker 缓存名，保留已校验的模型缓存。发布后核对带版本号的 SIMD 和兼容版脚本摘要。
 
 ### 视频与用量
 
