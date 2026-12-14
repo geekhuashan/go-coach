@@ -345,6 +345,23 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #board-teacher-tip{margin:3px 0 8px;line-height:1.55;font-size:15px;overflow-wrap:anywhere}
 #board-teacher button{min-height:44px;font:inherit;font-size:14px;color:#255743;border-radius:12px;border:1px solid #c9d9bd;padding:6px 10px;background:#fffef8;cursor:pointer}
 #board-teacher .teacher-links button{flex:auto;font-weight:600}
+.teacher-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#board-teacher .teacher-actions button{font-weight:600;padding:6px 2px}
+#board-teacher #teacher-compare{background:#265b49;color:white;border-color:#265b49}
+#board-teacher #teacher-compare::before{content:"▶";font-size:11px;margin-right:5px}
+#teacher-help-note{display:block;font-size:12px;line-height:1.5;margin-top:8px;color:#576c51}
+#board-teacher .teacher-links:has(button:not([hidden])){margin-top:8px;padding-top:6px;border-top:1px solid #d8e3cd}
+#board-teacher .teacher-links :is(#teacher-shape,#teacher-video){border:0;background:transparent;font-size:13px;min-height:44px}
+#coach-question{margin-top:12px;width:100%}
+#teacher-dialog .teacher-notes{display:grid;gap:10px}
+#teacher-dialog .teacher-controls:not(:has(button:not([hidden]))){display:none}
+#teacher-dialog .teacher-controls button{flex:auto}
+#teacher-dialog #teacher-reason{margin:0}
+#explain-panel,#model-request{display:grid;gap:8px}
+#llm-question-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+#explain-panel input{background:white;border:1px solid #bbcab9;border-radius:10px;min-width:0;width:100%;padding:9px;font-size:16px;color:var(--ink)}
+#explain-panel button,#explain-panel input{min-height:44px}
+#explain-panel .quiet{margin:0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:420px){#board-teacher .teacher-links button{padding-inline:5px}}
 #board-teacher #teacher-voice[aria-pressed=true]{color:#fff;background:#316049}
 #board-teacher #teacher-voice{border:0;background:transparent;font-size:13px;padding:4px 8px}
@@ -356,7 +373,16 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #teacher-dialog{width:min(880px,96vw);max-width:96vw;height:fit-content;max-height:94vh;max-height:94dvh;inset:0;margin:auto;padding:0 20px 20px;border-radius:18px;overflow:auto}
 .teacher-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(200px,.8fr);gap:22px;align-items:start}
 .teacher-board{border:1px solid #b39764;background:#e6c78e;border-radius:12px;overflow:hidden}
-#teacher-board{display:block;width:100%;height:auto;pointer-events:none}
+#teacher-board{display:block;width:100%;height:auto;touch-action:manipulation}
+#teacher-board [role=button]{cursor:pointer}
+#teacher-board .teacher-change .board-mark{fill:#fff0d9;stroke:#b55627;stroke-width:3}
+#teacher-board .teacher-change text{fill:#9d3518;font-weight:800}
+@media(prefers-reduced-motion:no-preference){
+ #teacher-board .breath-point :is(.teacher-liberty,text){animation:light-breath .32s ease-out backwards;animation-delay:calc(var(--breath-order)*.15s)}
+ #teacher-board .teacher-drop,#teacher-board .teacher-change .board-mark{transform-origin:center;transform-box:fill-box;animation:stone-drop .35s ease-out}
+ @keyframes stone-drop{from{opacity:0;transform:translateY(-7px) scale(1.18)}to{opacity:1;transform:none}}
+ @keyframes light-breath{from{opacity:0}to{opacity:1}}
+}
 .teacher-notes{min-width:0}
 #teacher-progress{color:var(--muted);font-size:13px}
 #teacher-move{font-size:21px;margin:5px 0 8px}
@@ -732,7 +758,7 @@ body[data-answer-pending] #chapter-next{opacity:.48;background:transparent;borde
 body[data-answer-pending] #pending-answer{border:2px solid #a8be9b;background:#f4f8ee;box-shadow:0 3px 14px #28594c0a}
 body[data-cloud-account] :is(.profile-bar,.llm-settings,.lesson-import){display:none!important}
 body[data-cloud-account] #explain-panel .text-link{display:none}
-body[data-public-account] :is(#explain-panel,#ai-move,#review-move){display:none!important}
+body[data-public-account] :is(#ai-move,#review-move){display:none!important}
 .local-settings{display:none}
 body[data-public-account] .sandbox-active :is(#board-options,#growth-completion){display:none!important}
 body[data-public-account] .local-settings{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px}

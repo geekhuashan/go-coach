@@ -219,5 +219,6 @@ globalThis.MoveCoach = (() => {
     return result(title, facts.join(''), hint, marks);
   }
 
+  globalThis.GoBoardRules = Object.freeze({block, blocks, neighbors, play, boardKey, coord, validBoard});
   return {explain};
 })();

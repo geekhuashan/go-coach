@@ -33,6 +33,10 @@ The browser and [iOS, iPadOS and Android clients](mobile/) run these searches on
 
 ## Practice a tactic
 
+In the signed-in app, **小棋老师** opens a separate board. Choose **讲简单一点** and tap the empty points touching the circled group. Each liberty lights up once. **老师示范** reveals the count. Use **为什么这样下** to replay a move and **换个走法试试** to try an alternative without changing the game. Help before an answer counts as assisted practice. You can also replay candidate lines from on-device KataGo analysis.
+
+**自由提问** checks simple liberty questions locally. For other questions, public accounts can enter a personal OpenRouter key and explicitly confirm the request. Your device sends the question, board and side to move directly to OpenRouter at your expense. The app clears the key after sending or closing the dialog and never falls back to the site's private model.
+
 After signing in, open **征吃挑战** (ladder challenge). Can Black catch the marked stone by chasing it across the board? Choose **能征吃** (yes) or **不能征吃** (no). Step through the moves or select **自动演示** to watch the line. Your device generates and checks each 9×9 or 19×19 position without a model download.
 
 On the practice board, the coach describes liberties, captures, escapes and atari. When it finds a missed capture worth revisiting, open **错手重练** (retry a move). Find the marked group's last liberty without changing your game. These are local tactics, not a judgment about the best move on the whole board.

@@ -227,7 +227,7 @@ async function route(request, env) {
   if ((get || request.method === 'HEAD') && assets.test(path)) {
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
-    headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src https://player.bilibili.com/player.html https://www.bilibili.com/blackboard/webplayer/mbplayer.html; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+    headers.set('Content-Security-Policy', "default-src 'self'; connect-src 'self' https://openrouter.ai/api/v1/chat/completions; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src https://player.bilibili.com/player.html https://www.bilibili.com/blackboard/webplayer/mbplayer.html; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Referrer-Policy', 'no-referrer');
     return new Response(asset.body, {status: asset.status, headers});

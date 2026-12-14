@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261214-update-1",
-  "sha256": "7f3bd6daea18b977aa30162d3bbc593d5738188e65aebac40c04d4b884108d61"
+  "v": "20261214-visual-3",
+  "sha256": "6fceb7a56a00f644aec73ee37e7dee6df780aa850773628cf11775469b0fb2e5"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -16,8 +16,8 @@
   "sha256": "a538b55168313041fd2ab89b6ecc4cbbee25f00269cd93f2f03c41ed10852678"
  },
  "/local-analysis.js": {
-  "v": "20261214-local-1",
-  "sha256": "a45611ad262d11f1e9775f5e9b829eda4e2f0ae3e2d8358dde3287c0ad260b82"
+  "v": "20261214-visual-1",
+  "sha256": "34fbdd8c0d93ad9fca35deb0db4cff64ce38bcc028c0c5f68b684ce7450da473"
  },
  "/local-katago.js": {
   "v": "20261214-family-1",
@@ -28,19 +28,27 @@
   "sha256": "c3c14836b613fd7bdc9411ecbdf5c78e1fec17d921690b2ba6130cbdd6f9bd48"
  },
  "/move-coach.js": {
-  "v": "20261214-drills-1",
-  "sha256": "ab6cc5376ca2401b2058a7a79f71a9817313415bbcce74acc2f4df364d0fcb69"
+  "v": "20261214-visual-3",
+  "sha256": "f6036b638320991f58625bbec498588df6450d53e329fb528170f33bb283b18a"
  },
  "/pattern-worker.js": {
   "v": "20260912-review",
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
+ },
+ "/personal-teacher.js": {
+  "v": "20261214-visual-1",
+  "sha256": "9346cf3804ef5ca9ef971e8f184172c35460e59a33a52915deb174eb2644ddfa"
  },
  "/practice-room.js": {
   "v": "20261214-drills-3",
   "sha256": "69c3792cde50008072bf48229eebc869ef9e1bc26651e2f2c6fba15cf0e901de"
  },
  "/style.css": {
-  "v": "20261214-update-1",
-  "sha256": "99a643004c0bb5c7a2bb803f74136d17dda1cda8b86add10322f97664993bd4c"
+  "v": "20261214-visual-1",
+  "sha256": "8953c1f804e30c6cff9de2ddce39f063639ca7760b6278e6227efe46df9c9107"
+ },
+ "/visual-teacher.js": {
+  "v": "20261214-visual-3",
+  "sha256": "10295ca41d310bf7a0f1344f858cbed9fd00fc133ddeed58b38658c248c3c8b3"
  }
 }

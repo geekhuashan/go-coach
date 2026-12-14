@@ -1,14 +1,16 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261214-update-1">
+<link rel="stylesheet" href="/style.css?v=20261214-visual-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261214-family-1"></script>
-<script defer src="/local-analysis.js?v=20261214-local-1"></script>
-<script defer src="/move-coach.js?v=20261214-drills-1"></script>
+<script defer src="/local-analysis.js?v=20261214-visual-1"></script>
+<script defer src="/move-coach.js?v=20261214-visual-3"></script>
+<script defer src="/visual-teacher.js?v=20261214-visual-3"></script>
+<script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
 <script defer src="/ladder-drill.js?v=20261214-drills-1"></script>
 <script defer src="/practice-room.js?v=20261214-drills-3"></script>
-<script defer src="/app.js?v=20261214-update-1"></script></head>
+<script defer src="/app.js?v=20261214-visual-3"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -68,7 +70,8 @@
 
 
 
-<details class="lesson-card compact-disclosure" id="lesson-videos"><summary>中文视频讲解</summary><div class="disclosure-content"><p class="quiet">相关知识讲解，非本题解答。</p><p id="lesson-video-status" class="quiet" role="status"></p><ul id="lesson-video-list" class="video-list"></ul></div></details><details class="llm-card compact-disclosure" id="explain-panel"><summary>问问 AI 老师 <span id="explain-indicator">按需展开</span></summary><div class="disclosure-content"><div class="section-heading"><span class="eyebrow">AI 讲解老师</span><span id="llm-mode" class="small-label">本地反馈模式</span></div><div id="llm-answer" class="llm-answer" aria-live="polite">尚未配置语言模型。你可以继续做题，使用本地规则反馈。</div><button type="button" id="llm-replay" class="primary" hidden>在棋盘上看讲解</button><p id="llm-status" class="quiet" role="status"></p><form id="llm-question-form"><label for="llm-question">想问这一手什么？</label><textarea id="llm-question" rows="2" maxlength="1000" placeholder="例如：为什么这块棋还不能提掉？"></textarea><button id="llm-ask" class="primary" type="submit">请老师讲解</button><button id="llm-retry" class="secondary" type="button" hidden>重试讲解</button></form><button type="button" class="text-link" data-open-view="settings">配置 AI 讲解 →</button></div></details>   </aside></dialog>
+<details class="lesson-card compact-disclosure" id="lesson-videos"><summary>中文视频讲解</summary><div class="disclosure-content"><p class="quiet">相关知识讲解，非本题解答。</p><p id="lesson-video-status" class="quiet" role="status"></p><ul id="lesson-video-list" class="video-list"></ul></div></details>
+<button id="coach-question" type="button" class="secondary" aria-haspopup="dialog">小棋老师 · 自由提问</button></aside></dialog>
   <div id="view-board" class="app-view">
   <div class="workspace">
    <section class="board-card" aria-label="互动围棋棋盘">
@@ -87,8 +90,14 @@
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
      <p id="board-teacher-tip" aria-live="polite"></p>
+     <div class="teacher-actions">
+      <button id="teacher-compare" type="button" aria-haspopup="dialog">为什么这样下</button>
+      <button id="teacher-try" type="button" aria-haspopup="dialog">换个走法试试</button>
+      <button id="teacher-simple" type="button" aria-haspopup="dialog">讲简单一点</button>
+      <button id="teacher-ask" type="button" aria-haspopup="dialog">自由提问</button>
+     </div>
+     <small id="teacher-help-note" hidden>答题前使用数气、试下或提问，计作辅助练习。</small>
      <div class="teacher-links">
-      <button id="teacher-compare" type="button" aria-haspopup="dialog" hidden>看这一步</button>
       <button id="teacher-shape" type="button" aria-haspopup="dialog" hidden>看棋形</button>
       <button id="teacher-video" type="button" aria-haspopup="dialog" hidden>看视频</button>
       <button id="next-stage" type="button" hidden></button>
@@ -156,9 +165,29 @@
     <div id="teacher-variations" class="teacher-variations" role="group" aria-label="比较几种下法" hidden></div>
     <p id="teacher-outcome" class="teacher-outcome" hidden></p>
     <div class="teacher-layout">
-      <div class="teacher-board"><svg id="teacher-board" viewBox="0 0 540 540" role="img" aria-label="讲解棋盘"></svg></div>
+      <div class="teacher-board"><svg id="teacher-board" viewBox="0 0 540 540" role="group" aria-label="讲解棋盘"></svg></div>
       <div class="teacher-notes">
         <div aria-live="polite" aria-atomic="true"><span id="teacher-progress"></span><h3 id="teacher-move"></h3><p id="teacher-reason"></p></div>
+        <div class="teacher-controls" id="teacher-tools" hidden>
+          <button type="button" class="secondary" id="teacher-reset">回到起点</button>
+          <button type="button" class="primary" id="teacher-show">老师示范</button>
+          <button type="button" class="primary" id="teacher-switch">对比原走法</button>
+        </div>
+        <section id="explain-panel" hidden>
+          <form id="llm-question-form" autocomplete="off">
+            <input id="llm-question" aria-label="问小棋老师" placeholder="例如：这块棋还有几口气？" maxlength="1000" required>
+            <button id="llm-ask" class="primary" type="submit">提问</button>
+          </form>
+          <div id="llm-answer" class="llm-answer" aria-live="polite" hidden></div>
+          <button type="button" id="llm-replay" class="secondary" hidden>在棋盘上看讲解</button>
+          <div id="model-request" hidden>
+            <p id="llm-mode" class="quiet"></p>
+            <input type="password" id="personal-key" aria-label="个人 API Key" placeholder="个人 API Key · 仅本次" autocomplete="off" hidden>
+            <button id="llm-send" class="primary" type="button">发送给模型</button>
+            <button id="llm-retry" class="secondary" type="button" hidden>重试讲解</button>
+          </div>
+          <p id="llm-status" class="quiet" role="status"></p>
+        </section>
         <div class="teacher-controls"><button type="button" class="secondary" id="teacher-original" aria-pressed="false">看原局</button><button type="button" class="secondary" id="teacher-prev">上一步</button><button type="button" class="primary" id="teacher-next">下一步</button><button type="button" class="secondary" id="teacher-auto">自动演示</button></div>
         <ul id="teacher-legend" class="teacher-legend" aria-label="棋盘标记说明" hidden></ul>
         <details id="teacher-summary"><summary>老师的完整回答</summary><p id="teacher-answer"></p></details>

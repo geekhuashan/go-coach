@@ -125,7 +125,17 @@ globalThis.LocalAnalysis = (() => {
         variation.append(node('li', `${colorName(color)} ${label}`, color === 1 ? 'black' : 'white'));
         length++;
       }
-      details.append(summary, node('p', '按编号交替落子，坐标跳过 I；变化仅供阅读，不会落入棋局。', 'quiet'), variation);
+      details.append(summary, node('p', '按编号交替落子，坐标跳过 I。演示不会改变棋局。', 'quiet'), variation);
+      const line = globalThis.VisualTeacher?.candidateLine(board,candidate);
+      if (line?.steps.length) {
+        const replay = node('button','在棋盘上演示','secondary');
+        replay.type = 'button';
+        replay.onclick = () => {
+          if (result && !blocked && keyOf(context,board) === positionKey)
+            openTeacherReplay({replay:VisualTeacher.replay(line)});
+        };
+        item.append(replay);
+      }
       if (pv.length > 30) details.append(node('p', '仅展示前 30 手。', 'quiet'));
       item.append(details);
       rows.append(item);
