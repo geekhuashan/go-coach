@@ -759,3 +759,21 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
  body[data-answer-pending] .board-card>.board-shell{max-width:min(100%,max(200px,calc(100svh - var(--tools-height,100px) - 335px)))}
  body[data-answer-pending] .answer-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+.local-analysis[hidden]{display:none!important}
+.local-analysis{margin:12px 0;padding:14px;border:1px solid var(--line,#d5dfce);border-radius:12px;background:#f2f6ee;min-width:0}
+.local-analysis h3{margin:0 0 10px;font-size:15px}
+.local-analysis-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.local-analysis-actions button{min-height:44px;white-space:normal}
+.local-analysis .quiet{margin:8px 0;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.local-analysis-candidates{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
+.local-analysis-candidates>li{padding:12px;background:var(--paper,#fffdf7);border:1px solid var(--line,#d5dfce);border-radius:10px;min-width:0}
+.local-analysis-candidates strong{font-size:14px}
+.local-analysis-candidates p{margin:6px 0;font-size:13px;line-height:1.6}
+.local-analysis summary{cursor:pointer;color:var(--green,#28594c);min-height:44px;align-content:center;font-size:13px}
+.local-analysis-pv{display:flex;flex-wrap:wrap;gap:8px 24px;margin:8px 0 0;padding-left:26px;font-size:12px;line-height:1.8}
+.local-analysis-pv li{padding:3px 6px;border-radius:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.local-analysis-pv li::marker{color:var(--ink,#253b34)}
+.local-analysis-pv .black{background:#253b34;color:#fff}
+.local-analysis-pv .white{background:#fff;color:#253b34;border:1px solid #cad5c6}
+.local-analysis button:focus-visible,.local-analysis summary:focus-visible{outline:3px solid var(--gold,#b7853c);outline-offset:3px}
+@media(max-width:480px){.local-analysis{padding:10px}.local-analysis-actions .secondary{flex:1 1 130px}.local-analysis-candidates>li{padding:10px}}

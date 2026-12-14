@@ -197,6 +197,15 @@ async function route(request, env) {
   if (get && path === '/api/session') return reply(info(account));
   if (post && path.startsWith('/api/account/')) return accountAction(request, env, path, account);
   if (!account) return unauthorized();
+  if (get && /^\/human-v1\/(?:manifest\.json|license\.txt|body-[0-4]\.data|rank-(?:9|19)-[1-6]\.data)$/.test(path)) {
+    if (!account.private_library) return forbidden();
+    const asset = await env.ASSETS.fetch(new Request(url.origin+path));
+    if (!asset.ok) return failure('未配置本机真人模型。',404);
+    return new Response(asset.body,{headers:{
+      'Content-Type':path.endsWith('.json')?'application/json':path.endsWith('.txt')?'text/plain; charset=utf-8':'application/octet-stream',
+      'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'
+    }});
+  }
   if (get && path === '/api/account/me') return reply(info(account));
   if (get && path === '/api/video-courses') return reply(sharedCourses);
   if (!account.private_library && (get || request.method === 'HEAD') && originals.has(path)) {

@@ -6,6 +6,20 @@ export function lessonState(lesson){const s=blank(lesson.size||9);s.mode='lesson
 export function lessonPlayoutActive(s){const lesson=s.lesson||{};if(s.mode!=='lesson'||!s.lesson||!s.lesson_attempted||['select_stones','choose_answer'].includes(lesson.objective?.kind))return false;const status=s.lesson_progress?.status,valid=lesson.sequence?['unlisted','failed','exploring','ended'].includes(status):lesson.id==='custom'||s.assessment?.correct===false||['exploring','ended'].includes(status);return !!valid&&(s.lesson_playout===true||s.lesson_playout===undefined);}
 export function normalizeLessonPlayout(s){s.lesson_playout=lessonPlayoutActive(s);return s.lesson_playout;}
 export function computerTurn(s){if(s.ended||s.demo_active)return false;if(lessonPlayoutActive(s))return s.to_play!==s.initial_player;return s.mode==='free'&&s.match?.[s.to_play===1?'black':'white']?.type==='ai';}
+export function localMatchMove(s,a,profileId){
+ const match=s.match,human=match?.human_color===1?'black':match?.human_color===2?'white':null;
+ if(s.mode!=='free'||match?.mode!=='human_ai'||s.demo_active||match.result)throw new Error('本机应手仅支持进行中的正式人机对局。');
+ if(match.local_first!==true)throw new Error('本局未启用本机优先，请新建本机优先对局。');
+ if(typeof a.local_match_id!=='string'||!a.local_match_id||a.local_match_id!==match.id||s.match_id!==match.id)throw new Error('本机应手的对局编号已变化，请同步后重新计算。');
+ if(!human||match[human]?.type!=='human'||match[human].profile_id!==profileId||match[human==='black'?'white':'black']?.type!=='ai')throw new Error('当前学习者不是这盘人机对局的参与者。');
+ if(!computerTurn(s))throw new Error('当前没有轮到电脑。');
+ if(a.local_style!=='human')throw new Error('正式本机对局只支持 human 风格。');
+ const move=a.local_move;
+ if(!move||typeof move!=='object'||Array.isArray(move))throw new Error('本机应手格式无效。');
+ if(move.pass===true&&Object.keys(move).length===1)return {pass:true};
+ if(Object.keys(move).length!==2||!Object.hasOwn(move,'x')||!Object.hasOwn(move,'y')||!Number.isInteger(move.x)||!Number.isInteger(move.y))throw new Error('本机应手需为整数坐标或停一手。');
+ return {x:move.x,y:move.y};
+}
 function snap(s){const out={};for(const name of ['board','to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','last_human_assessment'])if(s[name]!==undefined)out[name]=clone(s[name]);return out;}
 export function ruleFeedback(before,after,x,y,color,captured){const g=group(after,x,y),colorName=color===1?'黑':'白',libs=g.liberties.length;return {correct:null,source:'rules',summary:`${colorName}棋落在${coord(x,y,after.length)}${captured?`，提走${captured}颗棋子`:''}。`,explanation:`落子后，这一整块${colorName}棋有${g.stones.length}颗棋子、${libs}口气。${libs===1?'只剩一口气，已经被打吃。':'气数是规则事实，不表示整盘优势或已经做活。'}`,marks:[]};}
 function move(s,x,y,color=s.to_play){if(s.ended)throw new Error('本局已结束，请重新开始。');if(s.moves.length>=1000)throw new Error('本局已达1000手保存上限，请导出棋谱后新开一局。');if(s.match){delete s.match.result_proposal;delete s.match.score_proposal;}const before=clone(s.board),result=play(s.board,x,y,color,[key(s.board),...s.history.map(h=>key(h.board))]);s.history.push(snap(s));s.board=result.board;s.to_play=3-color;s.move_number++;s.last_move={x,y};s.moves.push({color,x,y,pass:false});s.passes=0;s.marks=[];s.captures[color===1?'black':'white']+=result.captured;s.message=`${color===1?'黑':'白'}棋落在${coord(x,y,s.size)}。`;
@@ -62,6 +76,11 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
   else if(s.lesson_playout){const before=clone(s.board),result=move(s,a.x,a.y);s.assessment=ruleFeedback(before,s.board,a.x,a.y,3-s.to_play,result.captured);s.last_human_assessment=clone(s.assessment);s.marks=clone(s.assessment.marks||[]);s.lesson_progress={status:'exploring',ply:s.moves.length,message:'已保留这手，KataGo 正在根据当前局面应对。'};s.message=s.assessment.summary+' '+s.assessment.explanation;}
   else if(s.lesson?.objective?.kind==='choose_answer')throw new Error('请用选项按钮提交判断，不要在棋盘上落子。');else if(s.lesson?.objective?.kind==='select_stones')throw new Error('请点选白子并提交答案，不要在棋盘上落子。');else if(s.lesson?.sequence)sequencePlay(s,a.x,a.y,ctx.explanation);else move(s,a.x,a.y);
   if(type==='play'&&s.mode==='free')s.last_human_assessment=clone(s.assessment);
+  if(type==='ai_move'&&ctx.aiBackend==='device'){
+   s.match.local_engine={backend:'device',style:a.local_style};
+   Object.assign(s.moves.at(-1),{engine_backend:'device',local_style:a.local_style});
+   s.message+=' 本机 KataGo 已应手；'+s.match.unrated_reason;
+  }
  }
  else if(type==='pass')pass(s);
  else if(type==='undo'){

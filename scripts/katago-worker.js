@@ -37,7 +37,7 @@ function adjustLevel({level, fast}, elapsed, visits, warming) {
   return fast >= 2 ? {level:level+1, fast:0} : {level, fast:fast+1};
 }
 
-function replyTo({size, stones, moves, player, turn}, profile, cold) {
+function replyTo({size, stones, moves, player, turn, bounds}, profile, cold) {
   const request = {
     size, initialStones:stones, moves, initialPlayer:player, toPlay:turn,
     rules:'chinese', komi:7.5, pvLen:1
@@ -62,6 +62,14 @@ function replyTo({size, stones, moves, player, turn}, profile, cold) {
     result = search(levels[profile.level].visits, warming);
   }
   const next = adjustLevel(profile, performance.now()-start, result.visits, warming);
+  if (bounds) {
+    const [[left,right],[top,bottom]] = bounds;
+    const move = result.moveInfos.slice().sort((first,second)=>first.order-second.order)
+      .map(candidate=>parseMove(candidate.move,size))
+      .find(point=>point.x>=left && point.x<=right && point.y>=top && point.y<=bottom);
+    if (!move) throw Error();
+    return {move,profile:next,grade:levels[next.level]};
+  }
   const best = result.moveInfos?.find(candidate => candidate.order === 0)?.move;
   if (!best) throw Error();
   return {move:parseMove(best, size), profile:next, grade:levels[next.level]};
@@ -75,10 +83,40 @@ function parseMove(best, size) {
   return {x:column, y:row};
 }
 
+function analyzePosition({size, stones, moves, player, turn}) {
+  const query = {size,initialStones:stones,moves,initialPlayer:player,toPlay:turn,
+    rules:'chinese',komi:7.5,slot:1,visits:256,maxTime:8,pvLen:12,ownership:true,continue:false};
+  const result = JSON.parse(localEngine.ccall('kg_query','string',['string'],[JSON.stringify(query)]));
+  if (result.toPlay !== turn || !(result.visits >= 4) || !result.moveInfos?.length ||
+      result.ownership?.length !== size*size) throw Error();
+  const black = turn === 'B';
+  return {
+    visits:result.visits,
+    moves:result.moveInfos.slice().sort((left,right)=>left.order-right.order).slice(0,3)
+      .map(({move,winrate,scoreLead,pv})=>({move,pv,winrate:black?winrate:1-winrate,scoreLead:black?scoreLead:-scoreLead})),
+    ownership:result.ownership.map(value=>black?value:-value)
+  };
+}
+
+function humanPolicy({size, stones, moves, player, turn}) {
+  const query = {size,initialStones:stones,moves,initialPlayer:player,toPlay:turn,
+    rules:'chinese',komi:7.5,visits:1,policy:true,continue:false};
+  const result = JSON.parse(localEngine.ccall('kg_query','string',['string'],[JSON.stringify(query)]));
+  if (result.toPlay !== turn || result.policy?.length !== size*size+1 ||
+      !result.policy.every(value=>Number.isFinite(value) && (value===-1 || value>=0 && value<=1))) throw Error();
+  return result.policy;
+}
+
 self.onmessage = async ({data}) => {
   try {
     const cold = !localEngine;
     if (cold) localEngine = await openEngine(data.binary, data.model);
+    if (data.task === 'human') {
+      const policy = humanPolicy(data.position);
+      if (cold) localEngine.FS.unlink('/model.bin.gz');
+      return self.postMessage({policy});
+    }
+    if (data.task === 'analysis') return self.postMessage({analysis:analyzePosition(data.position)});
     self.postMessage(replyTo(data.position, data.profile, cold));
   } catch {
     self.postMessage({error:true});

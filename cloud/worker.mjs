@@ -7,7 +7,7 @@ import {growthFor} from './growth.mjs';
 import {freePlayFor,countArea,scoringRequested,scorePosition,scoreWithDead,verifyScore} from './free-play.mjs';
 import {clone,play,key,coord} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
-import {lessonState,applyAction,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
+import {lessonState,applyAction,localMatchMove,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
 import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion,sandboxCandidates,sandboxEnginePosition,sandboxComparison} from './local-reply.mjs';
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
@@ -63,6 +63,7 @@ async function loadOnce(env,request,forcedId=null){
  return {hh,sync,revision:family.revision,profileId:id,profile:{id,name:account?.name||row.name},profiles,state,matchRow,catalog,evidence:independent,recent:latest,learning:stats,helped,completed:completedRows.map(r=>r.lesson_id),runs:parse(row.runs_json,{}),row};
 }
 export async function contextKey(s){return digest(JSON.stringify({size:s.size,board:s.board,moves:s.moves,to_play:s.to_play,mode:s.mode,lesson:s.lesson?.id||null,match:s.match_id||null,demo:!!s.demo_active,...(s.assessment?.review?{review:s.assessment.review}:{})}));}
+function unratedMatch(state){return state?.match?.rated===false||state?.match?.local_engine?.backend==='device';}
 async function completedMatchStates(env,ctx) {
  // Project only the fields needed to verify scored games, excluding undo history and notes.
  const result=await rows(env.DB.prepare(`SELECT json_object(
@@ -79,7 +80,7 @@ async function completedMatchStates(env,ctx) {
   ) AS scoring_json FROM matches
   WHERE household_id=? AND (black_profile_id=? OR white_profile_id=?)
   AND result_json IS NOT NULL`).bind(ctx.hh,ctx.profileId,ctx.profileId));
- return result.map(row=>parse(row.scoring_json));
+ return result.map(row=>parse(row.scoring_json)).filter(state=>!unratedMatch(state));
 }
 async function ratingFor(env,ctx) {
  const [stats,ratings,completed]=await Promise.all([
@@ -88,6 +89,13 @@ async function ratingFor(env,ctx) {
   completedMatchStates(env,ctx)
  ]);
  const freePlay=freePlayFor(completed,{profileId:ctx.profileId,currentState:ctx.state});
+ const aiBySize=aiRatings(completed,ctx.profileId,ctx.state.match?.id,ctx.state);
+ if(unratedMatch(ctx.state)){
+  freePlay.current_match={id:ctx.state.match.id,status:'ineligible',points:0,outcome:null,reason:ctx.state.match.unrated_reason};
+  const current=aiBySize[ctx.state.size];
+  current.preview={win:0,loss:0,draw:0};
+  if(current.qualification)Object.assign(current.qualification,{eligible:false,reason:ctx.state.match.unrated_reason});
+ }
  const byId=new Map(ctx.catalog.map(lesson=>[lesson.id,lesson]));
  const xp=ctx.evidence.filter(attempt=>attempt.correct&&!attempt.assisted&&(attempt.attempt_no||1)===1)
   .reduce((sum,attempt)=>sum+10*(byId.get(attempt.lesson_id)?.difficulty||1),0);
@@ -105,7 +113,7 @@ async function ratingFor(env,ctx) {
  const summary=stats.find(stat=>stat.size===ctx.state.size&&stat.mode===summaryMode);
  const played=summary?.played||0,wins=summary?.wins||0;
  return {
-  free_play:freePlay,ai_levels:aiLevels(),ai_by_size:aiRatings(completed,ctx.profileId,ctx.state.match?.id,ctx.state),summary_size:ctx.state.size,summary_mode:summaryMode,
+  free_play:freePlay,ai_levels:aiLevels(),ai_by_size:aiBySize,summary_size:ctx.state.size,summary_mode:summaryMode,
   total_completed_matches:stats.reduce((total,stat)=>total+stat.played,0),
   practice_level:1+Math.floor(xp/100),practice_xp:xp,
   matches_played:played,wins,losses:summary?.losses||0,draws:summary?.draws||0,
@@ -115,7 +123,7 @@ async function ratingFor(env,ctx) {
  };
 }
 
-function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,awaiting_score:!!row.ended&&!row.result_json,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,updated_at:row.updated_at};}
+function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,awaiting_score:!!row.ended&&!row.result_json,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,...(unratedMatch(state)?{local_first:state.match.local_first,rated:false,unrated_reason:state.match.unrated_reason,local_engine:state.match.local_engine}:{}),updated_at:row.updated_at};}
 // Old answers are keyed to this exact board. Rebuild the visual examples on read
 // so reopening one doesn't ask the model again or write to the learner's record.
 async function savedTeacherAnswer(env,ctx,row){
@@ -169,7 +177,15 @@ function engineBackends(env){
 function isMatchedGame(state){
  return state.mode==='free'&&state.match?.mode==='human_ai'&&[1,2].includes(state.match.ai_pairing?.version);
 }
-function engineConfiguration(env,state){const {cloudflare,vps}=engineBackends(env);const last=['cloudflare','vps'].includes(state.engine_backend)?state.engine_backend:null;return {available:!!(cloudflare||vps),adaptive_available:false,cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,name:'KataGo · 计算服务',status:last?`最近一次AI应手来自${last==='cloudflare'?'Cloudflare计算服务':'VPS后备通道'}`:cloudflare||vps?'已配置计算服务，尚无成功应手记录':'未连接计算服务',note:'匹配对局整局使用同一档KataGo陪练。计算通道切换保持档位不变；服务唤醒时可能需要稍等。上次成功来源不代表此刻在线。',error:''};}
+function engineConfiguration(env,state){
+ const {cloudflare,vps}=engineBackends(env),last=['cloudflare','vps','device'].includes(state.engine_backend)?state.engine_backend:null;
+ const device=last==='device';
+ return {available:!!(cloudflare||vps),adaptive_available:false,cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,
+  name:device?'KataGo · 本机计算':'KataGo · 计算服务',
+  status:last?`最近一次AI应手来自${device?'本机设备':last==='cloudflare'?'Cloudflare计算服务':'VPS后备通道'}`:cloudflare||vps?'已配置计算服务，尚无成功应手记录':'未连接计算服务',
+  note:unratedMatch(state)?state.match.unrated_reason:'匹配对局整局使用同一档KataGo陪练。计算通道切换保持档位不变；服务唤醒时可能需要稍等。上次成功来源不代表此刻在线。',
+  ...(device?{local_style:state.match?.local_engine?.style}:{}),error:''};
+}
 function backendError(label,message,retryable){return Object.assign(new Error(label+'计算服务'+message),{retryable,status:502});}
 function backendURL(config,path){let target;try{target=new URL(path,config.url.replace(/\/$/,'')+'/')}catch{fail(config.label+'计算服务地址无效。',503)}if(target.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(target.hostname))fail('引擎连接必须使用HTTPS。',503);if(target.username||target.password)fail('计算服务地址不能包含明文凭据。',503);return target;}
 function withDeadline(promise,ms){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new DOMException('Timed out','TimeoutError')),ms)})]).finally(()=>clearTimeout(timer));}
@@ -290,7 +306,7 @@ export async function sandboxMove(env,state){
 
 function persistState(s){const saved=clone(s);saved.feedback=[];delete saved.revision;return sizeCheck(saved);}
 function matchStatements(env,ctx,s,token){if(s.mode!=='free'||!s.match)return [];const source=s.demo_active?s._demo_backup:s;const match=source.match;return [env.DB.prepare(`INSERT INTO matches(household_id,id,mode,size,black_profile_id,white_profile_id,black_json,white_json,move_number,ended,result_json,state_json,version,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard()} ON CONFLICT(household_id,id) DO UPDATE SET move_number=excluded.move_number,ended=excluded.ended,result_json=excluded.result_json,state_json=excluded.state_json,version=excluded.version,updated_at=excluded.updated_at`).bind(ctx.hh,match.id,match.mode,source.size,match.black.profile_id||null,match.white.profile_id||null,JSON.stringify(match.black),JSON.stringify(match.white),source.move_number,source.ended?1:0,match.result?JSON.stringify(match.result):null,persistState(source),ctx.revision+1,now(),ctx.hh,token)];}
-async function resultChanges(env,ctx,state){if(!state.match?.result||ctx.state.match?.id===state.match.id&&ctx.state.match?.result)return [];const match=state.match,result=match.result,profiles=[match.black,match.white].filter(p=>p.profile_id);const changes=profiles.map(p=>{const side=match.black.profile_id===p.profile_id?'black':'white';return {id:p.profile_id,wins:result.winner===side?1:0,losses:result.winner!=='draw'&&result.winner!==side?1:0,draws:result.winner==='draw'?1:0}});
+async function resultChanges(env,ctx,state){if(unratedMatch(state)||!state.match?.result||ctx.state.match?.id===state.match.id&&ctx.state.match?.result)return [];const match=state.match,result=match.result,profiles=[match.black,match.white].filter(p=>p.profile_id);const changes=profiles.map(p=>{const side=match.black.profile_id===p.profile_id?'black':'white';return {id:p.profile_id,wins:result.winner===side?1:0,losses:result.winner!=='draw'&&result.winner!==side?1:0,draws:result.winner==='draw'?1:0}});
  if(match.mode==='two_player'){for(const c of changes)c.previous=await env.DB.prepare('SELECT rating,games FROM ratings WHERE household_id=? AND profile_id=? AND size=?').bind(ctx.hh,c.id,state.size).first()||{rating:1000,games:0};for(const c of changes){const other=changes.find(x=>x.id!==c.id),expected=1/(1+10**((other.previous.rating-c.previous.rating)/400));c.rating=c.previous.rating+24*((c.wins?1:c.draws?0.5:0)-expected);c.games=c.previous.games+1;}}
  return changes;
 }
@@ -315,7 +331,16 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   try{ctx.ownership=(await bridge(env,'analyze',ctx.state,{scoring:true})).ownership;}
   catch{ctx.ownership=null;}
  }
- if(a.type==='ai_move'){if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');ctx.aiMove=await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;}
+ if(a.type==='ai_move'){
+  if(Object.hasOwn(a,'local_move')){
+   if(env.ACCOUNT?.privateLibrary!==true)fail('此账号未开通本机正式对弈服务。',403);
+   try{ctx.aiMove=localMatchMove(ctx.state,a,ctx.profileId);}catch(error){fail(error.message);}
+   ctx.aiBackend='device';
+  }else{
+   if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');
+   ctx.aiMove=await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;
+  }
+ }
  if(a.type==='resume_match'){const row=await env.DB.prepare('SELECT state_json FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(ctx.hh,a.match_id,ctx.profileId,ctx.profileId).first();ctx.resumeState=parse(row?.state_json);}
  if(['lesson','retry','next_lesson','practice_mode'].includes(a.type)){
   let id;try{id=navigationLessonId(ctx.state,a,ctx)}catch(error){fail(error.message)}
@@ -327,6 +352,11 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   const completed=await completedMatchStates(env,ctx);
   const pairing=aiPairing(aiRatings(completed,ctx.profileId)[state.size]);
   state.match.ai_pairing=pairing;
+  if(a.local_first===true&&env.ACCOUNT?.privateLibrary===true){
+   state.match.local_first=true;
+   state.match.rated=false;
+   state.match.unrated_reason='本局选择本机优先陪练，客户端引擎结果无法验证，不计人机对战分、自由积分及胜负统计；云端回退也不计分。';
+  }
   const side=state.match.human_color===1?'white':'black';
   state.match[side].name=pairing.label;
  }
@@ -345,7 +375,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
  let event=changed.event;if(event){const count=await env.DB.prepare('SELECT COUNT(*) AS count FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=?').bind(ctx.hh,ctx.profileId,event.lesson_id).first();event.attempt_no=count.count+1;}
  const finishing=['resign','confirm_result','confirm_score'].includes(a.type);
  const ratings=finishing?await resultChanges(env,ctx,state):[];
- if(finishing&&isMatchedGame(state)){
+ if(finishing&&isMatchedGame(state)&&!unratedMatch(state)){
   if(!ctx.state.match?.result)state.match.ai_scoring_version=2;
   const current=aiRatings(await completedMatchStates(env,ctx),ctx.profileId)[state.size];
   const receipt=aiSettlement(state,ctx.profileId,current);

@@ -41,6 +41,34 @@ function simulate() {
   return {queries,play};
 }
 
+test('HumanSL accepts only a complete policy and analysis reports the side to move', () => {
+  for (const size of [9,19]) {
+    const position = {size, stones:[], moves:[], player:'W', turn:'W'};
+    const policy = Array(size*size+1).fill(0);
+    policy[3] = 1;
+    const context = {self:{},engine:{ccall(command,type,types,[input]) {
+      const query = JSON.parse(input);
+      if (query.policy) {
+        assert.equal(query.visits,1);
+        return JSON.stringify({toPlay:'W',policy});
+      }
+      assert.equal(query.visits,256);
+      assert.equal(query.maxTime,8);
+      assert.equal(query.pvLen,12);
+      return JSON.stringify({toPlay:'W',visits:128,ownership:Array(size*size).fill(0.1),
+        moveInfos:[{order:0,move:'D4',winrate:0.75,scoreLead:3,pv:['D4','E4']}]});
+    }}};
+    runInNewContext(adapter+'\nlocalEngine=engine;',context);
+    assert.equal(context.humanPolicy(position)[3],1);
+    policy.pop();
+    assert.throws(()=>context.humanPolicy(position));
+    const result = context.analyzePosition(position);
+    assert.equal(result.moves[0].winrate,0.25);
+    assert.equal(result.moves[0].scoreLead,-3);
+    assert.equal(result.ownership[0],-0.1);
+  }
+});
+
 test('first real position excludes cold start and reuses its search for all four budgets', () => {
   for (const [cost, expected] of [[0,4],[10,64],[10.1,32],[22,32],[22.1,12],[60,12],[61,4]]) {
     const {queries,play} = simulate();
