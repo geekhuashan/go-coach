@@ -9,7 +9,7 @@ export function computerTurn(s){if(s.ended||s.demo_active)return false;if(lesson
 export function localMatchMove(s,a,profileId){
  const match=s.match,human=match?.human_color===1?'black':match?.human_color===2?'white':null;
  if(s.mode!=='free'||match?.mode!=='human_ai'||s.demo_active||match.result)throw new Error('本机应手仅支持进行中的正式人机对局。');
- if(match.local_first!==true)throw new Error('本局未启用本机优先，请新建本机优先对局。');
+ if(match.local_first!==true)throw new Error('请新建本机练习局后再使用本机陪练。');
  if(typeof a.local_match_id!=='string'||!a.local_match_id||a.local_match_id!==match.id||s.match_id!==match.id)throw new Error('本机应手的对局编号已变化，请同步后重新计算。');
  if(!human||match[human]?.type!=='human'||match[human].profile_id!==profileId||match[human==='black'?'white':'black']?.type!=='ai')throw new Error('当前学习者不是这盘人机对局的参与者。');
  if(!computerTurn(s))throw new Error('当前没有轮到电脑。');

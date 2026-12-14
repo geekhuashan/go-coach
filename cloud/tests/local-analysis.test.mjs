@@ -129,7 +129,7 @@ test('authorized lesson sandbox is analyzable but foreign sandbox profiles are r
   data.input.state.mode = 'lesson';
   data.input.state.match = null;
   data.input.sandbox = {board:emptyBoard(), baseBoard:emptyBoard(), basePlayer:2,
-    toPlay:1, moves:[], mode:'lesson', profileId:'test-family'};
+    toPlay:1, autoColor:2, moves:[], mode:'lesson', profileId:'test-family'};
   data.render();
   const pending = data.start();
   assert.equal(data.calls[0].board.basePlayer, 2);
@@ -149,7 +149,7 @@ test('busy, automatic reply, missing engine and unsupported devices cannot start
     data => { delete data.runtime.LocalKataGo.analyze; },
     data => { data.runtime.LocalKataGo.supported = () => false; },
     data => { data.input.sandbox = {board:emptyBoard(), baseBoard:emptyBoard(), basePlayer:1, toPlay:1, moves:[], busy:true}; },
-    data => { data.input.sandbox = {board:emptyBoard(), baseBoard:emptyBoard(), basePlayer:1, toPlay:1, moves:[], autoColor:2}; }
+    data => { data.input.sandbox = {board:emptyBoard(), baseBoard:emptyBoard(), basePlayer:1, toPlay:1, moves:[], autoColor:1}; }
   ]) {
     const data = setup();
     configure(data);

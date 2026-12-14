@@ -55,6 +55,7 @@ async function loadOnce(env,request,forcedId=null){
  rows(env.DB.prepare('SELECT lesson_id FROM helped_lessons WHERE household_id=? AND profile_id=?').bind(hh,id)),
  rows(env.DB.prepare("SELECT DISTINCT lesson_id FROM attempts WHERE household_id=? AND profile_id=? AND json_extract(record_json,'$.correct')=1").bind(hh,id))]);
  let state=parse(row.state_json);let matchRow=null;if(state.match_id){matchRow=await env.DB.prepare('SELECT * FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(hh,state.match_id,id,id).first();if(matchRow&&!state.demo_active)state=parse(matchRow.state_json);}normalizeStatePlayout(state);
+ if(state.match?.local_first)state.match.unrated_reason=localPracticeReason;
  state.revision=family.revision;state.feedback=notes.map(n=>parse(n.record_json)).reverse();
  if(state.lesson)state.lesson=bookLabels(state.lesson);
  const independent=evidence.map(a=>parse(a.record_json)),latest=recent.map(a=>parse(a.record_json));const stats=learning(catalog,independent,total.count),chosen=recommend(catalog,independent,stats,latest,state.lesson?.id,completedRows.map(r=>r.lesson_id));
@@ -63,6 +64,7 @@ async function loadOnce(env,request,forcedId=null){
  return {hh,sync,revision:family.revision,profileId:id,profile:{id,name:account?.name||row.name},profiles,state,matchRow,catalog,evidence:independent,recent:latest,learning:stats,helped,completed:completedRows.map(r=>r.lesson_id),runs:parse(row.runs_json,{}),row};
 }
 export async function contextKey(s){return digest(JSON.stringify({size:s.size,board:s.board,moves:s.moves,to_play:s.to_play,mode:s.mode,lesson:s.lesson?.id||null,match:s.match_id||null,demo:!!s.demo_active,...(s.assessment?.review?{review:s.assessment.review}:{})}));}
+const localPracticeReason='本机练习局保存棋谱，不计人机对战分、自由积分及胜负统计。';
 function unratedMatch(state){return state?.match?.rated===false||state?.match?.local_engine?.backend==='device';}
 async function completedMatchStates(env,ctx) {
  // Project only the fields needed to verify scored games, excluding undo history and notes.
@@ -123,7 +125,7 @@ async function ratingFor(env,ctx) {
  };
 }
 
-function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,awaiting_score:!!row.ended&&!row.result_json,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,...(unratedMatch(state)?{local_first:state.match.local_first,rated:false,unrated_reason:state.match.unrated_reason,local_engine:state.match.local_engine}:{}),updated_at:row.updated_at};}
+function matchSummary(row){const state=parse(row.state_json,{});return {id:row.id,mode:row.mode,size:row.size,players:{black:parse(row.black_json),white:parse(row.white_json)},black:parse(row.black_json),white:parse(row.white_json),move_number:row.move_number,ended:!!row.ended,awaiting_score:!!row.ended&&!row.result_json,result:parse(row.result_json),result_proposal:state.match?.result_proposal||null,...(unratedMatch(state)?{local_first:state.match.local_first,rated:false,unrated_reason:state.match.local_first?localPracticeReason:state.match.unrated_reason,local_engine:state.match.local_engine}:{}),updated_at:row.updated_at};}
 // Old answers are keyed to this exact board. Rebuild the visual examples on read
 // so reopening one doesn't ask the model again or write to the learner's record.
 async function savedTeacherAnswer(env,ctx,row){
@@ -178,7 +180,7 @@ function isMatchedGame(state){
  return state.mode==='free'&&state.match?.mode==='human_ai'&&[1,2].includes(state.match.ai_pairing?.version);
 }
 function engineConfiguration(env,state){
- const {cloudflare,vps}=engineBackends(env),last=['cloudflare','vps','device'].includes(state.engine_backend)?state.engine_backend:null;
+ const {cloudflare,vps}=state.match?.local_first?{}:engineBackends(env),last=['cloudflare','vps','device'].includes(state.engine_backend)?state.engine_backend:null;
  const device=last==='device';
  return {available:!!(cloudflare||vps),adaptive_available:false,cloudflare_configured:!!cloudflare,vps_configured:!!vps,backend:last,last_backend:last,
   name:device?'KataGo · 本机计算':'KataGo · 计算服务',
@@ -213,6 +215,7 @@ async function backendRequest(config,path,payload,timeout,warmOnly=false){
 // Both backends receive the same persisted opponent level. A cold container
 // may wake while the second backend responds, then gets one bounded warm retry.
 export async function bridge(env,path,state,options={}){
+ if(state.match?.local_first===true)fail('本机练习局不能调用云端引擎。',403);
  const {cloudflare,vps}=engineBackends(env);
  if(!cloudflare&&!vps)fail('计算服务尚未连接，仍可练题和双人对弈。',503);
  const scoring=path==='analyze'&&options.scoring;
@@ -325,7 +328,7 @@ async function lessonExplanation(env,hh,s){
 }
 async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!ctx.profiles.some(p=>p.id===a.profile_id))fail('找不到这位学习者。');return json(await publicContext(env,await load(env,request,a.profile_id)),200,{'Set-Cookie':profileCookie(a.profile_id)});}
  if(a.type==='add_profile'){const name=String(a.name||'').trim();if(!name||name.length>30||ctx.profiles.length>=20||ctx.profiles.some(p=>p.name===name))fail('称呼需要1至30字且不能重复，最多20人。');const id='learner-'+crypto.randomUUID().slice(0,12);const ok=await commit(env,ctx,token=>[env.DB.prepare(`INSERT INTO profiles(household_id,id,name,state_json) SELECT ?,?,?,? WHERE ${guard()}`).bind(ctx.hh,id,name,JSON.stringify(lessonState(builtinLessons.find(l=>l.id==='escape-1-1')||builtinLessons[0])),ctx.hh,token)]);if(!ok)return conflict(env,request);return json(await publicContext(env,await load(env,request,id)),200,{'Set-Cookie':profileCookie(id)});}
- if(a.type==='count_score'&&ctx.state.mode==='free'&&ctx.state.match&&!ctx.state.match.result&&!ctx.state.demo_active&&
+ if(a.type==='count_score'&&ctx.state.mode==='free'&&ctx.state.match&&!ctx.state.match.local_first&&!ctx.state.match.result&&!ctx.state.demo_active&&
     (!ctx.state.match.score_proposal||a.retry===true)&&ctx.state.board.some(row=>row.some(Boolean))){
   // The engine supplies evidence only. A failed analysis still permits manual review.
   try{ctx.ownership=(await bridge(env,'analyze',ctx.state,{scoring:true})).ownership;}
@@ -355,7 +358,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   if(a.local_first===true&&env.ACCOUNT?.privateLibrary===true){
    state.match.local_first=true;
    state.match.rated=false;
-   state.match.unrated_reason='本局选择本机优先陪练，客户端引擎结果无法验证，不计人机对战分、自由积分及胜负统计；云端回退也不计分。';
+   state.match.unrated_reason=localPracticeReason;
   }
   const side=state.match.human_color===1?'white':'black';
   state.match[side].name=pairing.label;
@@ -368,7 +371,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   setReview(state,review);state.assisted=true;if(!changed.helped.includes(state.lesson.id))changed.helped.push(state.lesson.id);
   if(['rules','author'].includes(review.source))changed.event={lesson_id:state.lesson.id,title:state.lesson.title,skill:state.lesson.skill,difficulty:state.lesson.difficulty,correct:review.source==='rules',assisted:true,move:clone(state.moves.at(-1)),summary:review.summary,created_at:now(),profile_id:ctx.profileId};
  }
- if(a.type==='play'&&a.reply===true&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
+ if(a.type==='play'&&a.reply===true&&!state.match?.local_first&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
   try{const aiMove=await bridge(env,'move',state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;state.engine_backend=aiMove.engine_backend;}
   catch(e){aiError='落子已保存。'+(e?.status&&e.message?e.message:'计算服务暂时未完成应手，请稍后重试。');}
  }

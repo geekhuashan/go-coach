@@ -36,7 +36,7 @@ globalThis.LocalAnalysis = (() => {
   function blockedReason(input) {
     if (input.busy || input.sandbox?.busy || (!input.sandbox && input.state.computer_turn))
       return '请等当前落子或电脑应手完成，再开始分析。';
-    if (input.sandbox?.autoColor) return '请先暂停电脑陪练，再开始分析。';
+    if (input.sandbox?.autoColor && input.sandbox.autoColor === input.sandbox.toPlay) return '请等电脑应手后再分析。';
     if (typeof globalThis.LocalKataGo?.analyze !== 'function') return '本机分析引擎尚未就绪。';
     if (globalThis.LocalKataGo.supported && !globalThis.LocalKataGo.supported())
       return '这台设备暂不支持本机分析。';
@@ -140,7 +140,7 @@ globalThis.LocalAnalysis = (() => {
     controls.start.textContent = result ? '重新分析当前局面' : '本机深度分析';
     controls.cancel.hidden = !operation;
     controls.dismiss.hidden = !result && !operation;
-    controls.status.textContent = message || blocked || '点击才开始计算，首次可能下载模型；不保存、不计分。';
+    controls.status.textContent = message || blocked || '首次按需加载约 12 MB。仅在本机分析，不保存结果。';
   }
 
   function mount() {

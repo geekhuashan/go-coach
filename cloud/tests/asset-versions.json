@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261214-family-2",
-  "sha256": "c2cb8239a33aad46b20c32173ed9544e220e3f9acc69d38d486b2b40e4ac672c"
+  "v": "20261214-local-1",
+  "sha256": "925ba6715c4067e29c1b91c36efe4ad3eee8c2567b7e5471dddb49e6d19f6d0e"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -12,8 +12,8 @@
   "sha256": "6868ff68b8c3dd5eda355be2e538601498e1b99a1f1aed1b3522f535c298a29e"
  },
  "/local-analysis.js": {
-  "v": "20261214-analysis-1",
-  "sha256": "4dfbe47d1ac797e5e0cb4d06cc64bb0f98fc18032bd8a3dd3d185971a27b47e8"
+  "v": "20261214-local-1",
+  "sha256": "a45611ad262d11f1e9775f5e9b829eda4e2f0ae3e2d8358dde3287c0ad260b82"
  },
  "/local-katago.js": {
   "v": "20261214-family-1",
@@ -28,7 +28,7 @@
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
  "/style.css": {
-  "v": "20261214-analysis-1",
-  "sha256": "f32e97d60a93245da074277363231f3e62b34038b66e2a810195f9f9976bdbf1"
+  "v": "20261214-local-2",
+  "sha256": "3ec4e6a775a95c4dca3c2218c86ebfd69173a743f6c37637b06901b94b3236df"
  }
 }

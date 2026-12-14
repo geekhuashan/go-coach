@@ -729,12 +729,18 @@ body[data-public-account] :is(#explain-panel,#ai-move,#review-move){display:none
 body[data-public-account] .sandbox-active :is(#board-options,#growth-completion){display:none!important}
 body[data-public-account] .local-settings{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-bottom:10px}
 .local-settings select{width:auto;min-height:44px}
+.local-styles{display:flex;flex:1 0 100%;gap:6px}
+.local-styles button{flex:1;min-height:44px}
+.local-styles button[aria-pressed="true"]{color:#fff;background:#28594c;border-color:#28594c}
+.local-styles:has(>button[hidden]){display:none}
+#manual-level-choice{width:100%}
+#manual-level{min-width:70%}
 body[data-public-account] #sandbox-ai-toggle{flex-basis:100%;color:white;background:#28594c;border-color:#28594c}
 body[data-public-account] #sandbox-ai-toggle[aria-pressed="true"]{background:#e3f0e4;color:#28594c}
 #course-frame{display:block;width:100%;aspect-ratio:16/9;max-height:70dvh;border:0;border-radius:12px;background:#151919}
 body[data-session-checking] #private-app{visibility:hidden;pointer-events:none}
 body[data-session-checking]:after{content:"正在核对账号，稍后接着下一手…";position:fixed;inset:40% 20px auto;text-align:center;color:var(--green);font-size:14px;z-index:20}
-#manual-board-size{padding:8px;border:1px solid var(--line);border-radius:8px;background:#fffefa;color:var(--ink);font:inherit}
+.local-settings select{padding:8px;border:1px solid var(--line);border-radius:8px;background:#fffefa;color:var(--ink);font:inherit}
 @keyframes account-breathe{50%{opacity:.3}}
 @media(max-width:740px){
  .login-panel{grid-template-columns:1fr;margin:12px 16px 30px;border-radius:18px}

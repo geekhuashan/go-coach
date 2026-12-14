@@ -37,7 +37,7 @@ async function setup(context,{account=true}={}){
  const cookie='go_session='+await makeSession(env);
  const request=async(data,options={})=>{
   const headers={'Content-Type':'application/json',Origin:'https://go.example',Cookie:cookie+(options.child?'; go_profile=child':'')};
-  const response=await worker.fetch(new Request('https://go.example'+(data?'/api/action':'/api/state'),{
+  const response=await worker.fetch(new Request('https://go.example'+(options.path||(data?'/api/action':'/api/state')),{
    method:data?'POST':'GET',headers,body:data?JSON.stringify({expected_profile_id:options.child?'child':'parent',...data}):undefined
   }),options.child&&env.ACCOUNT?{...env,ACCOUNT:{...env.ACCOUNT,id:'child',name:'synthetic-child'}}:env);
   return {status:response.status,body:await response.json()};
@@ -195,7 +195,7 @@ test('concurrent local submissions commit exactly one move and stale replay cann
  const before=fixture.snapshot();assert.equal((await fixture.request(action)).status,409);assert.deepEqual(fixture.snapshot(),before);
 });
 
-test('undo and subsequent cloud moves cannot restore eligibility after any device move',async context=>{
+test('undo keeps device matches unscored and unable to use cloud moves',async context=>{
  const fixture=await setup(context);await fixture.newMatch({human_color:1});
  await fixture.action('play',{x:4,y:4});await fixture.local({x:0,y:0});
  let state=await fixture.action('undo');
@@ -203,8 +203,10 @@ test('undo and subsequent cloud moves cannot restore eligibility after any devic
  const calls=[];fixture.env.ENGINE={idFromName:name=>name,get:()=>({fetch:async request=>{
   const payload=await request.json();calls.push(payload.state);return Response.json({x:1,y:0,opponent_level:payload.state.opponent_level});
  }})};
- await fixture.action('play',{x:4,y:4});state=await fixture.action('ai_move');
- assert.equal(calls.length,1);assert.equal(state.engine_backend,'cloudflare');assert.equal(state.match.rated,false);
+ await fixture.action('play',{x:4,y:4,reply:true});
+ assert.equal((await fixture.request({type:'ai_move',revision:fixture.state.revision})).status,403);
+ state=await fixture.local({x:1,y:0});
+ assert.equal(calls.length,0);assert.equal(state.engine_backend,'device');assert.equal(state.match.rated,false);
  assert.equal(state.rating.free_play.current_match.status,'ineligible');
  assert.deepEqual(state.rating.ai_by_size[9].preview,{win:0,loss:0,draw:0});
  state=await fixture.action('resign');
@@ -269,14 +271,21 @@ test('an authenticated legacy family session cannot enable or submit formal loca
  assert.equal(response.status,403);assert.deepEqual(fixture.snapshot(),before);
 });
 
-test('cloud fallback from the very first move keeps local-first games unscored',async context=>{
+test('device games block combined replies, remote analysis and automatic scoring even before any device move',async context=>{
  const fixture=await setup(context);await fixture.newMatch({human_color:1});
  let calls=0;fixture.env.ENGINE={idFromName:name=>name,get:()=>({fetch:async request=>{
   const {state}=await request.json();calls++;return Response.json({x:state.moves.filter(move=>move.color===2).length,y:7,opponent_level:state.opponent_level});
  }})};
- for(let index=0;index<6;index++){await fixture.action('play',{x:index,y:2});await fixture.action('ai_move');}
- const state=await fixture.action('resign');
- assert.equal(calls,6);assert.equal(state.match.local_engine,undefined);
+ const played=await fixture.action('play',{x:2,y:2,reply:true});
+ assert.equal(played.moves.length,1);assert.equal(played.engine.available,false);
+ const revision=played.revision,before=fixture.snapshot();
+ assert.equal((await fixture.request({type:'ai_move',revision})).status,403);
+ for(const scoring of [true,false])assert.equal((await fixture.request({revision,scoring},{path:'/api/analyze'})).status,403);
+ assert.deepEqual(fixture.snapshot(),before);
+ await fixture.local({x:2,y:7});
+ await fixture.action('count_score');
+ const state=await fixture.action('count_score',{retry:true});
+ assert.equal(calls,0);assert.equal(state.match.score_proposal.source,'unavailable');
  assert.equal(state.match.local_first,true);assert.equal(state.match.rated,false);
  assert.equal(state.rating.ai_by_size[9].points,500);assert.equal(state.rating.free_play.xp,0);
  assert.equal(state.rating.total_completed_matches,0);assert.equal(state.match.ai_settlement,undefined);
@@ -311,10 +320,18 @@ test('public registration cannot obtain local formal match permission using clie
   body:JSON.stringify({username:'synthetic-public',password:crypto.randomUUID(),household_id:fixture.env.HOUSEHOLD_ID,profile_id:'parent',private_library:true})
  }),fixture.env);
  assert.equal(registered.status,200);const account=await registered.json();assert.equal(account.private_library,false);
- for(const file of ['manifest.json','rank-19-1.data','body-0.data']){
+ fixture.env.ASSETS={fetch:async()=>new Response('synthetic model')};
+ for(const file of ['manifest.json','rank-19-1.data','rank-9-6.data','body-0.data','license.txt']){
   const url=`https://go.example/human-v1/${file}`;
   assert.equal((await accounts.fetch(new Request(url),fixture.env)).status,401);
   const request=new Request(url,{headers:{Authorization:'Bearer '+account.token}});
+  const asset=await accounts.fetch(request,fixture.env);
+  assert.equal(asset.status,200);
+  assert.equal(asset.headers.get('Cache-Control'),'private, no-store');
+  assert.equal(await asset.text(),'synthetic model');
+ }
+ for(const path of ['/human-v1/rank-9-7.data','/human-v1/body-5.data','/human-v1/other.bin']){
+  const request=new Request('https://go.example'+path,{headers:{Authorization:'Bearer '+account.token}});
   assert.equal((await accounts.fetch(request,fixture.env)).status,403);
  }
  const response=await accounts.fetch(new Request('https://go.example/api/action',{

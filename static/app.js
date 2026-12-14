@@ -224,8 +224,7 @@ async function act(type,extra={}){
    report('本机已算好，正在同步棋局…');
   }catch{
    if(!current())return;
-   if(!state.engine?.available||!navigator.onLine)throw Error('本机真人陪练暂不可用，棋局已保留。请稍后重试。');
-   report('本机未完成，改用同档云端真人陪练…');
+   throw Error('本机真人陪练未完成，棋局已保留。请重试或悔棋。');
   }finally{operation.computing=false;}
  }
  for(let attempt=0;attempt<2;attempt++){
@@ -837,7 +836,10 @@ $('lesson-import-form').onsubmit=async e=>{
  finally{busy=false;$('import-lesson').disabled=false;}
 };
 function computerKey(){return state?.computer_turn?`${state.profile?.id||'profile'}:${state.match?.id||state.match_id||state.lesson?.id||state.mode}:${state.revision}:${state.move_number}:${state.to_play}`:null}
-function computerAvailable(){return !(typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library)&&!!(state?.engine?.available||state?.match?.local_first&&globalThis.LocalKataGo?.supported())}
+function computerAvailable(){
+ if(typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library)return false;
+ return state?.match?.local_first?!!globalThis.LocalKataGo?.supported():!!state?.engine?.available;
+}
 function scheduleComputer(){setTimeout(()=>{const key=computerKey();if(key&&state.match?.local_first&&(document.hidden||accountValidationRequired))return;if(!busy&&key&&!state.demo_active&&!state.ended&&computerAvailable()&&!(typeof playoutPaused==='function'&&playoutPaused())&&`${key}:${state.revision}`!==aiAttemptKey&&key!==aiFailedKey)act('ai_move')},0)}
 function selectMode(mode){if(busy||!state)return;if(mode==='lesson'&&typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library&&sandbox){cancelSandboxAi();sandbox=null;render();}selectedMode=mode;selectionPending=true;if(mode==='lesson'){if(state.mode!=='lesson')act('next_lesson');else {selectionPending=false;renderMatch()}}else renderMatch()}
 function resumableMatch(){
@@ -923,8 +925,7 @@ function renderDuel(rating){
   duelPlayer(3-human,pairing&&!match.result?'电脑 · KataGo':'电脑',pairing?.label||'旧版对局',pairing?.level,pairing?.points));
  host.append(players);
  if(match.local_first){
-  const source=state.engine_backend==='device'?'本机真人陪练':['cloudflare','vps'].includes(state.engine_backend)?'本手由云端真人陪练接替':'本机优先';
-  host.append(textEl('span',`${source} · 练习局，保存棋谱，不计分`,'duel-note'));
+  host.append(textEl('span','本机真人陪练 · 保存棋谱，不计分','duel-note'));
   return;
  }
  if(!pairing){
@@ -983,7 +984,7 @@ function renderAiMatchmaking(){
  const target=next?next.points+' 分解锁「'+next.label+'」':'';
  const tier=state.rating?.ai_levels?.find(item=>item.level===rating?.level);
  setup.textContent=rating?[size+' 路对战分 '+rating.points+' · '+rating.level+' 级 · '+(rating.player_title||'棋手'),
-  '整局由 KataGo 陪练，匹配「'+rating.label+'」'+(tier?'，'+tier.description:''),device?'本机优先，首次加载约 98 MB，建议使用 Wi-Fi。算不动时用同档云端陪练。保存棋谱，不计分':outcomePreview(rating.next_preview).join('　'),device?'':target].filter(Boolean).join('。'):'';
+  '整局由 KataGo 陪练，匹配「'+rating.label+'」'+(tier?'，'+tier.description:''),device?'仅在本机计算，首次加载约 98 MB，建议使用 Wi-Fi。保存棋谱，不计分':outcomePreview(rating.next_preview).join('　'),device?'':target].filter(Boolean).join('。'):'';
  renderDuel(state.rating?.ai_by_size?.[state.size]);
  const rows=Object.entries(state.rating?.ai_by_size||{});
  $('rating-ai').hidden=!rows.length;
@@ -1045,6 +1046,7 @@ function renderMatch(){
   $('engine-source').hidden=state.match?.mode!=='human_ai'||!['device','cloudflare','vps'].includes(backend);$('engine-source').textContent=backend==='device'?'最近一次 AI 落子：本机真人陪练':backend==='cloudflare'?'最近一次 AI 落子：Cloudflare 计算服务':backend==='vps'?'最近一次 AI 落子：VPS 后备通道':'';
  if(cloudMode){const engine=state.engine||{},configured=[];if(engine.cloudflare_configured)configured.push('Cloudflare 计算服务已配置');if(engine.vps_configured)configured.push('VPS 后备通道已配置');$('engine-note').textContent=(configured.length?configured.join(' · ')+'。可用性以实际应手为准。':engine.available?'KataGo 计算服务已配置，可用性以实际应手为准。':'计算服务尚未配置。')+' 做题与双人对弈仍可使用。';}
  else $('engine-note').textContent=state.engine?.available?`KataGo · ${state.engine.status||'已配置'}。人机模式自动应手，双人模式不调用引擎。${state.engine.error?' 引擎提示：'+state.engine.error:''}`:'陪练引擎尚未配置 · 仍可做题与双人对弈。';
+ if(state.match?.local_first)$('engine-note').textContent=computerAvailable()?'真人风格陪练仅在本机运行。':'当前设备不支持本机陪练，请换设备继续本局。';
  $('matches-title').textContent=`${state.profile?.name||'我'}的对局`;
  const matches=(state.recent_matches||[]).slice(0,5);
  $('matches').replaceChildren(...(matches.length?matches.map(m=>{
@@ -1124,8 +1126,8 @@ function renderScoreMap(score){
   const item=textEl('span','','score-map-item'),symbol=textEl('i',kind==='dead'?'×':kind==='uncertain'?'?':'');
   symbol.className='score-key '+kind;item.append(symbol,document.createTextNode(label));legend.append(item);
  }
- const label=state.match?.result?'已确认的数子图':score.adjusted?'已手动调整死子':score.source==='katago'?'AI 数子预测':score.source==='unavailable'?'AI 暂未完成判断':'旧数子记录';
- const instruction=state.match?.result?'':score.source!=='katago'?'可重试 AI 判断，或点棋块手动标出死子。':'点棋块可切换整块死活，拿不准可继续下。';
+ const label=state.match?.result?'已确认的数子图':score.adjusted?'已手动调整死子':state.match?.local_first?'本机练习局数子':score.source==='katago'?'AI 数子预测':score.source==='unavailable'?'AI 暂未完成判断':'旧数子记录';
+ const instruction=state.match?.result?'':!state.match?.local_first&&score.source!=='katago'?'可重试 AI 判断，或点棋块手动标出死子。':'点棋块可切换整块死活，拿不准可继续下。';
  host.append(textEl('strong',label),legend,textEl('p',instruction,'quiet'));
 }
 function renderMatchScore(){
@@ -1141,7 +1143,8 @@ function renderMatchScore(){
  const waiting=paired&&match.result_proposal?.confirmed_by?.includes(state.profile?.id);
  $('score-heading').textContent=proposal?'核对死子和胜负 · 还没结算':'双方都停了一手，可以数子了';
  $('score-help').textContent=proposal?.uncertain?.length?`有 ${proposal.uncertain.length} 颗棋的死活待核对，暂按活棋算。点问号所在棋块调整，或继续下清楚。`:proposal?.source==='unavailable'?'暂按盘上棋子数。AI 还没判断死子，可重试或手动标记。':proposal?.source==='katago'?'AI 按双方继续下的预测标死子。请对照棋盘核对，再确认结果。':'还有死子没提走，可以继续下。';
- $('retry-score').hidden=!proposal||proposal.source==='katago';
+ if(match.local_first&&proposal)$('score-help').textContent='请点棋块标记死子，核对后再确认结果。';
+ $('retry-score').hidden=!!match.local_first||!proposal||proposal.source==='katago';
  $('retry-score').disabled=busy;
  $('count-match-score').hidden=!!proposal;
  $('confirm-match-score').hidden=!proposal||paired;
@@ -1908,11 +1911,37 @@ function renderAccountAccess(){
    settings.className='local-settings';stone.id='manual-player';stone.setAttribute('aria-label','本机陪练时我执');
    for(const [value,name] of [[1,'黑棋'],[2,'白棋']]){const option=textEl('option',name);option.value=String(value);stone.append(option);}
    stone.onchange=()=>{if(!sandbox||sandbox.autoColor)return;sandbox.defenderColor=3-Number(stone.value);renderSandboxChrome();};
-   label.append(select);side.append(stone);settings.append(label,side);$('sandbox-bar').prepend(settings);
+   const styles=textEl('div',null,'local-styles');
+   styles.setAttribute('role','group');styles.setAttribute('aria-label','本机陪练风格');
+   for(const [id,name] of [['light','轻量陪练'],['human','真人风格']]){
+    const button=textEl('button',name,'secondary');button.type='button';button.id='manual-'+id;
+    button.onclick=()=>{
+     if(!sandbox?.free||sandbox.autoColor||sandbox.busy)return;
+     sandbox.humanLevel=id==='human'?Number($('manual-level').value):0;
+     sandbox.note='';render();
+    };
+    styles.append(button);
+   }
+   const levelLabel=textEl('label','棋风 '),level=textEl('select');
+   levelLabel.id='manual-level-choice';level.id='manual-level';level.setAttribute('aria-label','真人风格档位');
+   level.onchange=()=>{if(sandbox?.humanLevel&&!sandbox.autoColor){sandbox.humanLevel=Number(level.value);renderSandboxChrome();}};
+   label.append(select);side.append(stone);levelLabel.append(level);
+   settings.append(label,side,styles,levelLabel);$('sandbox-bar').prepend(settings);
   }
   if(manual){
    $('manual-board-size').value=String(sandbox.board.length);
    $('manual-player').value=String(3-sandbox.defenderColor);$('manual-player').disabled=!!sandbox.autoColor;
+   const level=$('manual-level');
+   if(!level.options.length)for(const tier of state.rating?.ai_levels||[]){
+    const option=textEl('option',`${tier.level} 档 · ${tier.label}`);option.value=String(tier.level);level.append(option);
+   }
+   for(const id of ['light','human']){
+    const button=$('manual-'+id);
+    button.hidden=!sandbox.free;button.disabled=!!sandbox.autoColor||id==='human'&&!level.options.length;
+    button.setAttribute('aria-pressed',String((id==='human')===!!sandbox.humanLevel));
+   }
+   $('manual-level-choice').hidden=!sandbox.humanLevel;
+   level.value=String(sandbox.humanLevel||2);level.disabled=!!sandbox.autoColor;
    $('saved').textContent='本次摆棋不保存';
   }
  }else document.querySelector('.video-library').hidden=false;
@@ -2260,21 +2289,15 @@ async function requestSandboxAi(){
   const report=note=>{if(sandboxRequest===op&&sandbox===target){target.note=note;renderSandboxChrome();}};
   let res;
   if(target.local){
-   try{res=await LocalKataGo.move(target,op.controller.signal,report);}
-   catch(error){
-    if(sandboxRequest!==op||sandbox!==target||op.controller.signal.aborted)return;
-    if(!target.cloudFallback||!navigator.onLine)throw error;
-    report('本机未完成，正在用云端分析局部…');
-   }
-  }
-  if(!res&&(!target.local||target.cloudFallback)){
+   res=target.humanLevel?await LocalKataGo.humanMove(target,target.humanLevel,op.controller.signal,report)
+    :await LocalKataGo.move(target,op.controller.signal,report);
+  }else{
    res=await request('/api/sandbox-move',{method:'POST',body:JSON.stringify({size:target.board.length,board:target.board,initial_board:target.baseBoard,initial_player:target.basePlayer,to_play:color,moves:target.moves}),signal:op.controller.signal,handleConflict:false,timeoutMs:50000});
   }
   if(sandboxRequest!==op||sandbox!==target||sandbox.moves.length!==moveLen||sandbox.toPlay!==color)return;
   sandboxRequest=null;sandbox.busy=false;
   const applied=res?.pass?applySandboxMove(0,0,{byAi:true,pass:true}):applySandboxMove(res?.x,res?.y,{byAi:true});
   if(!applied){sandbox.autoColor=0;sandbox.note='没有找到合法应手，已暂停电脑。';render();}
-  else if(target.cloudFallback){sandbox.note=(res.engine_backend?'云端接替 · ':'本机 · ')+sandbox.note;renderSandboxChrome();}
  }catch(error){
   if(sandboxRequest!==op||sandbox!==target)return;
   sandboxRequest=null;sandbox.autoColor=0;
@@ -2289,6 +2312,7 @@ function sandboxPlay(x,y){
 function startSandbox(fromStart=false,keepAuto=false,empty=false,size=state?.size||9){
  if(!state)return;
  const prevAuto=keepAuto&&sandbox?sandbox.autoColor:0;
+ const humanLevel=empty&&sandbox?.free?sandbox.humanLevel:0;
  cancelSandboxAi();
  const local=typeof accountSession!=='undefined'&&!!accountSession;
  const basePlayer=empty?1:state.initial_player||state.to_play||1,defenderColor=keepAuto&&sandbox?sandbox.defenderColor:3-basePlayer;
@@ -2298,7 +2322,7 @@ function startSandbox(fromStart=false,keepAuto=false,empty=false,size=state?.siz
  const priorKeys=fromStart||empty?[]:(state.history||[]).map(h=>h.board?.flat?.().join('')||'').filter(Boolean);
  sandbox={board,baseBoard,basePlayer,moves:initialMoves,seenKeys:priorKeys,toPlay:empty?1:fromStart?basePlayer:state.to_play,last:fromStart||empty?null:state.last_move,defenderColor,autoColor:prevAuto,busy:false,history:[],note:'',profileId:state.profile?.id,lessonId:state.lesson?.id,mode:state.mode,free:empty};
  sandbox.local=local;
- sandbox.cloudFallback=local&&accountSession.private_library===true&&!!state.engine?.available;
+ sandbox.humanLevel=humanLevel;
  pendingMove=null;inspection=null;render();
  if(sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();
 }
@@ -2308,7 +2332,7 @@ function renderSandboxChrome(){
  document.querySelector('.board-card')?.classList.toggle('sandbox-active',on);
  if(on){
   for(const id of ['open-coach','next-result','undo','pass','restart','ai-move'])$(id).hidden=true;
-  const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=sandbox.local?!!globalThis.LocalKataGo?.supported()||sandbox.cloudFallback:!!state.engine?.available;
+  const defName=(sandbox.defenderColor||2)===1?'黑':'白',atkName=defName==='白'?'黑':'白',autoOn=!!sandbox.autoColor,engineOk=sandbox.local?!!globalThis.LocalKataGo?.supported():!!state.engine?.available;
   $('sandbox-turn').textContent=`自己摆棋 · ${sandbox.busy?'KataGo 正在推演…':`轮到${sandbox.toPlay===1?'黑':'白'}`}`+(sandbox.note&&!sandbox.busy?' · '+sandbox.note:'');
   const toggle=$('sandbox-ai-toggle');
   if(toggle){toggle.hidden=!engineOk;toggle.disabled=!engineOk;toggle.setAttribute('aria-pressed',String(autoOn));toggle.textContent=autoOn?'⏸ 暂停电脑':'▶ 电脑一直下';}
@@ -2322,7 +2346,10 @@ function renderSandboxChrome(){
    const speed=grade?`自动 · ${grade.name}（下一手目标 ${grade.visits} 次搜索）`:'首手自动测速';
    const detail=autoOn?`你执${atkName}，本机 KataGo 执${defName}`:'KataGo 在本机计算，首次下载约 12 MB';
    help.textContent=!engineOk?'这台设备暂不支持本机陪练，可以手动摆棋。':`${detail}。${speed}。本局不保存、不计分。`;
-   if(sandbox.cloudFallback)help.textContent+=' 本机算不出局部应手时由云端接替。';
+   if(engineOk&&sandbox.humanLevel){
+    toggle.textContent=autoOn?'暂停真人陪练':'开启真人陪练';
+    help.textContent=(autoOn?`你执${atkName}，真人风格 ${sandbox.humanLevel} 档执${defName}。`:'首次下载约 98 MB，建议使用 Wi-Fi。')+'仅在本机计算，不保存棋局。';
+   }
   }
   $('sandbox-undo').disabled=!sandbox.history.length&&!sandbox.busy;
   $('sandbox-switch').disabled=sandbox.busy;
@@ -2330,7 +2357,7 @@ function renderSandboxChrome(){
   $('turn-pill').className='turn-pill'+(sandbox.toPlay===2?' white':'');$('turn-pill').querySelector('span').textContent=sandbox.busy?'摆棋 · 电脑思考中':`摆棋 · 轮到${sandbox.toPlay===1?'黑':'白'}棋`;
  }
  const actions=document.querySelector('.board-actions');actions.hidden=[...actions.children].every(b=>b.hidden);
- globalThis.LocalAnalysis?.render({state,sandbox,allowed:accountSession?.private_library===true&&(!state.match||state.match.local_first===true||!!state.match.result),busy});
+ globalThis.LocalAnalysis?.render({state,sandbox,allowed:!!accountSession&&(!state.match||state.match.local_first===true||!!state.match.result),busy});
 }
 $('sandbox-start').onclick=()=>startSandbox(false,false);
 if($('sandbox-ai-toggle'))$('sandbox-ai-toggle').onclick=()=>{

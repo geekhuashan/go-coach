@@ -145,7 +145,7 @@ async function accountAction(request, env, path, account) {
 }
 
 const reads = new Set(['/api/state','/api/history','/api/sync','/api/lessons','/api/sgf','/api/match-patterns','/api/profiles','/api/llm/settings']);
-const privateWrites = new Set(['/api/sandbox-move','/api/analyze','/api/llm/explain']);
+const privateWrites = new Set(['/api/analyze','/api/llm/explain']);
 const originals = new Set(['/api/videos/smother-v1.mp4','/api/videos/make-smother-v1.mp4']);
 const sharedCourses = courses.flatMap(video => {
   if (video.original && originals.has(video.playback_url)) return [video];
@@ -198,7 +198,6 @@ async function route(request, env) {
   if (post && path.startsWith('/api/account/')) return accountAction(request, env, path, account);
   if (!account) return unauthorized();
   if (get && /^\/human-v1\/(?:manifest\.json|license\.txt|body-[0-4]\.data|rank-(?:9|19)-[1-6]\.data)$/.test(path)) {
-    if (!account.private_library) return forbidden();
     const asset = await env.ASSETS.fetch(new Request(url.origin+path));
     if (!asset.ok) return failure('未配置本机真人模型。',404);
     return new Response(asset.body,{headers:{

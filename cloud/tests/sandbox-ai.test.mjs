@@ -419,4 +419,29 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
   await tick();
   assert.equal(ctx.sandbox, null);
   assert.equal(calls.length, 2);
+  ctx.navigator.onLine = true;
+  ctx.state.engine.available = true;
+  for (const privateLibrary of [false, true]) {
+    ctx.accountSession = {private_library:privateLibrary};
+    ctx.startSandbox(false, false, true, 9);
+    ctx.sandbox.humanLevel = 4;
+    const levels = [];
+    ctx.LocalKataGo.humanMove = async (position, level) => {
+      levels.push(level);
+      if (levels.length === 1) throw Error('model unavailable');
+      return {x:5, y:5};
+    };
+    $('sandbox-ai-toggle').onclick();
+    ctx.sandboxPlay(3, 3);
+    await tick();
+    assert.equal(ctx.sandbox.autoColor, 0);
+    assert.equal(ctx.sandbox.board[3][3], 1);
+    assert.equal($('sandbox-ai-toggle').textContent, '开启真人陪练');
+    $('sandbox-ai-toggle').onclick();
+    await tick();
+    assert.equal(ctx.sandbox.board[5][5], 2);
+    assert.deepEqual(levels, [4, 4]);
+    assert.equal(calls.length, 2);
+    $('sandbox-exit').onclick();
+  }
 });
