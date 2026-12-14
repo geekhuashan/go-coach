@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261214-local-1",
-  "sha256": "925ba6715c4067e29c1b91c36efe4ad3eee8c2567b7e5471dddb49e6d19f6d0e"
+  "v": "20261214-drills-1",
+  "sha256": "aa0f2a6b96883b3d50fde2ba4a451d5d969bd7c326d0c29bf899fd11db40c2d6"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -10,6 +10,10 @@
  "/growth.js": {
   "v": "20261015-growth",
   "sha256": "6868ff68b8c3dd5eda355be2e538601498e1b99a1f1aed1b3522f535c298a29e"
+ },
+ "/ladder-drill.js": {
+  "v": "20261214-drills-1",
+  "sha256": "a538b55168313041fd2ab89b6ecc4cbbee25f00269cd93f2f03c41ed10852678"
  },
  "/local-analysis.js": {
   "v": "20261214-local-1",
@@ -23,12 +27,20 @@
   "v": "20260913-manual",
   "sha256": "c3c14836b613fd7bdc9411ecbdf5c78e1fec17d921690b2ba6130cbdd6f9bd48"
  },
+ "/move-coach.js": {
+  "v": "20261214-drills-1",
+  "sha256": "ab6cc5376ca2401b2058a7a79f71a9817313415bbcce74acc2f4df364d0fcb69"
+ },
  "/pattern-worker.js": {
   "v": "20260912-review",
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
  },
+ "/practice-room.js": {
+  "v": "20261214-drills-2",
+  "sha256": "d5429778b0ebae2b720500a13a6e2f6d5942b57fe508992e953ce46d99cba944"
+ },
  "/style.css": {
-  "v": "20261214-local-2",
-  "sha256": "3ec4e6a775a95c4dca3c2218c86ebfd69173a743f6c37637b06901b94b3236df"
+  "v": "20261214-drills-2",
+  "sha256": "45d041bae30b9bfeae340845a9518c40f376d7c19ce23042b265ba7265a0c891"
  }
 }

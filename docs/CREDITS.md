@@ -19,7 +19,19 @@ Thank you to the authors and maintainers whose work makes these lessons and on-d
 
 The [35-puzzle demo](https://geekhuashan.github.io/go-coach/) uses original exercises with prepared replies. It bundles none of the engines, networks or third-party collections above. External videos remain with their providers.
 
-## 调研参考 · Projects studied
+## 教学设计致谢 · Teaching ideas
+
+感谢以下三个项目启发本机专项练习。我们独立实现了下列功能，未复制上游代码、教学文本、题库或素材。
+
+These three projects inspired our practice tools. The implementations below were written independently without importing upstream code, lessons, problems or assets.
+
+| 灵感来源 / Inspiration | 本项目实现 / Our implementation |
+| --- | --- |
+| GoZone · builih | [逐手讲解 / Move feedback](../static/move-coach.js) 用本机规则检查气数和提子，不依赖 Python 服务。 / Local tactical checks without a Python service. |
+| Web KaTrain · Sir-Teo and contributors | [错手重练 / Retry a move](../static/practice-room.js) 从漏提局面生成练习，按需收藏。 / Capture exercises from your own positions with opt-in sync. |
+| Frank Go · akitaonrails and contributors | [动态征吃 / Ladder challenge](../static/ladder-drill.js) 实现 9 路和 19 路生成、搜索与回放。 / Generated and verified on 9×9 and 19×19 boards with replay. |
+
+## 调研记录 · Projects studied
 
 2026-12-14 核对。感谢这些作者公开介绍自己的工作。以下链接固定到本次查阅的版本。本次调研未引入这些项目的代码、课程、题库或素材。
 

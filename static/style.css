@@ -783,3 +783,37 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
 .local-analysis-pv .white{background:#fff;color:#253b34;border:1px solid #cad5c6}
 .local-analysis button:focus-visible,.local-analysis summary:focus-visible{outline:3px solid var(--gold,#b7853c);outline-offset:3px}
 @media(max-width:480px){.local-analysis{padding:10px}.local-analysis-actions .secondary{flex:1 1 130px}.local-analysis-candidates>li{padding:10px}}
+#practice-room{margin:0 0 10px}
+.drill-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.drill-actions button,#drill-sync button{min-height:44px;padding:8px 13px;font-size:14px;line-height:1.4;border-radius:10px}
+#practice-room button{flex:1;color:#28594c;background:#f2f6ee;border:1px solid #ccdbbf;font-weight:650}
+#practice-room button:hover,#drill-options button[aria-pressed=true]{color:#fff;background:#28594c;opacity:1}
+#move-advice{margin-bottom:8px;border-left:3px solid #af8438;padding:4px 12px;color:#55401b;font-size:14px}
+#move-advice p{margin:4px 0 0;line-height:1.6}
+#practice-dialog{inset:0;margin:auto;width:min(920px,96vw);height:fit-content;max-width:96vw;max-height:94dvh;border-radius:18px;padding:0 18px 18px;overflow:auto}
+.drill-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(265px,1fr);align-items:center;gap:20px}
+.drill-body{min-width:0}
+.drill-body h3{font-size:19px;line-height:1.55;margin:14px 0 6px}
+#drill-board{width:100%;height:auto;aspect-ratio:1;background:linear-gradient(130deg,#f7da9b,#e2ad5d);border:2px solid #ba8242;border-radius:14px;touch-action:manipulation}
+#drill-board[hidden]+.drill-body{grid-column:1/-1;min-height:175px}
+#drill-feedback{font-size:15px;line-height:1.7;margin:0 0 14px}
+#drill-sync{font-size:13px;line-height:1.6;color:#52665a;margin-top:15px}
+#drill-sync button{margin-right:8px}
+#drill-options{font-size:13px}
+#drill-board .intersection[role=button]:focus .hit{stroke:#28594c;stroke-width:2}
+#drill-board .intersection[role=img] .hit{fill:transparent}
+#drill-board .intersection[role=img]{cursor:default}
+#drill-board .teacher-ring{stroke:#ad3218;stroke-width:4px}
+@media(max-width:700px) and (orientation:portrait){
+ #practice-dialog{padding:0 12px 14px}
+ .drill-layout{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+ #drill-board{width:min(100%,49dvh);align-self:center}
+ .drill-body h3{font-size:17px;margin:8px 0 4px}
+ #drill-feedback{font-size:14px;margin-bottom:10px}
+ #drill-sync{margin-top:8px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .drill-layout{grid-template-columns:minmax(0,68dvh) minmax(0,1fr);gap:12px;align-items:start}
+ #drill-board{position:sticky;top:68px}
+ .drill-body h3{font-size:16px;margin:6px 0}
+}

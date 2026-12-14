@@ -29,6 +29,14 @@ Use **提示下一步** for a hint about the current position, **重练** to res
 
 The browser and [iOS, iPadOS and Android clients](mobile/) run these searches on your device. If the engine fails, play pauses without falling back to a cloud engine. The practice board and its analysis stay in the current session. Sign-in, progress sync and model downloads need a connection. Allow about 12 MB for the lightweight engine and model, plus about 98 MB if you choose HumanSL. See [device requirements and measurements](docs/LOCAL_KATAGO.md).
 
+## Practice a tactic
+
+After signing in, open **征吃挑战** (ladder challenge). Can Black catch the marked stone by chasing it across the board? Choose **能征吃** (yes) or **不能征吃** (no). Step through the moves or select **自动演示** to watch the line. Your device generates and checks each 9×9 or 19×19 position without a model download.
+
+On the practice board, the coach describes liberties, captures, escapes and atari. When it finds a missed capture worth revisiting, open **错手重练** (retry a move). Find the marked group's last liberty without changing your game. These are local tactics, not a judgment about the best move on the whole board.
+
+The page keeps up to 12 temporary positions. Choose **收藏到账号** to sync a single board snapshot, the player color, the two moves and review progress across devices. You can save up to 40 cards. Correct first attempts schedule reviews after 1, 3 and then 7 days. A miss or an answer after a hint schedules a retry in 10 minutes. Keep the page open until pending changes sync.
+
 ## Share an offline copy
 
 With Node.js 22 or later, run these commands from the repository root.

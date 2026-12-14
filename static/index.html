@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261214-local-2">
+<link rel="stylesheet" href="/style.css?v=20261214-drills-2">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261214-family-1"></script>
 <script defer src="/local-analysis.js?v=20261214-local-1"></script>
-<script defer src="/app.js?v=20261214-local-1"></script></head>
+<script defer src="/move-coach.js?v=20261214-drills-1"></script>
+<script defer src="/ladder-drill.js?v=20261214-drills-1"></script>
+<script defer src="/practice-room.js?v=20261214-drills-2"></script>
+<script defer src="/app.js?v=20261214-drills-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -67,6 +70,13 @@
 <p id="board-prompt" class="board-prompt"></p><section id="ai-opponent" class="ai-opponent" aria-label="双方棋力和本局对战分" hidden></section><section id="score-map-note" class="score-map-note" aria-label="数子图例" hidden></section></div>
     <div class="board-shell"><svg id="board" viewBox="0 0 540 540" aria-label="9 路围棋棋盘"></svg></div>
     <div class="board-controls">
+    <section id="practice-room" hidden aria-label="本机专项练习">
+     <div id="move-advice" role="status" hidden><strong></strong><p></p></div>
+     <div class="drill-actions">
+      <button type="button" id="open-ladders" aria-haspopup="dialog">征吃挑战</button>
+      <button type="button" id="open-retries" aria-haspopup="dialog">错手重练</button>
+     </div>
+    </section>
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
      <p id="board-teacher-tip" aria-live="polite"></p>
@@ -120,6 +130,19 @@
   <dialog id="password-dialog" class="app-drawer password-dialog" aria-labelledby="password-title">
    <div class="drawer-heading"><h2 id="password-title">修改密码</h2><button type="button" class="secondary" data-close-dialog="password-dialog">关闭</button></div><p class="quiet">更换密码后，这台设备仍保持登录。</p>
    <form id="password-form"><label for="current-password">当前密码</label><input id="current-password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><label for="new-password">新密码</label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required aria-describedby="new-password-help"><small id="new-password-help">10–128 个字符，请与旧密码不同。</small><label for="new-password-confirm">再输一次新密码</label><input id="new-password-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><button id="password-submit" class="primary" type="submit">保存新密码</button><p id="password-status" role="status" aria-live="polite"></p></form>
+  </dialog>
+  <dialog id="practice-dialog" class="app-drawer" aria-labelledby="drill-title">
+   <div class="drawer-heading"><h2 id="drill-title">专项练习</h2><button type="button" class="secondary" data-close-dialog="practice-dialog" autofocus>返回棋盘</button></div>
+   <div class="drill-layout">
+    <svg id="drill-board" viewBox="0 0 540 540" aria-label="专项练习棋盘"></svg>
+    <div class="drill-body">
+     <div class="drill-actions" id="drill-options"></div>
+     <h3 id="drill-prompt"></h3>
+     <p id="drill-feedback" role="status"></p>
+     <div class="drill-actions" id="drill-controls"></div>
+     <div id="drill-sync"></div>
+    </div>
+   </div>
   </dialog>
   <dialog id="teacher-dialog" class="app-drawer teacher-dialog" aria-labelledby="teacher-title">
     <div class="drawer-heading"><h2 id="teacher-title">棋盘讲解</h2><button type="button" class="secondary" data-close-dialog="teacher-dialog" autofocus>返回</button></div>

@@ -124,6 +124,42 @@ async function changePassword(request, env, account, data) {
   return result[0].meta.changes ? reply(info(account)) : unauthorized();
 }
 
+async function practiceCards(env, account, data) {
+  const owner = [account.household_id, account.profile_id];
+  const scope = 'household_id=? AND profile_id=?';
+  if (data) {
+    if (data.expected_profile_id !== account.profile_id) return forbidden();
+    const {action, position, color, played, answer, revision, correct} = data;
+    if (action === 'save') {
+      if (typeof position !== 'string' || ![81,361].includes(position.length) ||
+          /[^012]/.test(position) || ![1,2].includes(color) || played === answer ||
+          ![played,answer].every(index => Number.isInteger(index) && position[index] === '0'))
+        return failure('请重新选择练习局面。');
+      const result = await env.DB.prepare(`INSERT OR IGNORE INTO practice_cards
+        (household_id,profile_id,position,color,played,answer,revision,due)
+        SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM practice_cards WHERE ${scope}) < 40`)
+        .bind(...owner, position, color, played, answer, crypto.randomUUID(), Date.now(), ...owner).run();
+      if (!result.meta.changes && !await env.DB.prepare(`SELECT 1 FROM practice_cards WHERE ${scope} AND position=? AND color=?`)
+        .bind(...owner, position, color).first()) return failure('已收藏 40 题，移除旧题后再收藏。', 422);
+    } else {
+      if (typeof revision !== 'string' || revision.length !== 36) return failure('请刷新练习。');
+      let statement;
+      if (action === 'remove') {
+        statement = env.DB.prepare(`DELETE FROM practice_cards WHERE ${scope} AND revision=?`).bind(...owner, revision);
+      } else if (action === 'review' && typeof correct === 'boolean') {
+        statement = env.DB.prepare(`UPDATE practice_cards SET
+          due=? + CASE WHEN ?=0 THEN 600000 WHEN stage=0 THEN 86400000 WHEN stage=1 THEN 259200000 ELSE 604800000 END,
+          stage=CASE WHEN ?=0 THEN 0 ELSE min(stage+1,3) END,revision=?
+          WHERE ${scope} AND revision=?`).bind(Date.now(), +correct, +correct, crypto.randomUUID(), ...owner, revision);
+      } else return failure('请选择有效的复习操作。');
+      if (!(await statement.run()).meta.changes) return failure('收藏已变化，请刷新。', 409);
+    }
+  }
+  const {results} = await env.DB.prepare(`SELECT position,color,played,answer,revision,due,stage
+    FROM practice_cards WHERE ${scope} ORDER BY due LIMIT 40`).bind(...owner).all();
+  return reply({cards: results, now: Date.now()});
+}
+
 async function accountAction(request, env, path, account) {
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || '')) return failure('请发送 JSON。', 415);
   if (+request.headers.get('Content-Length') > 4096) return failure('请求过大。', 413);
@@ -140,6 +176,7 @@ async function accountAction(request, env, path, account) {
     return reply(info(null), 200, {'Set-Cookie': cookie('')});
   }
   if (!account) return unauthorized();
+  if (path === '/api/account/drills') return practiceCards(env, account, data);
   if (path === '/api/account/password') return changePassword(request, env, account, data);
   return forbidden();
 }
@@ -206,6 +243,7 @@ async function route(request, env) {
     }});
   }
   if (get && path === '/api/account/me') return reply(info(account));
+  if (get && path === '/api/account/drills') return practiceCards(env, account);
   if (get && path === '/api/video-courses') return reply(sharedCourses);
   if (!account.private_library && (get || request.method === 'HEAD') && originals.has(path)) {
     return videoResponse(request, env, bytes => reserveVideo(env, account.profile_id, bytes));

@@ -55,6 +55,38 @@ const mobile = {'X-Go-Client': 'mobile'};
 const web = response => ({Cookie: response.headers.get('Set-Cookie').split(';')[0]});
 const bearer = response => ({Authorization: `Bearer ${response.body.token}`});
 
+test('practice snapshots require opt-in and isolate owners, retries and stale device writes', async context => {
+  const {send, env} = setup(context);
+  const path = '/api/account/drills';
+  assert.equal((await send(path)).status, 401);
+  const credentials = {username:'Practice_1', password:crypto.randomUUID()};
+  const first = await send('/api/account/register', {}, credentials);
+  const phone = await send('/api/account/login', mobile, credentials);
+  const other = await send('/api/account/register', {}, {...credentials, username:'Practice_2'});
+  const payload = {expected_profile_id:first.body.profile_id, action:'save', position:'102'+'0'.repeat(78), color:1, played:4, answer:1};
+  for (const invalid of [{position:'01'}, {played:0}, {answer:4}, {color:3}, {answer:81}, {position:'x'.repeat(81)}])
+    assert.equal((await send(path, web(first), {...payload,...invalid})).status, 400);
+  assert.equal((await send(path, web(other), payload)).status, 403);
+  const saved = await send(path, web(first), payload);
+  assert.equal(saved.status, 200);
+  assert.match(saved.headers.get('Cache-Control'), /no-store/);
+  const card = saved.body.cards[0];
+  assert.deepEqual((await send(path, bearer(phone), payload)).body.cards, [card]);
+  assert.deepEqual((await send(path, web(other))).body.cards, []);
+  const review = {expected_profile_id:first.body.profile_id, revision:card.revision, action:'review', correct:true};
+  assert.equal((await send(path, web(other), {...review,expected_profile_id:other.body.profile_id})).status, 409);
+  const next = await send(path, bearer(phone), review);
+  assert.equal(next.body.cards[0].stage, 1);
+  assert.ok(next.body.cards[0].due > Date.now()+86000000);
+  assert.equal((await send(path, web(first), review)).status, 409);
+  const failed = await send(path, web(first), {...review,revision:next.body.cards[0].revision,correct:false});
+  assert.equal(failed.body.cards[0].stage, 0);
+  assert.ok(failed.body.cards[0].due <= Date.now()+600000);
+  const removed = await send(path, bearer(phone), {...review,action:'remove',revision:failed.body.cards[0].revision});
+  assert.deepEqual(removed.body.cards, []);
+  assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM practice_cards').get().total, 0);
+});
+
 test('anonymous requests, other sites and old family cookies cannot authorize a learner', async context => {
   const {env, send} = setup(context);
   const legacy = {Cookie: `go_profile=parent; go_session=${await makeSession(env)}`, 'X-Go-Authenticated':'true'};
