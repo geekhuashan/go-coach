@@ -1479,6 +1479,8 @@ $('teacher-auto').onclick=()=>{
  else if(teacherPlayback.playing)teacherPlayback.index++;
  renderTeacherStep();
 };
+$('teacher-dialog').addEventListener('cancel',resetTeacherQuestion);
+document.querySelector('[data-close-dialog="teacher-dialog"]').onclick=clearTeacherReplay;
 $('teacher-dialog').addEventListener('close',()=>{if(!$('teacher-dialog').open)clearTeacherReplay();});
 $('teacher-summary').addEventListener('toggle',()=>{
  if($('teacher-summary').open&&teacherPlayback?.playing)teacherStepBy(0);

@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261214-visual-3",
-  "sha256": "6fceb7a56a00f644aec73ee37e7dee6df780aa850773628cf11775469b0fb2e5"
+  "v": "20261214-visual-4",
+  "sha256": "6ef0d85dbdaa2a84a224208836bf2aa39b96f78f5e9eea78c86708f8c9af56a8"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -48,7 +48,7 @@
   "sha256": "8953c1f804e30c6cff9de2ddce39f063639ca7760b6278e6227efe46df9c9107"
  },
  "/visual-teacher.js": {
-  "v": "20261214-visual-3",
-  "sha256": "10295ca41d310bf7a0f1344f858cbed9fd00fc133ddeed58b38658c248c3c8b3"
+  "v": "20261214-visual-4",
+  "sha256": "78389e619798bee49dd46640910be2124c7668e73bf12fe0b23cc1cfdd0fb1c4"
  }
 }

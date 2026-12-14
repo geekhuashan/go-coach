@@ -117,7 +117,9 @@ globalThis.VisualTeacher = (() => {
     const move = source?.steps?.[0]?.move;
     const fromMove = mode==='try' && move && !move.pass;
     const board = fromMove ? source.initial_board : state.board;
-    const group = blocks(board).sort((first,second)=>first.liberties.length-second.liberties.length)[0];
+    const marked = [...(state.marks||[]),...(state.lesson?.marks||[]),...(state.lesson_coach?.marks||[])]
+      .find(point=>['▲','△'].includes(point.label)&&board[point.y]?.[point.x]);
+    const group = marked ? block(board,marked) : blocks(board).sort((first,second)=>first.liberties.length-second.liberties.length)[0];
     const start = {board,marks:[],heading:'点一颗棋子',text:mode==='ask'?'点棋子选中想问的那一块，或者直接输入问题。':'先找一块棋。上下左右连在一起的棋子，共用一组气。'};
     const counter = mode==='simple' && group ? counting(board,group.stones[0]) : null;
     const frame = counter?.start||start;

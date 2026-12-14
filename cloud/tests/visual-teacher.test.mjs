@@ -41,6 +41,17 @@ test('alternate moves start from the same position and respect capture, suicide 
  assert.match(teacher.practice(after,2).tryAt({x:1,y:1}).text,/没有气/);
 });
 
+test('the question marker selects the intended group even when an adjacent stone has as few liberties',()=>{
+ const board=empty(9);
+ board[0][4]=2;
+ board[0][5]=1;
+ const marks=[{x:5,y:0,label:'▲'}];
+ const lesson=teacher.lesson({board,marks,to_play:1},'simple');
+ assert.match(lesson.counter.start.heading,/黑棋/);
+ assert.deepEqual(lesson.counter.start.marks,[{x:5,y:0,label:'△'}]);
+ assert.deepEqual(lesson.counter.show().marks.slice(1).map(mark=>[mark.x,mark.y]),[[6,0],[5,1]]);
+});
+
 test('the initial, played and comparison boards remain separate and mark removed stones',()=>{
  const {board,move,after}=capture();
  const line={size:9,initial_board:board,steps:[{move,board:after,text:'堵气。'}]};
