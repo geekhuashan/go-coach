@@ -4,6 +4,13 @@
 
 原生界面负责登录、注册、账号中心、修改密码、学习进度和开始学习。棋盘复用本仓在线网页。首次以 Bearer 请求 `/app`，服务器换取同源 HttpOnly cookie，并以 303 跳转 `/?native=1`。安装包不包含题库、教材、家庭数据或凭据。
 
+## Install
+
+- **Android 7.0+（ARM64）**　用手机[下载最新版 APK](https://github.com/geekhuashan/go-coach/releases/latest/download/go-coach-arm64.apk)，点开 `go-coach-arm64.apk` 安装。已有同签名版本时直接选择更新，保留原应用和数据。若提示签名冲突，请先核对[发布页](https://github.com/geekhuashan/go-coach/releases/latest)的签名指纹，勿直接卸载。
+- **iPhone / iPad**　用 Safari 打开[网页版](https://go.huashan.app/)，可从分享菜单添加到主屏幕。需要原生 App 时，按下方构建说明使用 Xcode 自行签名安装。
+
+On Android 7.0+ (ARM64), open the APK to install or update a build signed with the same key. On iPhone or iPad, open [Go Coach](https://go.huashan.app/) in Safari and choose **Share → Add to Home Screen**. Native iOS builds require signing in Xcode. Sign in with the same Go Coach account to sync practice progress across devices.
+
 ## 本机陪练
 
 进入在线棋盘后可打开「征吃挑战」或「错手重练」。自由摆棋和本机练习对局提供逐手战术提示。收藏操作只同步选中的单个练习局面、执子、落点和复习进度，不上传整盘试摆。断网补传仅在当前页面内有效，离开棋盘前请确认同步完成。详见[练习方法](../README.md#从实战中练一手)。
@@ -38,6 +45,7 @@ npm run build:ios
 ```
 
 - Android：生成 arm64 签名 Release APK，默认输出 `.private/releases/go-coach-1.0.0-1-arm64.apk`；首次生成本 App 独有的持久化 `.private/android-keystore/`。口令通过环境变量传给工具，不打印到日志，不写进工程或 APK。
+  构建时重映射原生代码中的用户目录，验签和包内容检查通过后才复制产物。发布新版时沿用原签名，在 GitHub Releases 中将安装包命名为 `go-coach-arm64.apk`，同步更新校验值，保持首页下载链接有效。
 - iOS：生成含内置 `main.jsbundle` 的通用 iPhone/iPad Release `.app`，位于 `.private/ios-device/Build/Products/Release-iphoneos/`。当前命令明确禁用签名，不读取 Apple ID、证书或描述文件，不安装设备。该产物完成编译，但签名分发需后续单独操作。
 - 可选模拟器 Release 编译：`npm run build:ios -- --simulator`，输出 `.private/ios-simulator/`，同样不安装。
 - 构建前由 Expo prebuild 和 config plugin 生成 `ios/`、`android/`，不提交生成工程。iOS UTF-8 补丁兼容中文路径及本机 Ruby / CocoaPods；Android Release 必须使用独立签名配置，不回退到调试证书。

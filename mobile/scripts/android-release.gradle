@@ -1,0 +1,7 @@
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('com.android.application') {
+        project.android.defaultConfig.externalNativeBuild.cmake {
+            cppFlags "-ffile-prefix-map=${System.getProperty('user.home')}=."
+        }
+    }
+}

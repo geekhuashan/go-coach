@@ -2,6 +2,8 @@
 
 **[在线练习 · go.huashan.app](https://go.huashan.app/)**　[免登录试玩 35 题](https://geekhuashan.github.io/go-coach/)　[English guide](README.en.md)　[项目致谢](docs/CREDITS.md)
 
+**[下载 Android APK](https://github.com/geekhuashan/go-coach/releases/latest/download/go-coach-arm64.apk)**（Android 7.0+，ARM64）　[版本与校验值](https://github.com/geekhuashan/go-coach/releases/latest)　[iPhone / iPad 使用说明](mobile/README.md#install)
+
 **从数第一口气，到看懂下一手。** 一手一懂是给初学者的中文围棋练习室。点一颗棋子，看看它还有几口气。试下一手，等白棋应对，再想想刚才的判断还算不算数。
 
 ## 白棋救了左边，黑棋下一手下在哪儿？

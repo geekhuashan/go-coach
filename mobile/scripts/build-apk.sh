@@ -28,14 +28,15 @@ cd "$MOBILE_DIR"
 if [[ ! -d android ]]; then npx expo prebuild --platform android --no-install; fi
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
 BUILD_LOG="$PRIVATE_DIR/build-android.log"
-if ! (cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures="${RN_ARCHS:-arm64-v8a}") > "$BUILD_LOG" 2>&1; then
+if ! (cd android && ./gradlew --no-daemon --max-workers=4 -I "$MOBILE_DIR/scripts/android-release.gradle" assembleRelease -PreactNativeArchitectures="${RN_ARCHS:-arm64-v8a}") > "$BUILD_LOG" 2>&1; then
   tail -n 70 "$BUILD_LOG"
   exit 1
 fi
 OUT="$PRIVATE_DIR/releases/go-coach-1.0.0-1-arm64.apk"
-cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
+BUILT="$MOBILE_DIR/android/app/build/outputs/apk/release/app-release.apk"
 APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
-"$APKSIGNER" verify --verbose "$OUT"
-node scripts/audit-package.cjs "$OUT"
+"$APKSIGNER" verify --verbose "$BUILT"
+node scripts/audit-package.cjs "$BUILT"
+cp "$BUILT" "$OUT"
 shasum -a 256 "$OUT"
 printf 'Android Release: %s\n' "$OUT"

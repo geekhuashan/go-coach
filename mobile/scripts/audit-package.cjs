@@ -17,6 +17,14 @@ if(target.endsWith('.apk')){
 }
 const findings=files.filter(file=>forbidden.test(file)||file.includes('/.private/'));
 if(findings.length)throw new Error(`产物包含禁止文件：${findings.join(', ')}`);
+if(target.endsWith('.apk')){
+  for(const file of files.filter(name=>name.endsWith('.so'))){
+    const library=execFileSync('unzip',['-p',target,file],{maxBuffer:128*1024*1024});
+    if(library.includes('/Users/')||library.includes('/home/')){
+      throw new Error(`原生库包含本机构建路径：${file}`);
+    }
+  }
+}
 const bundle=target.endsWith('.apk')
   ?execFileSync('unzip',['-p',target,'assets/index.android.bundle'],{maxBuffer:50*1024*1024})
   :fs.readFileSync(path.join(target,'main.jsbundle'));

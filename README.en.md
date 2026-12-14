@@ -2,6 +2,8 @@
 
 **[Practice at go.huashan.app](https://go.huashan.app/)** · [Try 35 puzzles without signing in](https://geekhuashan.github.io/go-coach/) · [中文介绍](README.md) · [Credits](docs/CREDITS.md)
 
+**[Download the Android APK](https://github.com/geekhuashan/go-coach/releases/latest/download/go-coach-arm64.apk)** (Android 7.0+, ARM64) · [Release notes and checksums](https://github.com/geekhuashan/go-coach/releases/latest) · [iPhone and iPad guide](mobile/README.md#install)
+
 **Learn Go, one move at a time.** Tap a stone to see its liberties, play a move, then see how White responds. Go Coach grew out of learning Go together at home. The interface and lessons are in Chinese. This guide walks you through your first puzzle in English.
 
 ## White saved the stones on the left. Where would you play?
