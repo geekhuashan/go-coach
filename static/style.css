@@ -66,7 +66,12 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
 .connection.reconnecting{color:#9a762f}.connection.reconnecting i{background:#d3a349}
 
 /* One board and one set of controls, stacked in portrait and side by side in landscape. */
+.board-card,.board-controls{display:flex;flex-direction:column;row-gap:var(--section-gap)}
+.board-card>.board-shell{margin-block:0}
 .board-controls{min-width:0}
+#view-board .board-controls>*{margin-block:0;flex-shrink:0}
+.board-controls>.inspection{padding-block:0}
+.board-controls>.inspection:empty{display:none}
 .inline-assessment-detail{display:none}
 .board-options>summary,.confirm-setting{min-height:44px}
 .board-options>summary{display:list-item;line-height:44px}
@@ -94,8 +99,7 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
  .board-heading h2{font-size:20px;line-height:1.5;overflow-wrap:anywhere}
  .turn-pill{padding:8px 12px;font-size:12px}
  .board-prompt{font-size:14px;line-height:1.85;margin:16px 0 0;overflow-wrap:anywhere}
- .board-controls{grid-area:controls;display:flex;flex-direction:column;min-height:0;height:100%;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:14px 8px 0 0}
- .board-controls>*{flex-shrink:0}
+ .board-controls{grid-area:controls;min-height:0;height:100%;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-right:8px}
  .board-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
  .board-actions button{min-height:46px;padding:10px 8px;font-size:13px}
  .board-actions #next-result{margin-left:0}
@@ -109,7 +113,7 @@ input,select{font:inherit}input:focus-visible,select:focus-visible,summary:focus
  .pending-move span{flex-basis:100%;line-height:1.7}
  .pending-move button{flex:1}
  .board-options{margin:0 0 12px}
- .board-foot{margin-top:auto;padding-top:12px;gap:8px;flex-wrap:wrap;line-height:1.8}
+ #view-board .board-controls>.board-foot{margin-top:auto;padding-top:12px;gap:8px;flex-wrap:wrap;line-height:1.8}
  .board-foot>span:last-child{margin-left:auto}
  .board-controls .match-result-panel{margin:0 0 12px}
 }
@@ -334,7 +338,7 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 
 .finished-match #inline-assessment{white-space:normal}.finished-match .inline-assessment-detail{display:block;margin-top:6px;font-size:12px;line-height:1.6}
 
-#board-teacher{margin:4px 0 12px;padding:8px 13px 10px;border:1px solid #c6d6bb;border-radius:16px;background:#f3f8e9;color:#294f39}
+#board-teacher{padding:8px 13px 10px;border:1px solid #c6d6bb;border-radius:16px;background:#f3f8e9;color:#294f39}
 .teacher-heading,.teacher-links{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .teacher-heading strong{display:flex;align-items:center;gap:8px;font-size:15px}
 .teacher-heading strong:before{content:"";width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 34% 45%,white 5%,transparent 7%),radial-gradient(circle at 66% 45%,white 5%,transparent 7%),radial-gradient(ellipse at 50% 68%,#f5bd73 11%,transparent 13%),linear-gradient(145deg,#516966,#122721);box-shadow:0 2px 0 #b9c9a9}
@@ -421,12 +425,12 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{d
 body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions button{min-height:46px;font-size:14px;padding:8px}
 body[data-board-mode="free"][data-play-mode="free"] #view-board #finish-game{grid-column:1 / -1;order:-2;font-weight:700}
 body[data-board-mode="free"][data-play-mode="free"] #view-board #pass{order:-1}
-body[data-board-mode="free"][data-play-mode="free"] #view-board .board-options{margin:10px 0 0;padding:0;border-top:0}
-body[data-board-mode="free"][data-play-mode="free"] #view-board .match-score-panel{margin-top:12px;padding:12px}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-options{padding:0;border-top:0}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .match-score-panel{padding:12px}
 body[data-board-mode="free"][data-play-mode="free"] #view-board .score-actions{flex-direction:column}
 body[data-board-mode="free"][data-play-mode="free"] #view-board .score-actions button{flex:auto;min-height:46px}
 body[data-board-mode="free"][data-play-mode="free"][data-match-state="playing"] #view-board #match-growth-summary{display:none}
-body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot{margin-top:10px;display:flex;flex-direction:column;gap:4px;line-height:1.5}
+body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot{display:flex;flex-direction:column;gap:4px;line-height:1.5}
 body[data-board-mode="free"][data-play-mode="free"] #view-board .board-foot>span:last-child{display:none}
 body[data-board-mode="free"][data-play-mode="free"] #view-board #review-match-patterns{margin-top:10px;min-height:44px;width:100%}
 @media(min-width:640px) and (orientation:landscape){
@@ -446,12 +450,12 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board #review-match-pa
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls:has(#pending-move:not([hidden])) .board-actions{order:0}
 }
 @media(max-width:639px),(orientation:portrait){
- body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{display:flex;flex-direction:column;gap:10px;max-width:740px;margin:auto}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-card{max-width:740px;margin:auto}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-context,
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-controls{width:100%}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-heading h2{font-size:14px}
- body[data-board-mode="free"][data-play-mode="free"] #view-board .board-shell{max-width:100%;width:100%;margin:0 0 6px}
+ body[data-board-mode="free"][data-play-mode="free"] #view-board .board-shell{max-width:100%;width:100%;margin:0}
  body[data-board-mode="free"][data-play-mode="free"] #view-board #ai-opponent{margin:4px 0 0;font-size:11px}
  body[data-board-mode="free"][data-play-mode="free"] #view-board .board-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
  body[data-board-mode="free"][data-play-mode="free"] #view-board #finish-game{grid-column:auto;order:-3}
@@ -467,7 +471,7 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board #review-match-pa
 }
 
 body[data-play-mode="free"][data-board-mode="lesson"] #view-board{display:none}
-body[data-board-mode="free"][data-play-mode="free"] #view-board #match-result-panel{margin-top:8px;padding-top:8px}
+body[data-board-mode="free"][data-play-mode="free"] #view-board #match-result-panel{padding-top:8px}
 body[data-board-mode="free"][data-play-mode="free"][data-match-state="scoring"] #view-board #match-growth-summary{display:none}
 body[data-board-mode="free"][data-play-mode="free"] #view-board :is(#finish-game,#confirm-match-score,#confirm-scored-result):not(:disabled){background:var(--green);border-color:var(--green);color:#fffdf8}
 
@@ -557,10 +561,10 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
  #video-player-dialog:has(.portrait) #video-lesson-tools{margin:6px 0}
 }
 
-#private-app{display:flow-root}
+#private-app{display:flow-root;--section-gap:12px}
 #private-app .play-tools{
  --tool-green:#265740;--tool-ink:#354b3d;--tool-line:#e0d6c4;
- position:relative;max-width:920px;margin:8px auto 10px;padding:7px 10px;
+ position:relative;max-width:920px;margin:var(--section-gap) auto;padding:7px 10px;
  background:#fffcf5;border:1px solid var(--tool-line);border-radius:18px;box-shadow:0 2px 6px #5b41240a
 }
 #private-app .play-tools .play-bar{padding:0;gap:8px;min-height:44px;background:none;border:0;flex-wrap:nowrap}
@@ -635,7 +639,7 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
  html[data-native-game] body:not([data-go-personal]) #private-app .play-tools .play-bar{padding-right:48px}
 }
 @media(max-width:735px){
- #private-app .play-tools{margin:4px auto 7px;padding:4px 6px 6px;border-radius:15px}
+ #private-app .play-tools{padding:4px 6px 6px;border-radius:15px}
  #private-app .play-tools .play-bar{gap:4px}
  #private-app .play-tools .go-back{background:none;margin-left:-5px;padding:0}
  #private-app .play-tools .go-page-label{font-size:17px}
@@ -753,8 +757,7 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
  .public-trial{margin:2px 0 0;padding:8px 0;font-size:12px}
  .login-entry{padding:22px 26px}
  .login-entry h2{font-size:20px;margin-top:23px}
- body[data-answer-pending] .board-controls{display:flex;flex-direction:column}
- body[data-answer-pending] #pending-answer{order:-2;margin-top:10px}
+ body[data-answer-pending] #pending-answer{order:-2}
  body[data-answer-pending] #chapter-navigation{order:-1}
  body[data-answer-pending] .board-card>.board-shell{max-width:min(100%,max(210px,calc(100svh - var(--tools-height,100px) - 285px)))}
  body[data-answer-pending] #pending-answer .answer-option{min-height:44px}
@@ -783,7 +786,6 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
 .local-analysis-pv .white{background:#fff;color:#253b34;border:1px solid #cad5c6}
 .local-analysis button:focus-visible,.local-analysis summary:focus-visible{outline:3px solid var(--gold,#b7853c);outline-offset:3px}
 @media(max-width:480px){.local-analysis{padding:10px}.local-analysis-actions .secondary{flex:1 1 130px}.local-analysis-candidates>li{padding:10px}}
-#practice-room{margin:0 0 10px}
 .drill-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .drill-actions button,#drill-sync button{min-height:44px;padding:8px 13px;font-size:14px;line-height:1.4;border-radius:10px}
 #practice-room button{flex:1;color:#28594c;background:#f2f6ee;border:1px solid #ccdbbf;font-weight:650}
