@@ -1,0 +1,50 @@
+# Go Coach · 一手一懂
+
+**[Practice at go.huashan.app](https://go.huashan.app/)** · [Try 35 puzzles without signing in](https://geekhuashan.github.io/go-coach/) · [中文介绍](README.md) · [Credits](docs/CREDITS.md)
+
+**Learn Go, one move at a time.** Tap a stone to see its liberties, play a move, then see how White responds. Go Coach grew out of learning Go together at home. The interface and lessons are in Chinese. This guide walks you through your first puzzle in English.
+
+## White saved the stones on the left. Where would you play?
+
+Open the [demo](https://geekhuashan.github.io/go-coach/), choose **4 双打吃** (double atari), and play Black at **D9** in the first puzzle. White replies at **B9**. Look at the white stone on **E9**. How many empty points touch it horizontally or vertically?
+
+[![Double atari after White plays B9. Black to move on a 9×9 board.](docs/double-atari.png)](https://geekhuashan.github.io/go-coach/)
+
+<details>
+<summary>Show the next move and why it works</summary>
+
+Play **F9** to capture E9. The top edge cuts off one direction, and Black already occupies D9 and E8. F9 is the last liberty.
+
+The trick was the first move. D9 took a liberty shared by two white stones, leaving each with just one. White could only save one side. That is a double atari.
+
+</details>
+
+Use **提示下一步** for a hint about the current position, **重练** to reset the puzzle, and **下一题** to move on.
+
+## Choose a way to practice
+
+- **[Browser demo](https://geekhuashan.github.io/go-coach/)** · Seven sets of five original puzzles cover liberties, captures, connections, cuts, double atari and ladders. White follows prepared variations. Progress stays in this browser, separate from your account.
+- **[Web app](https://go.huashan.app/)** · Choose **注册** to create an account or **登录** to sign in. Puzzle progress, mistakes and milestones sync across devices. Each player has a separate account.
+- **On-device play** · Open **自由摆棋** (practice board), pick 9×9 or 19×19 and choose a color. Start with **轻量陪练** for a reply tuned to your device, choose **真人风格** for one of six HumanSL playing styles, or tap **本机深度分析** to compare up to three candidate moves.
+
+The browser and [iOS, iPadOS and Android clients](mobile/) run these searches on your device. If the engine fails, play pauses without falling back to a cloud engine. The practice board and its analysis stay in the current session. Sign-in, progress sync and model downloads need a connection. Allow about 12 MB for the lightweight engine and model, plus about 98 MB if you choose HumanSL. See [device requirements and measurements](docs/LOCAL_KATAGO.md).
+
+## Share an offline copy
+
+With Node.js 22 or later, run these commands from the repository root.
+
+```sh
+npm ci
+npm run test:beginner
+npm run build:beginner
+```
+
+Open `.local/beginner/一手一懂.html` in a browser or share that single file. It contains all 35 puzzles, works offline and needs no AI downloads. With Python 3 installed, `npm run dev:beginner` also serves a [local preview](http://127.0.0.1:8770/).
+
+For the separate local application, use Python 3.10 or later, run `python3 start.py` and open [the local board](http://127.0.0.1:8769/?v=3). See the [account service deployment guide](docs/CLOUD.md) for hosted setups.
+
+## Contribute and reuse
+
+[Report a confusing move](https://github.com/geekhuashan/go-coach/issues/new) with the set, puzzle number and sequence you tried. Please leave out account details and private records.
+
+Original software and its documentation use the [MIT license](LICENSE). The full application also includes 417 playable Go Game Guru problems under [CC BY-NC-SA 4.0](docs/THIRD_PARTY_DATA.md). Exclude that material and its derivatives from commercial builds unless separately authorized. Engines, networks and videos have separate terms. See [credits and upstream licenses](docs/CREDITS.md).
