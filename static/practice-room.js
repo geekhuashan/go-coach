@@ -106,7 +106,7 @@ globalThis.PracticeRoom = (() => {
   }
 
   function draw(board, {marks = [],move,index,pick} = {}) {
-    $('drill-board').hidden = false;
+    $('drill-board').removeAttribute('hidden');
     renderBoard({root:$('drill-board'),view:{size:board.length,board,marks},move,index,pick});
   }
 
@@ -171,7 +171,7 @@ globalThis.PracticeRoom = (() => {
     reviewing = true;
     $('drill-title').textContent = '错手重练';
     if (!card) {
-      $('drill-board').hidden = true;
+      $('drill-board').setAttribute('hidden','');
       $('drill-prompt').textContent = '从自己下过的棋里练习';
       $('drill-feedback').textContent = '在自由摆棋或本机练习局里，如果错过了可直接提子的机会，小棋老师会把落子前的局面放在这里。';
       button($('drill-controls'),'刷新收藏',() => sync());
