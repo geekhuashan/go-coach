@@ -581,6 +581,10 @@ body[data-board-mode="free"][data-play-mode="free"] #view-board .score-map-note{
 #private-app #menu-drawer .page-nav button{display:flex;align-items:center;gap:14px;padding:14px 16px;font-size:15px;font-weight:650;text-align:left}
 #private-app #menu-drawer .page-nav button::after{content:"›";margin-left:auto;line-height:1;font-size:22px}
 #private-app #menu-drawer .page-nav svg{width:22px;height:22px}
+#android-update-help{margin-top:12px;padding:14px;background:#f3f8e9;border:1px solid #c6d6bb;border-radius:14px;line-height:1.6}
+#android-update-help p{font-size:14px;margin:8px 0}
+#android-update-help input,#android-update-help button{width:100%;min-height:44px;font-size:14px}
+#android-update-help button{margin-top:8px}
 #private-app:has(#view-board[hidden]) #open-growth{display:none}
 #private-app .play-tools .go-back{width:44px;font-size:29px;font-weight:500;background:#f5efe4;color:#634d33}
 #private-app .play-tools .go-page-label{font-size:20px;letter-spacing:1px}

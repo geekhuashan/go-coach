@@ -11,6 +11,13 @@
 
 On Android 7.0+ (ARM64), open the APK to install or update a build signed with the same key. On iPhone or iPad, open [Go Coach](https://go.huashan.app/) in Safari and choose **Share → Add to Home Screen**. Native iOS builds require signing in Xcode. Sign in with the same Go Coach account to sync practice progress across devices.
 
+### Android 更新 · Updates
+
+- **1.0.0 首次升级**　重新进入棋盘，点「菜单 → 检查更新 → 复制下载地址」，用手机浏览器打开 [go.huashan.app/android](https://go.huashan.app/android)。下载后点开 APK，选择「更新」。不要卸载旧版。
+- **1.0.1 及以上**　在「账号 → 检查更新」或棋盘「菜单 → 检查更新」查看结果。未登录时也可从登录页底部检查。发现新版后点「下载更新」，在浏览器中下载并确认安装。在线棋盘的样式和题目更新只需重新进入棋盘。
+
+For the first upgrade from 1.0.0, open the [Android download](https://go.huashan.app/android) in your browser. Starting with 1.0.1, choose **账号 → 检查更新** (Account → Check for updates) or **菜单 → 检查更新** on the board. Tap **下载更新** to download the APK, then open it and confirm the update.
+
 ## 本机陪练
 
 进入在线棋盘后可打开「征吃挑战」或「错手重练」。自由摆棋和本机练习对局提供逐手战术提示。收藏操作只同步选中的单个练习局面、执子、落点和复习进度，不上传整盘试摆。断网补传仅在当前页面内有效，离开棋盘前请确认同步完成。详见[练习方法](../README.md#从实战中练一手)。
@@ -44,8 +51,8 @@ npm run build:android
 npm run build:ios
 ```
 
-- Android：生成 arm64 签名 Release APK，默认输出 `.private/releases/go-coach-1.0.0-1-arm64.apk`；首次生成本 App 独有的持久化 `.private/android-keystore/`。口令通过环境变量传给工具，不打印到日志，不写进工程或 APK。
-  构建时重映射原生代码中的用户目录，验签和包内容检查通过后才复制产物。发布新版时沿用原签名，在 GitHub Releases 中将安装包命名为 `go-coach-arm64.apk`，同步更新校验值，保持首页下载链接有效。
+- Android：生成 arm64 签名 Release APK，默认输出 `.private/releases/go-coach-<version>-<versionCode>-arm64.apk`；首次生成本 App 独有的持久化 `.private/android-keystore/`。口令通过环境变量传给工具，不打印到日志，不写进工程或 APK。
+  发布前更新 `app.json` 的 `expo.android.version` 并递增 `versionCode`。构建脚本同步原生版本，重映射用户目录并检查 APK 版本、签名及包内容。沿用原签名，将 `go-coach-arm64.apk` 和校验值发布到 GitHub Releases 并标为 Latest。先验证下载，再部署同一提交的 Worker。`/api/android-release` 只返回这两个版本字段，`/android` 固定跳转至最新安装包。
 - iOS：生成含内置 `main.jsbundle` 的通用 iPhone/iPad Release `.app`，位于 `.private/ios-device/Build/Products/Release-iphoneos/`。当前命令明确禁用签名，不读取 Apple ID、证书或描述文件，不安装设备。该产物完成编译，但签名分发需后续单独操作。
 - 可选模拟器 Release 编译：`npm run build:ios -- --simulator`，输出 `.private/ios-simulator/`，同样不安装。
 - 构建前由 Expo prebuild 和 config plugin 生成 `ios/`、`android/`，不提交生成工程。iOS UTF-8 补丁兼容中文路径及本机 Ruby / CocoaPods；Android Release 必须使用独立签名配置，不回退到调试证书。

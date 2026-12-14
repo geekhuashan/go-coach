@@ -3,6 +3,7 @@ import {lessonState} from './game.mjs';
 import {foundationLessons} from './foundation.mjs';
 import worker from './worker.mjs';
 import courses from '../static/teaching-videos.json' with {type:'json'};
+import mobile from '../mobile/app.json' with {type:'json'};
 import {videoResponse} from './video.mjs';
 
 const encoder = new TextEncoder();
@@ -217,6 +218,12 @@ async function route(request, env) {
   const path = url.pathname;
   const get = request.method === 'GET';
   const post = request.method === 'POST';
+  if ((get || request.method === 'HEAD') && path === '/android') {
+    return new Response(null, {status:302,headers:{
+      Location:'https://github.com/geekhuashan/go-coach/releases/latest/download/go-coach-arm64.apk',
+      'Cache-Control':'no-store','Referrer-Policy':'no-referrer'
+    }});
+  }
   if ((get || request.method === 'HEAD') && assets.test(path)) {
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
@@ -228,6 +235,10 @@ async function route(request, env) {
   if (request.headers.has('Origin') && request.headers.get('Origin') !== url.origin) return forbidden();
   if (post && request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin') return forbidden();
   if (get && path === '/api/health') return reply({ok: true, accounts: true});
+  if (get && path === '/api/android-release') {
+    const {version,versionCode} = mobile.expo.android;
+    return reply({version,versionCode});
+  }
   const account = await identify(request, env);
   const expected = request.headers.get('X-Go-Profile');
   if (expected && account?.profile_id !== expected) return unauthorized();

@@ -52,6 +52,16 @@ function setup(context) {
 }
 
 const mobile = {'X-Go-Client': 'mobile'};
+test('Android release metadata and fixed download redirect work without an account',async()=>{
+  const {version,versionCode}=JSON.parse(readFileSync(new URL('../../mobile/app.json',import.meta.url),'utf8')).expo.android;
+  const metadata=await accounts.fetch(new Request('https://go.example/api/android-release'),{});
+  assert.deepEqual(await metadata.json(),{version,versionCode});
+  assert.match(metadata.headers.get('Cache-Control'),/no-store/);
+  const download=await accounts.fetch(new Request('https://go.example/android?url=https://invalid.example'),{});
+  assert.equal(download.status,302);
+  assert.equal(download.headers.get('Location'),'https://github.com/geekhuashan/go-coach/releases/latest/download/go-coach-arm64.apk');
+  assert.equal(download.headers.get('Set-Cookie'),null);
+});
 const web = response => ({Cookie: response.headers.get('Set-Cookie').split(';')[0]});
 const bearer = response => ({Authorization: `Bearer ${response.body.token}`});
 

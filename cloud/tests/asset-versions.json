@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261214-drills-1",
-  "sha256": "aa0f2a6b96883b3d50fde2ba4a451d5d969bd7c326d0c29bf899fd11db40c2d6"
+  "v": "20261214-update-1",
+  "sha256": "7f3bd6daea18b977aa30162d3bbc593d5738188e65aebac40c04d4b884108d61"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -40,7 +40,7 @@
   "sha256": "69c3792cde50008072bf48229eebc869ef9e1bc26651e2f2c6fba15cf0e901de"
  },
  "/style.css": {
-  "v": "20261214-spacing-1",
-  "sha256": "17f18dcaf95abe6e826a2681f527570d5b9cb683edd45f678b1a57ba95741710"
+  "v": "20261214-update-1",
+  "sha256": "99a643004c0bb5c7a2bb803f74136d17dda1cda8b86add10322f97664993bd4c"
  }
 }

@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261214-spacing-1">
+<link rel="stylesheet" href="/style.css?v=20261214-update-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261214-family-1"></script>
 <script defer src="/local-analysis.js?v=20261214-local-1"></script>
 <script defer src="/move-coach.js?v=20261214-drills-1"></script>
 <script defer src="/ladder-drill.js?v=20261214-drills-1"></script>
 <script defer src="/practice-room.js?v=20261214-drills-3"></script>
-<script defer src="/app.js?v=20261214-drills-1"></script></head>
+<script defer src="/app.js?v=20261214-update-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -49,7 +49,14 @@
    <button id="nav-library" data-open-view="library" aria-controls="view-library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 15M3 16h7"/></svg>题库</button>
    <button id="nav-records" data-open-view="records" aria-controls="view-records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/></svg>学习记录</button>
    <button id="nav-settings" data-open-view="settings" aria-controls="view-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3m5 0h8M4 16h8m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="14.5" cy="16" r="2.5"/></svg>设置</button>
+   <button id="check-android-update" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>检查更新</button>
   </nav>
+  <section id="android-update-help" hidden aria-live="polite">
+   <strong id="android-update-status"></strong>
+   <p>复制下方地址，在手机浏览器打开。下载后点开 APK，选择「更新」，无需卸载。</p>
+   <input id="android-update-link" aria-label="安卓下载地址" readonly value="https://go.huashan.app/android">
+   <button id="copy-android-link" type="button" class="secondary">复制下载地址</button>
+  </section>
 
 </dialog><dialog id="coach-drawer" class="app-drawer" aria-labelledby="coach-title"><div class="drawer-heading"><h2 id="coach-title">这一手的讲解</h2><button class="secondary" data-close-dialog="coach-drawer" autofocus>关闭</button></div>   <aside class="sidebar">
     <section class="coach-card" id="coach-card"><div id="coach-intro"><span class="eyebrow" id="coach-eyebrow">这一题 · 落子后核对答案</span><h2 id="prompt-title">先从气开始</h2><p id="prompt">正在载入练习……</p></div><div id="assessment" class="assessment" role="status" aria-live="polite" hidden><strong id="assessment-summary"></strong><p id="assessment-explanation"></p><div id="move-review-detail" class="move-review-detail" hidden><p id="move-review-source"></p><p id="move-review-line"></p><p id="move-review-note"></p></div><div class="assessment-actions"><button id="review-move" class="secondary" hidden>重新复核</button></div></div><div id="message" class="coach-message" role="status" hidden></div><button id="hint" class="hint-button">给我一个小提示 <span>↗</span></button></section>

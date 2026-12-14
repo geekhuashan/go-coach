@@ -1,11 +1,13 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {ActivityIndicator,AppState,BackHandler,KeyboardAvoidingView,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,BackHandler,KeyboardAvoidingView,Linking,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
 import {WebView} from 'react-native-webview';
 import {allowedNavigation,boardHttpFailure,boardSource,logoutMessage,validateCredentials} from './src/account';
 import type {SessionState} from './src/session';
 import {controller,registerBoard} from './src/native-session';
+import {androidDownload,checkAndroidRelease,releases,updateMessage} from './src/android-update';
+import {expo} from './app.json';
 
 type Page='home'|'account'|'board';
 const palette={ink:'#203831',green:'#195743',paper:'#f7f6ef',card:'#fffef8',line:'#d8dccc',muted:'#566962',danger:'#963e25'};
@@ -14,6 +16,42 @@ function Action({title,onPress,secondary=false,disabled=false,testID}:{title:str
   return <Pressable accessibilityRole="button" accessibilityLabel={title} testID={testID} disabled={disabled} onPress={onPress}
     style={({pressed})=>[styles.action,secondary&&styles.secondary,(disabled||pressed)&&styles.dim]}>
     <Text style={[styles.actionText,secondary&&styles.secondaryText]}>{title}</Text>
+  </Pressable>;
+}
+
+function openRelease(url:string){
+  void Linking.openURL(url).catch(()=>Alert.alert('无法打开浏览器','请在浏览器中打开 go.huashan.app/android 下载最新版。'));
+}
+
+function useAndroidUpdate(){
+  const [checking,setChecking]=useState(false);
+  async function check(){
+    if(checking||Platform.OS!=='android')return;
+    setChecking(true);
+    try{
+      const release=await checkAndroidRelease(expo.android.versionCode);
+      if(release.available){
+        Alert.alert(`发现新版本 ${release.version}`,`当前版本 ${expo.android.version}。下载后打开 APK，选择「更新」即可保留原应用和数据。`,[
+          {text:'稍后',style:'cancel'},{text:'下载更新',onPress:()=>openRelease(androidDownload)}
+        ]);
+      }else{
+        Alert.alert('已是最新版本',`一手一懂 ${expo.android.version}。棋盘内容会在重新进入时更新。`);
+      }
+    }catch{
+      Alert.alert('暂时无法检查更新','请检查网络后重试，或到 GitHub 查看最新版本。',[
+        {text:'取消',style:'cancel'},{text:'查看发布页',onPress:()=>openRelease(releases)}
+      ]);
+    }finally{setChecking(false);}
+  }
+  return {checking,check};
+}
+
+function UpdateOption(){
+  const {checking,check}=useAndroidUpdate();
+  return <Pressable testID="check-update" accessibilityRole="button" accessibilityLabel="检查更新" disabled={checking}
+    onPress={()=>void check()} style={({pressed})=>[styles.updateOption,pressed&&styles.dim]}>
+    <Text style={styles.headerLink}>{checking?'正在检查…':'检查更新'}</Text>
+    <Text style={styles.footnote}>当前版本 {expo.android.version}　›</Text>
   </Pressable>;
 }
 
@@ -77,6 +115,7 @@ function Login({state}:{state:SessionState}){
         <Message text={state.notice} good/>
         <Action title={state.busy?'正在连接…':mode==='login'?'登录并继续':'注册并开始学习'} disabled={state.busy} onPress={()=>void submit()} testID="authenticate"/>
         <Text style={styles.footnote}>账号仅用于一手一懂。密码不会保存在 App 中。</Text>
+        {Platform.OS==='android'&&<UpdateOption/>}
       </View>
     </ScrollView>
   </KeyboardAvoidingView>;
@@ -99,6 +138,7 @@ function Account({state}:{state:SessionState}){
       <Text style={styles.kicker}>账号中心</Text>
       <Text style={styles.heading}>{state.session?.username}</Text>
       <Text style={styles.body}>学习记录归属于当前账号，退出后会清除本机登录状态。</Text>
+      {Platform.OS==='android'&&<UpdateOption/>}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>修改密码</Text>
         <Text style={styles.body}>修改成功后本机继续登录，其他设备需要重新登录。</Text>
@@ -116,12 +156,13 @@ function Account({state}:{state:SessionState}){
         <Action title={state.busy?'正在修改…':'更新密码'} disabled={state.busy} onPress={()=>void change()}/>
       </View>
       <Action title="退出账号" secondary onPress={()=>void controller.logout()} testID="logout"/>
-      <Text style={styles.footnote}>一手一懂 · 1.0.0（1）</Text>
+      {Platform.OS==='ios'&&<Text style={styles.footnote}>一手一懂 · {expo.version}（{expo.ios.buildNumber}）</Text>}
     </ScrollView>
   </KeyboardAvoidingView>;
 }
 
 function Board({token}:{token:string}){
+  const {checking,check}=useAndroidUpdate();
   const [loading,setLoading]=useState(true);
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
@@ -134,6 +175,7 @@ function Board({token}:{token:string}){
   },[]);
   return <View style={styles.fill}>
     <WebView<object> key={attempt} ref={webview} source={source} style={styles.fill}
+      applicationNameForUserAgent={Platform.OS==='android'?`GoCoachAndroid/${expo.android.version}`:undefined}
       incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} cacheEnabled={false}
       originWhitelist={['*']} onShouldStartLoadWithRequest={allowedNavigation}
       javaScriptCanOpenWindowsAutomatically={false} setSupportMultipleWindows onOpenWindow={()=>{}}
@@ -141,7 +183,10 @@ function Board({token}:{token:string}){
       allowFileAccess={false} allowingReadAccessToURL={undefined} mixedContentMode="never"
       allowsBackForwardNavigationGestures={false} allowsLinkPreview={false}
       geolocationEnabled={false} mediaPlaybackRequiresUserAction
-      onMessage={event=>{if(logoutMessage(event.nativeEvent.data,event.nativeEvent.url))void controller.logout();}}
+      onMessage={({nativeEvent:{data,url}})=>{
+        if(logoutMessage(data,url))void controller.logout();
+        else if(updateMessage(data,url))void check();
+      }}
       onLoadStart={()=>setLoading(true)}
       onLoadEnd={()=>setLoading(false)}
       onError={()=>{setFailed(true);setLoading(false);}}
@@ -153,7 +198,7 @@ function Board({token}:{token:string}){
       onContentProcessDidTerminate={()=>{setFailed(true);setLoading(false);}}
       onRenderProcessGone={()=>{setFailed(true);setLoading(false);}}
     />
-    {loading&&!failed&&<View pointerEvents="none" style={styles.loading}><ActivityIndicator color={palette.green}/><Text style={styles.body}>正在打开棋盘…</Text></View>}
+    {(loading||checking)&&!failed&&<View pointerEvents="none" style={styles.loading}><ActivityIndicator color={palette.green}/><Text style={styles.body}>{checking?'正在检查更新…':'正在打开棋盘…'}</Text></View>}
     {failed&&<View style={styles.loading}>
       <Text style={styles.cardTitle}>棋盘连接未成功</Text>
       <Text style={styles.body}>请检查网络后重试，学习记录仍以账号中的进度为准。</Text>
@@ -251,6 +296,7 @@ const styles=StyleSheet.create({
   header:{minHeight:62,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:20,borderBottomWidth:1,borderBottomColor:palette.line},
   headerButton:{minHeight:44,justifyContent:'center',paddingHorizontal:4},
   headerLink:{fontSize:16,color:palette.green,fontWeight:'600'},
+  updateOption:{minHeight:54,flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8,paddingHorizontal:16,paddingVertical:10,backgroundColor:palette.card,borderColor:palette.line,borderWidth:1,borderRadius:14},
   card:{borderRadius:18,borderWidth:1,borderColor:palette.line,backgroundColor:palette.card,padding:20,gap:14},
   cardTitle:{fontSize:20,fontWeight:'600',color:palette.ink},
   stats:{flexDirection:'row',alignItems:'baseline',gap:10},

@@ -15,6 +15,41 @@ document.querySelectorAll('[data-open-view]').forEach(button=>button.addEventLis
 function closeDrawers(){stopTeachingPlayback();[...document.querySelectorAll('.app-drawer[open]')].reverse().forEach(dialog=>dialog.close());}
 function openDrawer(id){closeDrawers();$(id).showModal();document.body.classList.add('drawer-open');}
 $('open-menu').onclick=()=>openDrawer('menu-drawer');
+if(document.body.hasAttribute('data-native-toolbar')&&/Android/i.test(globalThis.navigator?.userAgent||'')){
+ const update=$('check-android-update'),help=$('android-update-help'),copy=$('copy-android-link');
+ update.hidden=false;
+ update.onclick=async()=>{
+  if(/GoCoachAndroid\//.test(navigator.userAgent)&&globalThis.ReactNativeWebView?.postMessage){
+   globalThis.ReactNativeWebView.postMessage('check-android-update');
+   return;
+  }
+  const status=$('android-update-status');
+  update.disabled=true;
+  help.hidden=false;
+  copy.textContent='复制下载地址';
+  status.textContent='正在检查更新…';
+  help.scrollIntoView({block:'nearest'});
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const response=await fetch('/api/android-release',{credentials:'omit',signal:controller.signal});
+   if(!response.ok)throw new Error();
+   const {version}=await response.json();
+   if(!/^\d+\.\d+\.\d+$/.test(version))throw new Error();
+   status.textContent=`安卓最新版本 ${version}`;
+  }catch{
+   status.textContent='暂时无法查询版本，可在浏览器下载最新版。';
+  }finally{clearTimeout(timer);update.disabled=false;}
+ };
+ copy.onclick=async()=>{
+  const link=$('android-update-link');
+  try{
+   await navigator.clipboard.writeText(link.value);
+   copy.textContent='已复制，请在浏览器中打开';
+  }catch{
+   link.focus();link.select();copy.textContent='请长按上方地址复制';
+  }
+ };
+}
 $('open-coach').onclick=()=>{if($('open-coach').dataset.aiReady==='true'||llmSettings.enabled)$('explain-panel').open=true;else if(state?.mode==='lesson'&&state.lesson_attempted)$('lesson-videos').open=true;openDrawer('coach-drawer');};
 document.querySelectorAll('[data-close-dialog]').forEach(button=>button.onclick=()=>{if(button.dataset.closeDialog==='video-player-dialog')stopTeachingPlayback();$(button.dataset.closeDialog).close();});
 document.querySelectorAll('.app-drawer').forEach(dialog=>{
