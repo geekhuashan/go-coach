@@ -1,5 +1,5 @@
 // Public app shell only. Authenticated responses and API requests, including /api/videos/ media, never enter Cache Storage.
-const CACHE='go-coach-public-v61-order';
+const CACHE='go-coach-public-v62-drills-menu';
 const PUBLIC=['/','/index.html','/app.js','/local-katago.js','/local-analysis.js','/move-coach.js','/move-tactics.js','/visual-teacher.js','/teacher-voice.js','/personal-teacher.js','/ladder-drill.js','/practice-room.js','/match-patterns.js','/pattern-worker.js','/style.css','/growth.js','/growth.css','/favicon.svg','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(PUBLIC.map(url=>new Request(url,{credentials:'omit'})))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('go-coach-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});

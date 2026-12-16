@@ -66,7 +66,7 @@ globalThis.PracticeRoom = (() => {
     if (result.retry) {
       box.hidden = false;
       box.querySelector('strong').textContent = `第 ${index+1} 手 · ${result.title}`;
-      box.querySelector('p').textContent = '刚才还有机会直接提子。点「错手重练」，回到落子前找一找。';
+      box.querySelector('p').textContent = '刚才有机会直接提子。打开「菜单」里的「专项练习」，选「错手重练」再找一找。';
       const card = {position:before.flat().join(''),color:move.color,
         played:move.y*size+move.x,answer:result.better.y*size+result.better.x};
       recent = [card,...recent.filter(item => !same(item, card))].slice(0,12);
@@ -81,27 +81,34 @@ globalThis.PracticeRoom = (() => {
     const localMatch = !sandbox && state.mode === 'free' && state.match?.local_first && state.match.mode === 'human_ai';
     const show = sandbox?.free || localMatch || (!sandbox && state.mode === 'lesson' && !state.demo_active);
     $('practice-room').hidden = !show;
+    if (!sandbox?.free && !localMatch) {
+      lastBoard = null;
+      $('move-advice').hidden = true;
+    }
     if (!show) return;
     size = sandbox?.board.length || state.size || 9;
     if (sandbox?.free) {
       observe(sandbox.board,sandbox.moves,sandbox.history,sandbox.autoColor ? 3-sandbox.autoColor : 0);
     } else if (localMatch) {
       observe(state.board,state.moves,state.history,state.match.human_color || (state.match.black?.type === 'ai' ? 2 : 1));
-    } else {
-      lastBoard = null;
-      $('move-advice').hidden = true;
     }
-    $('open-ladders').onclick = () => {
-      openDrawer('practice-dialog');
-      score = [0,0];
-      ladder(size);
-    };
-    $('open-retries').onclick = () => {
-      openDrawer('practice-dialog');
-      retry();
-      sync();
-    };
   }
+
+  function openPractice() {
+    if (activeView !== 'board') showView('board');
+    openDrawer('practice-dialog');
+  }
+
+  document.getElementById('open-ladders').onclick = () => {
+    openPractice();
+    score = [0,0];
+    ladder(size);
+  };
+  document.getElementById('open-retries').onclick = () => {
+    openPractice();
+    retry();
+    sync();
+  };
 
   function draw(board, {marks = [],move,index,pick} = {}) {
     $('drill-board').removeAttribute('hidden');

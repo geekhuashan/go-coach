@@ -290,6 +290,10 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 .board-controls .board-actions #next-result{order:-1}.board-controls .board-actions button:not(#next-result){white-space:nowrap;padding-left:4px;padding-right:4px;font-size:14px}
 .board-controls .board-actions #restart.primary{grid-column:1 / -1}.board-controls .board-actions #next-result.secondary{order:5;grid-column:auto}
 .board-controls .board-actions #ai-move.secondary{grid-column:auto}
+body[data-board-mode="lesson"] .board-actions:has(#undo:not([hidden])):has(#pass[hidden]){
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(60px,1fr));
+}
 
 /* Primary play choices remain visible above the shared board. */
 .play-launcher{max-width:920px;margin:0 auto 12px;padding:10px 14px;background:#fffefa}
@@ -871,7 +875,8 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
 @media(max-width:480px){.local-analysis{padding:10px}.local-analysis-actions .secondary{flex:1 1 130px}.local-analysis-candidates>li{padding:10px}}
 .drill-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .drill-actions button,#drill-sync button{min-height:44px;padding:8px 13px;font-size:14px;line-height:1.4;border-radius:10px}
-#practice-room button{flex:1;color:#28594c;background:#f2f6ee;border:1px solid #ccdbbf;font-weight:650}
+#practice-room-title{margin:0 0 10px;font-size:15px;color:var(--ink)}
+#practice-room button{flex:1 1 118px;color:#28594c;background:#f2f6ee;border:1px solid #ccdbbf;font-weight:650}
 #practice-room button:hover,#drill-options button[aria-pressed=true]{color:#fff;background:#28594c;opacity:1}
 #move-advice{margin-bottom:8px;border-left:3px solid #af8438;padding:4px 12px;color:#55401b;font-size:14px}
 #move-advice p{margin:4px 0 0;line-height:1.6}

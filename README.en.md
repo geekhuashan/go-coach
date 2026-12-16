@@ -37,9 +37,9 @@ In the signed-in app, **小棋老师** opens a separate board. Choose **讲简�
 
 **自由提问** checks simple liberty questions locally. For other questions, public accounts can enter a personal OpenRouter key and explicitly confirm the request. Your device sends the question, board and side to move directly to OpenRouter at your expense. The app clears the key after sending or closing the dialog and never falls back to the site's private model.
 
-After signing in, open **征吃挑战** (ladder challenge). Can Black catch the marked stone by chasing it across the board? Choose **能征吃** (yes) or **不能征吃** (no). Step through the moves or select **自动演示** to watch the line. Your device generates and checks each 9×9 or 19×19 position without a model download.
+After signing in, open **菜单 → 专项练习 → 征吃挑战** (ladder challenge). Can Black catch the marked stone by chasing it across the board? Choose **能征吃** (yes) or **不能征吃** (no). Step through the moves or select **自动演示** to watch the line. Your device generates and checks each 9×9 or 19×19 position without a model download.
 
-On the practice board, the coach describes liberties, captures, escapes and atari. When it finds a missed capture worth revisiting, open **错手重练** (retry a move). Find the marked group's last liberty without changing your game. These are local tactics, not a judgment about the best move on the whole board.
+On the practice board, the coach describes liberties, captures, escapes and atari. When it finds a missed capture worth revisiting, open **菜单 → 专项练习 → 错手重练** (retry a move). Find the marked group's last liberty without changing your game. These are local tactics, not a judgment about the best move on the whole board.
 
 The page keeps up to 12 temporary positions. Choose **收藏到账号** to sync a single board snapshot, the player color, the two moves and review progress across devices. You can save up to 40 cards. Correct first attempts schedule reviews after 1, 3 and then 7 days. A miss or an answer after a hint schedules a retry in 10 minutes. Keep the page open until pending changes sync.
 

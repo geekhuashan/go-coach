@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261216-order-1">
+<link rel="stylesheet" href="/style.css?v=20261216-drills-menu-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
@@ -10,7 +10,7 @@
 <script defer src="/move-tactics.js?v=20261216-tactics-1"></script>
 <script defer src="/visual-teacher.js?v=20261216-order-1"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
-<script defer src="/practice-room.js?v=20261216-tactics-1"></script>
+<script defer src="/practice-room.js?v=20261216-drills-menu-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
 <script defer src="/app.js?v=20261216-order-1"></script></head>
 <body>
@@ -60,6 +60,13 @@
    <p>复制下方地址，在手机浏览器打开。下载后点开 APK，选择「更新」，无需卸载。</p>
    <input id="android-update-link" aria-label="安卓下载地址" readonly value="https://go.huashan.app/android">
    <button id="copy-android-link" type="button" class="secondary">复制下载地址</button>
+  </section>
+  <section id="practice-room" hidden aria-labelledby="practice-room-title">
+   <h3 id="practice-room-title">专项练习</h3>
+   <div class="drill-actions">
+    <button type="button" id="open-ladders" aria-haspopup="dialog" aria-controls="practice-dialog">征吃挑战</button>
+    <button type="button" id="open-retries" aria-haspopup="dialog" aria-controls="practice-dialog">错手重练</button>
+   </div>
   </section>
 
 </dialog><dialog id="coach-drawer" class="app-drawer" aria-labelledby="coach-title"><div class="drawer-heading"><h2 id="coach-title">这一手的讲解</h2><button class="secondary" data-close-dialog="coach-drawer" autofocus>关闭</button></div>   <aside class="sidebar">
@@ -120,13 +127,7 @@
     <section id="growth-completion" class="go-growth-completion" aria-label="本题完成" role="status" aria-live="polite" hidden></section>
     <div id="inspection" class="inspection" aria-live="polite">点空位落子，点棋子数气。</div>
     <section id="match-score-panel" class="match-score-panel" aria-label="收官数子" hidden><strong id="score-heading" tabindex="-1">核对结果</strong><p id="score-help" class="quiet">盘上的棋子都按活棋算。还有死子没提走，可以继续下。</p><p id="match-score-detail" role="status"></p><div class="score-actions"><button id="retry-score" class="secondary" hidden>重试 AI 判断</button><button id="count-match-score" class="primary">数子看结果</button><button id="confirm-match-score" class="primary" hidden>确认结束</button><button id="confirm-scored-result" class="primary" hidden>确认并结束</button><button id="continue-match" class="secondary">继续下棋</button></div></section>
-    <section id="practice-room" hidden aria-label="本机专项练习">
-     <div id="move-advice" role="status" hidden><strong></strong><p></p></div>
-     <div class="drill-actions">
-      <button type="button" id="open-ladders" aria-haspopup="dialog">征吃挑战</button>
-      <button type="button" id="open-retries" aria-haspopup="dialog">错手重练</button>
-     </div>
-    </section>
+    <div id="move-advice" role="status" hidden><strong></strong><p></p></div>
     <div class="board-actions"><button id="open-coach" class="secondary" aria-haspopup="dialog" aria-controls="coach-drawer">讲解</button><button id="next-result" class="secondary" hidden>接着练</button><button id="undo" class="secondary">↶ 悔棋</button><button id="pass" class="secondary">停一手</button><button id="finish-game" class="primary" aria-controls="match-score-panel" hidden>下完了</button><button id="restart" class="secondary">重练</button><button id="ai-move" class="primary" hidden>请陪练下一手</button><button id="sandbox-start" class="secondary" title="黑白都由你来下，用来复盘，不记成绩">摆棋</button></div>
     <div id="sandbox-bar" class="sandbox-bar" role="group" aria-label="自己摆棋" hidden><p id="sandbox-turn" role="status" aria-live="polite"></p><p id="sandbox-help" class="quiet">默认手动摆棋；点“电脑一直下”后，你下黑棋、电脑会自动应白棋，随时可暂停。</p><div class="sandbox-actions"><button id="sandbox-ai-toggle" type="button" class="secondary sandbox-ai-toggle" aria-pressed="false">▶ 电脑一直下</button><button id="sandbox-undo" type="button" class="secondary">↶ 退一步</button><button id="sandbox-switch" type="button" class="secondary">换黑白</button><button id="sandbox-reset" type="button" class="secondary">回到题目开始</button><button id="sandbox-exit" type="button" class="primary">结束摆棋</button></div></div>
     <section id="local-analysis" class="local-analysis" aria-label="本机深度分析" hidden></section>
