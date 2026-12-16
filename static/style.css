@@ -804,7 +804,7 @@ body[data-board-toolbar] #private-app .play-tools #open-menu{order:4}
 html[data-native-game] body[data-board-toolbar] #private-app .play-tools{padding-right:10px}
 html[data-native-game]:has(body[data-board-toolbar]) .app-drawer>.drawer-heading,
 html[data-native-game]:has(body[data-board-toolbar]) #chapter-question-panel>.drawer-heading{padding-right:0}
-@media(min-width:740px){
+@media(min-width:600px){
  body[data-board-toolbar] #private-app:not(:has(#view-board[hidden])) .play-tools{
   display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:7px 10px
  }
@@ -824,7 +824,7 @@ html[data-native-game]:has(body[data-board-toolbar]) #chapter-question-panel>.dr
  body[data-board-toolbar] #private-app .play-tools #pick-question{padding-inline:10px;font-size:14px}
  body[data-board-toolbar] #private-app .play-tools #practice-mode{font-size:13px}
 }
-@media(min-width:740px) and (max-width:1050px){
+@media(min-width:600px) and (max-width:1050px){
  body[data-board-toolbar] #private-app .play-tools .play-context{display:none}
  body[data-board-toolbar] #private-app .play-tools #practice-controls{flex-basis:220px}
  body[data-board-toolbar] #private-app .play-tools #practice-progress{font-size:11px;min-width:0;text-wrap:balance;overflow-wrap:anywhere}
@@ -833,20 +833,33 @@ html[data-native-game]:has(body[data-board-toolbar]) #chapter-question-panel>.dr
  body[data-board-toolbar] #private-app .play-tools #open-growth span span{display:none}
  body[data-board-toolbar] #private-app .play-tools #open-menu{padding-inline:8px}
 }
-@media(min-width:740px) and (max-width:819px){
+@media(min-width:600px) and (max-width:859px){
  body[data-board-toolbar] #private-app:not(:has(#view-board[hidden])) .play-tools{column-gap:4px;padding-inline:6px}
  body[data-board-toolbar] #private-app .play-tools .primary-modes button{padding-inline:7px}
+}
+@media(min-width:600px) and (max-width:819px){
  body[data-board-toolbar] #private-app .play-tools :is(.primary-modes,#pick-question) svg{display:none}
 }
+@media(min-width:600px) and (max-width:739px){
+ body[data-board-toolbar] #private-app .play-tools #practice-controls{display:flex;flex-basis:190px;gap:4px}
+ body[data-board-toolbar] #private-app .play-tools #practice-mode{padding-inline:6px 23px;background-position:right 12px center,right 7px center}
+ body[data-board-toolbar] #private-app .play-tools #practice-progress{display:block;width:auto;padding:0;line-height:1.35}
+ body[data-board-toolbar] #private-app .play-tools #practice-progress[style*="--solved"]::after{margin-top:4px}
+ body[data-board-toolbar] #private-app .play-tools #open-growth svg{display:none}
+ body[data-board-toolbar] #private-app .play-tools #open-growth{min-width:44px}
+ body[data-board-toolbar] #private-app .play-tools :is(#native-board-home,#native-board-account,#pick-question,.primary-modes button){padding-inline:5px;font-size:13px}
+}
 @media(max-width:739px){
+ body[data-board-toolbar] #private-app .play-tools #open-menu{width:44px;padding:0}
+ body[data-board-toolbar] #private-app .play-tools #open-menu span{display:none}
+}
+@media(max-width:599px){
  body[data-board-toolbar] #private-app .play-tools{margin-block:8px;padding:4px 6px 6px}
  body[data-board-toolbar] #private-app .play-tools .play-launcher{margin-top:2px;padding-top:5px}
  body[data-board-toolbar] #private-app .play-tools .play-launcher[data-play-mode=free] .play-mode-row{width:auto;flex:1 1 auto}
  body[data-board-toolbar] #private-app .play-tools #free-play-controls:not(:has(#match-settings[open])){flex:0 1 auto}
  body[data-board-toolbar] #private-app .play-tools #open-growth{font-size:12px;gap:3px;padding:0 4px}
  body[data-board-toolbar] #private-app .play-tools #open-growth svg{width:18px;height:18px}
- body[data-board-toolbar] #private-app .play-tools #open-menu{width:44px;padding:0}
- body[data-board-toolbar] #private-app .play-tools #open-menu span{display:none}
  body[data-board-toolbar] #private-app .play-tools #current-learner{padding:4px;font-size:11px}
 }
 @media(max-width:359px){
@@ -859,7 +872,7 @@ html[data-native-game]:has(body[data-board-toolbar]) #chapter-question-panel>.dr
   --board-room:min(calc(100vw - 358px),max(240px,calc(100dvh - var(--tools-height,60px) - 54px)),1082px)
  }
 }
-@media(min-width:640px) and (max-width:899px) and (orientation:landscape){
+@media(min-width:600px) and (max-width:899px) and (orientation:landscape){
  body[data-board-toolbar] #private-app #view-board .workspace{max-width:none}
  body[data-board-toolbar] #private-app #view-board .board-card{
   --board-room:min(calc(100vw - 300px),max(140px,calc(100dvh - var(--tools-height,114px) - 42px)));
