@@ -1,5 +1,8 @@
 import {lessons,chapters,storageKey,libertyGuide,readProgress,startLesson,answer,turnText,nextHint,nextIndex} from './practice.mjs';
 import {coord,group} from '../cloud/rules.mjs';
+import '../static/move-coach.js';
+import '../static/ladder-drill.js';
+import '../static/move-tactics.js';
 
 const find=id=>document.getElementById(id);
 let stored=null;
@@ -8,6 +11,7 @@ try{stored=localStorage.getItem(storageKey);}catch{canSave=false;}
 const saved=readProgress(stored);
 const done=saved.done;
 let current,state,lesson;
+let moveNotes=[];
 
 function save(){
  try{
@@ -30,12 +34,13 @@ function note(text,good=false){
  find('feedback').className=good?'good':'';
 }
 
-function draw(marks=state.marks){
+function draw(marks=[...(moveNotes.at(-1)?.marks||[]),...state.marks]){
  const board=find('board');
  const active=document.activeElement?.dataset.coord;
  board.replaceChildren();
  state.board.forEach((row,vertical)=>row.forEach((stone,horizontal)=>{
-  const mark=marks?.find(item=>item.x===horizontal&&item.y===vertical)?.label||'';
+  const marker=marks?.find(item=>item.x===horizontal&&item.y===vertical);
+  const mark=marker?.label||'';
   const last=state.moves.at(-1);
   const spot=button(mark,()=>touch(horizontal,vertical),'point');
   if(!vertical)spot.classList.add('top');
@@ -46,6 +51,12 @@ function draw(marks=state.marks){
   else if(mark)spot.classList.add('mark');
   else if((Math.abs(horizontal-4)===2&&Math.abs(vertical-4)===2)||(vertical===4&&horizontal===4))spot.classList.add('star');
   if(!mark&&last?.x===horizontal&&last?.y===vertical)spot.classList.add('last');
+  if(mark==='△'&&stone){
+   spot.classList.add('circled');
+   if(marker.danger!==undefined)spot.classList.add(marker.danger?'danger':'saved');
+   spot.textContent='';
+  }
+  if(mark)spot.dataset.mark=mark;
   const name=coord(horizontal,vertical);
   spot.dataset.coord=name;
   spot.title=name;
@@ -53,6 +64,21 @@ function draw(marks=state.marks){
   board.append(spot);
  }));
  if(active)board.querySelector(`[data-coord="${active}"]`)?.focus({preventScroll:true});
+}
+
+function showMoveNotes(){
+ const list=find('move-notes');
+ list.hidden=!moveNotes.length;
+ list.replaceChildren(...moveNotes.map(({move,title,text})=>{
+  const item=document.createElement('li');
+  const heading=document.createElement('strong');
+  heading.textContent=`${move.color===1?'黑棋':'白棋'} ${coord(move.x,move.y)} · ${title}`;
+  const explanation=document.createElement('span');
+  explanation.textContent=text;
+  item.dataset.color=move.color;
+  item.append(heading,explanation);
+  return item;
+ }));
 }
 
 function controls(){
@@ -85,6 +111,8 @@ function openLesson(index,focus=true){
  current=index;
  lesson=lessons[index];
  state=startLesson(index);
+ moveNotes=[];
+ showMoveNotes();
  find('title').textContent=lesson.title;
  find('topic').textContent=`第 ${lesson.path.chapter_rank+1} 关　${lesson.path.chapter}　·　第 ${lesson.path.number} 题`;
  find('prompt').textContent=lesson.prompt;
@@ -121,6 +149,8 @@ function touch(horizontal,vertical){
 function submit(action){
  try{state=answer(state,action);}
  catch(error){note(error.message);return;}
+ moveNotes=MoveTactics.recent(state);
+ showMoveNotes();
  const result=state.assessment;
  if(result.correct)done.add(lesson.id);
  save();

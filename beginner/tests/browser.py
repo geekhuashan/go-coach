@@ -41,6 +41,7 @@ def run():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: requests.append(request.url))
         page.goto((OUTPUT / "一手一懂.html").as_uri())
+        assert page.locator("#move-notes").is_hidden()
         assert "空交叉点叫作「气」" in page.locator("#guide").inner_text()
         page.locator('#board [data-coord="E5"]').click()
         assert page.locator("#board .mark").count() == 4
@@ -54,18 +55,35 @@ def run():
 
         for case in CASES:
             assert page.locator("#title").inner_text() == case["title"]
+            assert page.locator("#move-notes").is_hidden()
             if case["sequence"]:
                 assert "你执黑" in page.locator("#turn").inner_text()
                 page.locator('#board [data-coord="J1"]').click()
                 assert "暂不判对错" in page.locator("#turn").inner_text()
                 assert page.locator("#reset").inner_text() == "重练"
+                assert page.locator("#move-notes li").count() == 1
                 page.locator("#reset").click()
+                assert page.locator("#move-notes").is_hidden()
             for step, action in enumerate(case["actions"]):
                 if case["sequence"]:
                     page.locator("#hint").click()
                     assert action["coord"] in page.locator("#feedback").inner_text()
                     assert page.locator(f'#board [data-coord="{action["coord"]}"]').inner_text() == "试"
                 click_action(page, action)
+                if action["type"] == "play":
+                    notes = page.locator("#move-notes li")
+                    assert notes.count() == (2 if case["sequence"] else 1)
+                    assert all(notes.nth(index).locator("strong").inner_text()
+                               and notes.nth(index).locator("span").inner_text()
+                               for index in range(notes.count()))
+                    if case["index"] == 15 and step == 0:
+                        assert "黑棋 D9 · 双" in notes.nth(0).inner_text()
+                        assert "白棋 B9" in notes.nth(1).inner_text()
+                        assert "F9" not in page.locator("#move-notes").inner_text()
+                    if case["index"] == 15 and step == 1:
+                        assert page.locator('#board [data-coord="E9"]').get_attribute("data-mark") == "×"
+                else:
+                    assert page.locator("#move-notes").is_hidden()
                 if case["sequence"] and step < len(case["actions"]) - 1:
                     assert "白棋已自动下在" in page.locator("#turn").inner_text()
                     assert f"第 {step + 2} 手黑棋" in page.locator("#turn").inner_text()
@@ -101,11 +119,21 @@ def run():
                 assert guide["y"] + guide["height"] <= board["y"], "气的解释必须在棋盘上方"
             mobile_page.get_by_role("button", name="4 双打吃", exact=True).tap()
             assert "你执黑" in mobile_page.locator("#turn").inner_text()
+            assert mobile_page.locator("#move-notes").is_hidden()
             mobile_page.locator("#hint").tap()
             assert "D9" in mobile_page.locator("#feedback").inner_text()
             mobile_page.locator('#board [data-coord="D9"]').tap()
+            assert mobile_page.locator("#move-notes li").count() == 2
+            assert "黑棋 D9 · 双" in mobile_page.locator("#move-notes").inner_text()
+            assert "白棋 B9" in mobile_page.locator("#move-notes").inner_text()
+            assert mobile_page.locator("#board .circled").count() > 0
+            assert mobile_page.locator('#board [data-mark="气"]').count() > 0
+            notes_text = mobile_page.locator("#move-notes").inner_text()
+            mobile_page.screenshot(path=str(OUTPUT / f"{name}-moves.png"), full_page=True)
+            assert_layout(mobile_page)
             mobile_page.locator("#hint").tap()
             assert "F9" in mobile_page.locator("#feedback").inner_text()
+            assert mobile_page.locator("#move-notes").inner_text() == notes_text
             mobile_page.screenshot(path=str(OUTPUT / f"{name}.png"), full_page=True)
             mobile_page.set_viewport_size({"width": height, "height": width})
             assert_layout(mobile_page)

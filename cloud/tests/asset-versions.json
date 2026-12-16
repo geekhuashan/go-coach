@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261216-voice-1",
-  "sha256": "b85bb7ba3137b32748a69829cee75d54985b219b5acf3142521e3d2ca772119e"
+  "v": "20261216-tactics-3",
+  "sha256": "9631aa5959822b62be7f49ce1aa5f3d4b0f964efc515546a039732edb4e7beb5"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -12,8 +12,8 @@
   "sha256": "6868ff68b8c3dd5eda355be2e538601498e1b99a1f1aed1b3522f535c298a29e"
  },
  "/ladder-drill.js": {
-  "v": "20261214-drills-1",
-  "sha256": "a538b55168313041fd2ab89b6ecc4cbbee25f00269cd93f2f03c41ed10852678"
+  "v": "20261216-tactics-1",
+  "sha256": "74016fce97a30f8b4c2af184b217085b4f3e6d8d08f7db59089aa57f8b6994a0"
  },
  "/local-analysis.js": {
   "v": "20261214-visual-1",
@@ -31,6 +31,10 @@
   "v": "20261214-visual-3",
   "sha256": "f6036b638320991f58625bbec498588df6450d53e329fb528170f33bb283b18a"
  },
+ "/move-tactics.js": {
+  "v": "20261216-tactics-1",
+  "sha256": "eb8f180e5e44522f4021d57c7ae0d046f861da905da2b346c29d09c586bc87d4"
+ },
  "/pattern-worker.js": {
   "v": "20260912-review",
   "sha256": "050d38c8d7e2cac9e62d602289cbc594f414f3db5d937bc48196ea8fa8627239"
@@ -40,19 +44,19 @@
   "sha256": "9346cf3804ef5ca9ef971e8f184172c35460e59a33a52915deb174eb2644ddfa"
  },
  "/practice-room.js": {
-  "v": "20261214-drills-3",
-  "sha256": "69c3792cde50008072bf48229eebc869ef9e1bc26651e2f2c6fba15cf0e901de"
+  "v": "20261216-tactics-1",
+  "sha256": "cdd56b6498c93fb6826daefa1bef70ae431b72447a7c9fbd9a3cee80446f8c5f"
  },
  "/style.css": {
-  "v": "20261216-voice-1",
-  "sha256": "2ed21d7ba64bcef151318d35d7a5323a2d2e953a3bf6ffb5b91a62dd6ee8bfd0"
+  "v": "20261216-tactics-1",
+  "sha256": "ae407e47bb481282ef022640be8c006941bf336edfbcf247553ffd7853cc08d6"
  },
  "/teacher-voice.js": {
   "v": "20261216-voice-1",
   "sha256": "05fe46579a0907baaeaedc527e865490cb635eb9aaf3b11f4014ceaf89326123"
  },
  "/visual-teacher.js": {
-  "v": "20261216-guide-2",
-  "sha256": "551b2826f42ce8038d13916f1f6dd4ed6636fda609ee251e3d5d25c9bad9ddd2"
+  "v": "20261216-tactics-1",
+  "sha256": "5c7cff227e125d42406d5660d6399cb5042ad11e5b3abe9b7745091821fd28ed"
  }
 }

@@ -348,6 +348,23 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 .teacher-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #board-teacher .teacher-actions button{font-weight:600;padding:6px 2px}
 #board-teacher .teacher-actions .lead{background:#265b49;color:white;border-color:#265b49}
+#move-lessons{display:grid;gap:6px;margin:3px 0 9px}
+#board-teacher #move-lessons button{
+ display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;
+ padding:8px 11px;text-align:left;line-height:1.45;white-space:normal;min-width:0;
+}
+#move-lessons button:hover,#move-lessons button:focus-visible{border-color:#43866c;background:#fff}
+.move-name{font-size:15px;font-weight:700;display:flex;align-items:center;gap:7px}
+.move-name::before{content:"";width:13px;height:13px;border-radius:50%;border:1px solid #151c19;background:#24312e;flex:none}
+.move-name.white::before{background:#fff;border-color:#78857e}
+.move-detail{grid-column:1/-1;color:#364b41}
+.move-replay{color:#2b6957;font-size:13px;font-weight:600}
+#board-teacher.moves-only :is(.teacher-actions,#teacher-help-note,#teacher-more,.teacher-links){display:none}
+#board-teacher.moves-only #move-lessons{margin-bottom:0}
+@media(max-width:420px){
+ #board-teacher:has(#move-lessons:not([hidden])){padding:6px 9px 9px}
+ #board-teacher #move-lessons button{padding:7px 9px}
+}
 #board-teacher .teacher-actions:has(#teacher-guide[hidden]):has(#teacher-retry[hidden]) #teacher-solution{grid-column:1/-1}
 #board-teacher .teacher-actions:has(#teacher-reply[hidden]) #teacher-back:not([hidden]){grid-column:1/-1}
 #teacher-solution::before{content:"▶";font-size:11px;margin-right:5px}

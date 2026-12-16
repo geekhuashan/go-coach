@@ -33,7 +33,7 @@ globalThis.VisualTeacher = (() => {
     }};
   }
 
-  function change(before, step) {
+  function change(before, step, tactic) {
     const {move,board} = step;
     if (!move || move.pass || ![1,2].includes(move.color) || before[move.y]?.[move.x]!==0 ||
         board[move.y]?.[move.x]!==move.color) return [step];
@@ -50,22 +50,27 @@ globalThis.VisualTeacher = (() => {
     const summary = removed.length ? `提走 ${removed.length} 子` : target ?
       `${colorName(target.color)} ${target.liberties.length} → ${focus.liberties.length} 口气` : count(focus);
     const marks = (step.marks||[]).filter(mark=>!removed.length||mark.label!=='气');
-    for (const mark of removed.length?[]:[...rings(focus),...breaths(focus)]) {
+    const highlights = tactic ? tactic.marks : [...rings(focus),...breaths(focus)];
+    for (const mark of removed.length?[]:highlights) {
       if (!marks.some(existing => same(existing,mark))) marks.push(mark);
     }
     return [
       {board:before,phase:'落子前',heading:target?count(target):'先看落点',marks:[
         {x:move.x,y:move.y,label:'↓'},...(target?[...rings(target),...breaths(target)]:[])],
         text:`${colorName(move.color)}要下在箭头处 ${coord(move,board.length)}。${target?'猜一猜，圈里的棋会怎样？':'看看它周围有几个空点。'}`},
-      {...step,phase:'落子后',heading:summary,marks:[...removed,...marks],
+      {...step,phase:'落子后',heading:tactic ? tactic.title+' · '+summary : summary,tactic:tactic?.title,marks:[...removed,...marks],
         text:removed.length?`最后一口气被堵住了，× 是刚提走的棋子。${step.text||''}`:step.text||'点一块棋，再数一遍它的气。'}
     ];
   }
 
   function illustrate(line) {
-    let before = line.initial_board;
+    let before = line.initial_board, previous;
+    const seen = new Set();
     const steps = line.steps.flatMap((step,index) => {
-      const frames = change(before,{...step,number:step.number||index+1});
+      const tactic = globalThis.MoveTactics?.describe(before,step.board,step.move,seen,previous);
+      const frames = change(before,{...step,number:step.number||index+1},tactic);
+      seen.add(boardKey(before));
+      previous = {board:before,move:step.move};
       before = step.board;
       return frames;
     });
@@ -85,8 +90,9 @@ globalThis.VisualTeacher = (() => {
       if (result.reason) return {...start,marks:[{...point,label:'×'}],heading:'这里不能下',
         text:result.reason==='suicide'?'这手没有气，也提不走对方。换个空点试试。':'会重复之前的棋形，先换个位置。'};
       const move = {...point,color};
-      const frame = change(board,{board:result.board,move})[1];
-      frame.text = `这手落在 ${coord(point,board.length)}，${colorName(color)}这块有 ${result.own.liberties.length} 口气。${result.captured.length?'× 标出被提走的位置。':''}点另一个空点，从原局重试。`;
+      const tactic = globalThis.MoveTactics?.describe(board,result.board,move,seen);
+      const frame = change(board,{board:result.board,move},tactic)[1];
+      frame.text = (tactic?.text || count(result.own)+'。')+'点另一个空点，从原局重试。';
       return frame;
     }
     return {start,tryAt};
@@ -111,7 +117,7 @@ globalThis.VisualTeacher = (() => {
     return {size:snapshot.board.length,initial_board:snapshot.board,steps,title:'小棋老师 · 本机 KataGo 变化'};
   }
 
-  function clue(board, move) {
+  function clue(board, move, tactic) {
     const friends = [], enemies = [];
     for (const point of neighbors(board, move)) {
       const color = board[point.y][point.x];
@@ -123,6 +129,14 @@ globalThis.VisualTeacher = (() => {
     }
     const urgent = groups => groups.find(group => group.liberties.length === 1);
     const capture = urgent(enemies), rescue = urgent(friends);
+    if (tactic?.startsWith('扑')) return {marks:enemies.flatMap(rings),
+      text:'找找对方围出的虎口。试着送进去一颗子，看它提完会空出哪里。'};
+    if (tactic==='门吃' || tactic==='征吃') {
+      const target = enemies.find(group=>group.liberties.length===2);
+      if (target) return {marks:rings(target),text:tactic==='门吃'?
+        '圈里的棋有两条路。堵哪一边，它往外跑也只有一口气？':
+        '从哪边打吃，能让它拐着弯往外跑？先找它的两口气。'};
+    }
     if (!capture && enemies.filter(group=>group.liberties.length===2).length >= 2) {
       const targets = enemies.filter(group=>group.liberties.length===2);
       return {marks:targets.flatMap(rings), text:'圈里的对手各有两口气。点哪儿能让它们同时只剩一口气？'};
@@ -136,41 +150,82 @@ globalThis.VisualTeacher = (() => {
     return {marks:[], text:'想想题目的目标，在棋盘上试下一手。'};
   }
 
+  function tacticReplay(notes, index, history, allowExample) {
+    const note = notes[index], {before,move,title} = note, size = before.length;
+    const prompt = clue(before,move,title);
+    const first = {board:before,phase:'落子前',heading:colorName(move.color)+'准备下在 '+coord(move,size),
+      text:prompt.marks.length?'先看圈里的棋。下在箭头处，数一数，气会怎么变？':'下在箭头处，这颗子有几口气？',
+      marks:[{...move,label:'↓'},...prompt.marks]};
+    const frame = (step,phase) => ({
+      move:step.move,board:step.board,marks:step.marks,tactic:step.title,
+      heading:step.title,text:phase==='后续举例'?'假如这样走，'+step.text:step.text,phase
+    });
+    const steps = [first,frame(note,'落子后')];
+    const replay = {title:'这一手 · '+title,initial_board:before,steps,size,visual:'why',tactics:true};
+    const reply = notes[index+1];
+    if (reply) steps.push(frame(reply,'实际应手'));
+    if (!allowExample || !note.line.length) return replay;
+
+    const seen = new Set(history.slice(0,note.number).map(item=>boardKey(item.board)));
+    let board = note.board, previous = {board:before,move};
+    const example = [];
+    for (const next of note.line) {
+      seen.add(boardKey(board));
+      const trial = play(board,next,next.color,seen);
+      if (!trial.board) return replay;
+      const tactic = MoveTactics.describe(board,trial.board,next,seen,previous,false);
+      if (!tactic) return replay;
+      example.push(frame({...tactic,board:trial.board,move:next},'后续举例'));
+      previous = {board,move:next};
+      board = trial.board;
+    }
+    if (!reply) steps.push(...example);
+    else if (same(reply.move,example[0].move) && reply.move.color === example[0].move.color) {
+      steps.push(...example.slice(1));
+    } else {
+      replay.label = '实战走法';
+      replay.examples = [{title:'换个应法',initial_board:note.board,steps:example}];
+    }
+    return replay;
+  }
+
   // Keep the authored line separate from hypothetical continuations and real play.
   function guide(source, state, follow) {
     const steps = [], player = state.initial_player || state.lesson.to_play || 1;
     const line = source.steps, moves = state.moves || [];
     const canFollow = !state.lesson.interaction && line.some(step => step.move?.color === player && !step.move.pass);
     const divergence = line.findIndex(({move}, i) => moves[i] && move && !move.pass && !same(move, moves[i]));
-    let before = source.initial_board, start = 1;
+    let before = source.initial_board, start = 1, previous;
+    const seen = new Set();
+    function explained(step, number) {
+      const tactic = globalThis.MoveTactics?.describe(before,step.board,step.move,seen,previous);
+      seen.add(boardKey(before));
+      previous = {board:before,move:step.move};
+      before = step.board;
+      if (!tactic) return {...step,number};
+      const keep = step.legend?.length || step.rule_text || step.example || /^(圈里的|先留着)|分开的眼/.test(step.text);
+      const marks = keep ? step.marks : tactic.marks;
+      const authored = state.lesson?.study_path?.role==='foundation' || state.lesson?.id?.startsWith('foundation-');
+      const text = (keep || authored) && step.text ? step.text : tactic.text;
+      return {...step,number,marks,text,tactic:tactic.title};
+    }
     line.forEach((step, index) => {
-      const move = step.move, number = index + 1;
+      const move = step.move, number = index + 1, startBoard = before;
+      const result = explained(step,number);
       if (canFollow && move?.color === player && !move.pass) {
-        const hint = clue(before, move);
+        const hint = clue(startBoard,move,result.tactic);
         if (index === divergence) {
           const point = coord(moves[index], source.size);
           hint.text = `你在第 ${number} 手下了 ${point}。看看参考走法。` + hint.text;
           hint.marks.unshift({...moves[index],label:'你'});
         }
         if (divergence < 0 && !state.lesson_attempted && index === moves.length) start = steps.length + 1;
-        steps.push({...hint,board:before,expected:move,number,heading:`轮到你下${colorName(player)}`});
+        steps.push({...hint,board:startBoard,expected:move,number,heading:`轮到你下${colorName(player)}`});
       }
-      const reply = line[index+1]?.board;
-      if (move && !move.pass && reply && reply[move.y][move.x] === 0) {
-        const own = block(step.board,move);
-        const threatened = neighbors(step.board,move).filter(point=>step.board[point.y][point.x]===3-move.color)
-          .map(point=>block(step.board,point)).filter(group=>group.liberties.length===1);
-        const target = threatened.length?'这手让旁边的对手只剩一口气。':'';
-        const text = own.liberties.length===1?
-          `${target}刚下的${colorName(move.color)}只剩一口气。看看对手提掉它后，哪里会空出来？`:step.text;
-        steps.push({...step,number,text,marks:[...threatened.flatMap(rings),...breaths(own)]});
-      } else {
-        steps.push({...step,number});
-      }
-      before = step.board;
+      steps.push(result);
     });
     for (const step of source.continuation || []) {
-      steps.push({...step,example:true,number:steps.at(-1).number+1});
+      steps.push(explained({...step,example:true},steps.at(-1).number+1));
     }
     return {title:follow && canFollow?'跟着老师下':'答案演示',size:source.size,initial_board:source.initial_board,
       label:'参考走法',examples:source.order_examples||[],
@@ -199,5 +254,5 @@ globalThis.VisualTeacher = (() => {
       visual:mode,title:`小棋老师 · ${titles[mode]}`,source:mode==='try'?source:null};
   }
 
-  return {inspect,counting,practice,replay,candidateLine,guide,lesson};
+  return {inspect,counting,practice,replay,candidateLine,guide,lesson,tacticReplay};
 })();

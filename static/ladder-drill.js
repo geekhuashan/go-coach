@@ -13,19 +13,19 @@
     const color = board[y][x], stones = new Map(), liberties = new Map(), pending = [[x, y]];
     if (!color) return {stones: [], liberties: []};
     while (pending.length) {
-      const point = pending.pop(), [currentX, currentY] = point, key = point.join(',');
+      const point = pending.pop(), [currentX, currentY] = point, key = currentY * board.length + currentX;
       if (stones.has(key)) continue;
       stones.set(key, point);
       for (const adjacent of neighbors(board, currentX, currentY)) {
-        const [nextX, nextY] = adjacent, value = board[nextY][nextX];
-        if (!value) liberties.set(adjacent.join(','), adjacent);
-        else if (value === color && !stones.has(adjacent.join(','))) pending.push(adjacent);
+        const [nextX, nextY] = adjacent, value = board[nextY][nextX], adjacentKey = nextY * board.length + nextX;
+        if (!value) liberties.set(adjacentKey, adjacent);
+        else if (value === color && !stones.has(adjacentKey)) pending.push(adjacent);
       }
     }
     return {stones: [...stones.values()], liberties: [...liberties.values()]};
   }
 
-  function play(board, x, y, color, history) {
+  function play(board, x, y, color, history, boardKey = signature) {
     if (board[y][x]) return null;
     const next = copy(board);
     next[y][x] = color;
@@ -36,7 +36,7 @@
         for (const [stoneX, stoneY] of enemy.stones) next[stoneY][stoneX] = 0;
       }
     }
-    if (!group(next, x, y).liberties.length || history.has(signature(next))) return null;
+    if (!group(next, x, y).liberties.length || history.has(boardKey(next))) return null;
     return next;
   }
 
@@ -100,6 +100,191 @@
     }
 
     return search(board, 1, 0);
+  }
+
+  // A bounded proof from an existing atari. Unknown branches never prove a catch.
+  function chase(board, target, seen) {
+    const now = () => globalThis.performance?.now() ?? Date.now();
+    const deadline = now() + 10;
+    const rules = globalThis.GoBoardRules;
+    const validBoard = rules?.validBoard || (position => Array.isArray(position) &&
+      [9, 19].includes(position.length) && Array.from(position).every(row =>
+        Array.isArray(row) && row.length === position.length &&
+        Array.from(row).every(value => value === 0 || value === 1 || value === 2)));
+    if (!validBoard(board) || !target || !Number.isInteger(target.x) || !Number.isInteger(target.y) ||
+        target.x < 0 || target.y < 0 || target.x >= board.length || target.y >= board.length ||
+        !board[target.y][target.x] || Object.prototype.toString.call(seen) !== '[object Set]') return null;
+
+    const boardKey = rules?.boardKey || (position => position.map(row => row.join('')).join('/'));
+    if (!seen.has(boardKey(board))) return null;
+    const history = new Set(seen), defender = board[target.y][target.x], attacker = 3 - defender;
+    const stride = board.length + 1, targetIndex = target.y * stride + target.x;
+    for (const previous of history) {
+      if (typeof previous !== 'string' || previous.length !== board.length * stride - 1) return null;
+    }
+    const inspect = rules?.block ? (position, x, y) => {
+      const chain = rules.block(position, {x, y});
+      return {
+        stones: chain.stones.map(point => [point.x, point.y]),
+        liberties: chain.liberties.map(point => [point.x, point.y]),
+      };
+    } : group;
+    const attempt = rules?.play
+      ? (position, x, y, color) => rules.play(position, {x, y}, color, history).board || null
+      : (position, x, y, color) => play(position, x, y, color, history, boardKey);
+    if (inspect(board, target.x, target.y).liberties.length !== 1) return null;
+
+    const checked = new Set();
+    for (let y = 0; y < board.length; y++) {
+      for (let x = 0; x < board.length; x++) {
+        if (!board[y][x] || checked.has(`${x},${y}`)) continue;
+        const chain = inspect(board, x, y);
+        if (!chain.liberties.length) return null;
+        for (const stone of chain.stones) checked.add(stone.join(','));
+      }
+    }
+
+    let visited = 0, aborted = false;
+    function capture(position, chain) {
+      const next = attempt(position, ...chain.liberties[0], attacker);
+      return next && next[target.y][target.x] !== defender;
+    }
+
+    function repetitionEscape(position, chain, candidates) {
+      const [captureX, captureY] = chain.liberties[0];
+      for (const previous of history) {
+        if (previous[targetIndex] !== '0' || previous[captureY * stride + captureX] !== String(attacker)) continue;
+        if (now() >= deadline) {
+          aborted = true;
+          return true;
+        }
+        let point = null, possible = true;
+        for (let y = 0; y < position.length && possible; y++) {
+          for (let x = 0; x < position.length; x++) {
+            if (previous[y * stride + x] !== String(defender) || position[y][x] === defender) continue;
+            if (point || position[y][x]) {
+              possible = false;
+              break;
+            }
+            point = [x, y];
+          }
+        }
+        if (!possible || !point || candidates.has(point.join(','))) continue;
+        const next = attempt(position, ...point, defender);
+        if (!next) continue;
+        const key = boardKey(next);
+        history.add(key);
+        const remaining = inspect(next, target.x, target.y);
+        const caught = remaining.liberties.length === 1 && capture(next, remaining);
+        history.delete(key);
+        if (!caught) return true;
+      }
+      return false;
+    }
+
+    // An array proves a capture, false proves an escape, null is unresolved.
+    function search(position, color, depth) {
+      if (++visited > 512 || depth >= board.length * 4 || now() >= deadline) {
+        aborted = true;
+        return null;
+      }
+      if (position[target.y][target.x] !== defender) return [];
+      const chain = inspect(position, target.x, target.y);
+      if (chain.liberties.length >= 3) return false;
+      const defending = color === defender;
+      if (defending && !capture(position, chain)) return null;
+      const candidates = new Map(chain.liberties.map(point => [point.join(','), point]));
+      if (defending) {
+        const adjacentChains = new Set();
+        for (const [stoneX, stoneY] of chain.stones) {
+          if (now() >= deadline) {
+            aborted = true;
+            return null;
+          }
+          for (const [x, y] of neighbors(position, stoneX, stoneY)) {
+            if (position[y][x] !== attacker || adjacentChains.has(`${x},${y}`)) continue;
+            const enemy = inspect(position, x, y);
+            for (const stone of enemy.stones) adjacentChains.add(stone.join(','));
+            if (enemy.liberties.length === 1) {
+              const point = enemy.liberties[0];
+              candidates.set(point.join(','), point);
+            }
+          }
+        }
+        // Filling another chain's second liberty can change which stones the
+        // capture removes, including whether it is forbidden by superko.
+        for (const [x, y] of neighbors(position, ...chain.liberties[0])) {
+          if (position[y][x] !== defender) continue;
+          const nearby = inspect(position, x, y);
+          if (nearby.liberties.length !== 2) continue;
+          for (const point of nearby.liberties) candidates.set(point.join(','), point);
+        }
+        // A distant reply cannot gain a liberty, but can make the capture
+        // repeat a historical board. Check such replies without scanning all moves.
+        if (repetitionEscape(position, chain, candidates)) return null;
+      }
+      let selected = null, unresolved = false;
+      for (const [x, y] of candidates.values()) {
+        if (now() >= deadline) {
+          aborted = true;
+          return null;
+        }
+        const next = attempt(position, x, y, color);
+        if (!next) continue;
+        const remaining = next[target.y][target.x] === defender
+          ? inspect(next, target.x, target.y) : {liberties: []};
+        if (!defending && remaining.liberties.length > 1) continue;
+        const key = boardKey(next);
+        history.add(key);
+        let child;
+        if (defending && remaining.liberties.length === 1) {
+          // A futile local reply need not be played in the demonstration.
+          child = capture(next, remaining) ? [] : null;
+        } else {
+          child = search(next, 3 - color, depth + 1);
+        }
+        history.delete(key);
+        if (aborted) return null;
+        if (child === null) {
+          unresolved = true;
+          continue;
+        }
+        if (defending && child === false) return false;
+        if (child === false || (defending && remaining.liberties.length === 1)) continue;
+        const moves = [{x, y, color}, ...child];
+        if (!defending) return moves;
+        if (!selected || moves.length > selected.length) selected = moves;
+      }
+      if (unresolved) return null;
+      return defending ? selected || [] : false;
+    }
+
+    const moves = search(board, defender, 0);
+    if (!moves || !moves.length || aborted || now() >= deadline) return null;
+
+    // Require successive extensions to turn. Straight chases and short captures
+    // can be forced too, but do not demonstrate a ladder.
+    let position = board, previous = null, direction = null, extensions = 0, turned = false;
+    for (const move of moves) {
+      if (move.color === defender) {
+        const chain = inspect(position, target.x, target.y);
+        const attached = chain.stones.filter(([x, y]) => Math.abs(x - move.x) + Math.abs(y - move.y) === 1);
+        if (attached.length === 1) {
+          const [x, y] = attached[0], nextDirection = [move.x - x, move.y - y];
+          if (previous && previous.x === x && previous.y === y && direction &&
+              direction[0] * nextDirection[0] + direction[1] * nextDirection[1] === 0) turned = true;
+          previous = move;
+          direction = nextDirection;
+          extensions++;
+        } else {
+          previous = direction = null;
+        }
+      }
+      position = attempt(position, move.x, move.y, move.color);
+      if (!position || now() >= deadline) return null;
+      history.add(boardKey(position));
+    }
+    return extensions >= 2 && turned && moves[moves.length - 1].color === attacker ? {moves} : null;
   }
 
   function transformPoint(size, symmetry, x, y) {
@@ -171,5 +356,5 @@
     };
   }
 
-  globalThis.LadderDrill = Object.freeze({generate});
+  globalThis.LadderDrill = Object.freeze({generate, chase});
 })();

@@ -44,6 +44,12 @@ article{display:grid;grid-template-columns:minmax(0,1.24fr) minmax(310px,1fr);ga
 .white:before{background:radial-gradient(circle at 34% 27%,white,#f7f7f4 53%,#c7c3ba 86%)}
 .point.mark:before{inset:13%;background:#fff3da;box-shadow:none}
 .last:after{content:"";position:absolute;inset:37%;border-radius:50%;border:2px solid #cb6b32}
+.circled:after{content:"";position:absolute;inset:16%;border-radius:50%;border:2px solid #ffdf80}
+.white.circled:after{border-color:#98451f}
+.point.circled.danger:after{border-color:#c42b23}
+.point.circled.saved:after{border-color:#26926e}
+.point[data-mark="气"]{color:#176544}.point[data-mark="气"]:before{background:#e0f0d7}
+.point[data-mark="×"]{color:#a3331c}
 @media(hover:hover){button:not(:disabled):hover{box-shadow:inset 0 0 0 2px #769586}.point:not(.stone):hover{border-radius:50%;background-color:#ffffff40}}
 .kicker{font-size:14px;letter-spacing:1px;color:#865126;font-weight:600}
 h1{font:700 clamp(25px,3vw,35px)/1.35 "Songti SC",serif;margin:10px 0}
@@ -57,6 +63,10 @@ p{margin:8px 0 14px}
 #options button{padding:6px}
 #feedback{border-left:3px solid #a7bcae;padding:5px 12px;margin:18px 0;color:#405e51;font-size:15px}
 #feedback.good{border-color:#208454;color:#145b3f;background:#edf3e9}
+#move-notes{list-style:none;padding:0;margin:12px 0;font-size:14px;color:#405e51}
+#move-notes li{border-left:3px solid #b6cbbd;padding:5px 10px;margin:7px 0}
+#move-notes strong,#move-notes span{display:block}
+#move-notes strong{color:#203831}
 .actions{flex-wrap:wrap;gap:7px}.actions button{flex:auto;padding:7px 10px}
 footer{margin-top:28px;border-top:1px solid #d8dccc;padding-top:16px;flex-wrap:wrap}
 @media(max-width:760px){
@@ -97,6 +107,7 @@ h1{font-size:20px;margin:4px 0}.steps{margin:6px 0}#feedback,p{margin:6px 0}butt
       </div>
       <div id="options" role="group" aria-label="数气答案"></div>
       <div role="status" aria-live="polite" id="feedback"></div>
+      <ul id="move-notes" aria-label="刚才的走法" aria-live="polite" aria-atomic="true" hidden></ul>
       <div class="actions">
         <button id="hint">提示下一步</button><button id="reset">重练</button>
         <button id="next" class="primary">下一题 →</button>

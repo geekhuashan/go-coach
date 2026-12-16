@@ -63,12 +63,10 @@ globalThis.PracticeRoom = (() => {
     const after = history[index + 1]?.board || board;
     const move = moves[index];
     const result = MoveCoach.explain({before,after,...move,history:history.slice(0,index).map(item => item.board)});
-    box.hidden = false;
-    box.querySelector('strong').textContent = `第 ${index+1} 手 · ${result.title}`;
-    box.querySelector('p').textContent = result.retry
-      ? '刚才还有机会直接提子。点「错手重练」，回到落子前找一找。'
-      : result.text;
     if (result.retry) {
+      box.hidden = false;
+      box.querySelector('strong').textContent = `第 ${index+1} 手 · ${result.title}`;
+      box.querySelector('p').textContent = '刚才还有机会直接提子。点「错手重练」，回到落子前找一找。';
       const card = {position:before.flat().join(''),color:move.color,
         played:move.y*size+move.x,answer:result.better.y*size+result.better.x};
       recent = [card,...recent.filter(item => !same(item, card))].slice(0,12);

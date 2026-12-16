@@ -1,17 +1,18 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261216-voice-1">
+<link rel="stylesheet" href="/style.css?v=20261216-tactics-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
 <script defer src="/move-coach.js?v=20261214-visual-3"></script>
-<script defer src="/visual-teacher.js?v=20261216-guide-2"></script>
+<script defer src="/ladder-drill.js?v=20261216-tactics-1"></script>
+<script defer src="/move-tactics.js?v=20261216-tactics-1"></script>
+<script defer src="/visual-teacher.js?v=20261216-tactics-1"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
-<script defer src="/ladder-drill.js?v=20261214-drills-1"></script>
-<script defer src="/practice-room.js?v=20261214-drills-3"></script>
+<script defer src="/practice-room.js?v=20261216-tactics-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
-<script defer src="/app.js?v=20261216-voice-1"></script></head>
+<script defer src="/app.js?v=20261216-tactics-3"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -83,6 +84,7 @@
     <div class="board-controls">
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
+     <div id="move-lessons" role="group" aria-label="逐手讲解" aria-live="polite" hidden></div>
      <p id="board-teacher-tip" aria-live="polite"></p>
      <div class="teacher-actions">
       <button id="teacher-reply" type="button" hidden>重试应手</button>
