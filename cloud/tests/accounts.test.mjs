@@ -234,3 +234,43 @@ test('existing accounts stay bound to the original profile, including sync and m
   assert.equal((await send('/api/match-patterns?match_id='+matchId,spoof)).status,404);
   assert.equal((await send('/api/state',spoof)).body.recent_matches.length,0);
 });
+
+test('voice is granted by the server, scoped to the signed-in profile and sends only narration', async context => {
+  const {env, send} = setup(context);
+  const path = '/api/account/teacher-voice';
+  const login = await send('/api/account/register', {}, {username:'learner', password:crypto.randomUUID()});
+  const profile = login.body.profile_id;
+  const headers = {...web(login), 'X-Go-Profile':profile, 'Content-Type':'application/json'};
+  env.MINIMAX_API_KEY = 'test-only';
+  const data = {text:'黑棋下A2，白棋下 B1。再看 T19 和 J10。', question:'private', teacher_voice:true};
+  assert.equal((await send(path, {}, data)).status, 401);
+  assert.equal((await send(path, headers, data)).status, 403);
+  env.TEACHER_VOICE_PROFILES = profile;
+  const session = (await send('/api/session', headers)).body;
+  assert.equal(session.teacher_voice, true);
+  assert.equal(session.private_library, false);
+  assert.equal((await send(path, web(login), data)).status, 403);
+  assert.equal((await send(path, {...headers,'X-Go-Profile':'other'}, data)).status, 401);
+  assert.equal((await send(path, headers, {text:'<#20#>'})).status, 400);
+  const mock = context.mock.method(globalThis, 'fetch', async () => Response.json({
+    base_resp:{status_code:0},data:{audio:'fffb'.repeat(100)}
+  }));
+  const response = await accounts.fetch(new Request('https://go.example'+path, {
+    method:'POST', headers, body:JSON.stringify(data)
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Content-Type'), 'audio/mpeg');
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert.equal((await response.arrayBuffer()).byteLength, 200);
+  const [url, options] = mock.mock.calls[0].arguments;
+  assert.equal(url, 'https://api.minimaxi.com/v1/t2a_v2');
+  assert.equal(options.redirect, 'manual');
+  assert.equal(JSON.parse(options.body).audio_setting.bitrate,128000);
+  assert.equal(JSON.parse(options.body).text,'黑棋下A 二，白棋下 B 一。再看 T 十九 和 J 十。');
+  assert.doesNotMatch(options.body, /private|learner|test-only/);
+  mock.mock.mockImplementation(async () => Response.json({base_resp:{status_code:1001}}));
+  assert.equal((await send(path, headers, data)).status,503);
+  env.HOUSEHOLD_ID = env.DB.db.prepare('SELECT household_id FROM go_accounts WHERE username=?').get('learner').household_id;
+  delete env.TEACHER_VOICE_PROFILES;
+  assert.equal((await send('/api/session', headers)).body.teacher_voice, true);
+});

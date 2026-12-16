@@ -2,6 +2,7 @@ import {cookies, digest, equal, hex} from './auth.mjs';
 import {lessonState} from './game.mjs';
 import {foundationLessons} from './foundation.mjs';
 import worker from './worker.mjs';
+import {teacherAudio} from './teacher-voice.mjs';
 import courses from '../static/teaching-videos.json' with {type:'json'};
 import mobile from '../mobile/app.json' with {type:'json'};
 import {videoResponse} from './video.mjs';
@@ -51,12 +52,16 @@ async function identify(request, env) {
     FROM go_sessions s JOIN go_accounts a ON a.username=s.username
     JOIN profiles p ON p.household_id=a.household_id AND p.id=a.profile_id
     WHERE s.token_hash=? AND s.expires_at>?`).bind(hash, Date.now()).first();
-  return row && {...row, hash, token, private_library: row.household_id === (env.HOUSEHOLD_ID || 'home')};
+  if (!row) return null;
+  const family = row.household_id === (env.HOUSEHOLD_ID || 'home');
+  const voice = !!env.MINIMAX_API_KEY && (family || (env.TEACHER_VOICE_PROFILES || '').split(',').includes(row.profile_id));
+  return {...row, hash, token, private_library: family, teacher_voice: voice};
 }
 
 function info(account) {
   return {authenticated: !!account, cloud: true, accounts: true, ...(account && {
-    username: account.username, profile_id: account.profile_id, private_library: account.private_library
+    username: account.username, profile_id: account.profile_id, private_library: account.private_library,
+    ...(account.teacher_voice && {teacher_voice: true})
   })};
 }
 
@@ -177,6 +182,13 @@ async function accountAction(request, env, path, account) {
     return reply(info(null), 200, {'Set-Cookie': cookie('')});
   }
   if (!account) return unauthorized();
+  if (path === '/api/account/teacher-voice') {
+    if (!account.teacher_voice || request.headers.get('X-Go-Profile') !== account.profile_id) return forbidden();
+    if (typeof data.text !== 'string' || !data.text.trim() || data.text.length > 360 ||
+        /[<>@]|https?:|[a-zA-Z0-9_-]{20}/i.test(data.text)) return failure('请使用棋盘上的短句。');
+    if (await throttle(request, env, 'voice:' + account.profile_id, 120)) return failure('请稍后再听。', 429);
+    return teacherAudio(env.MINIMAX_API_KEY, data.text);
+  }
   if (path === '/api/account/drills') return practiceCards(env, account, data);
   if (path === '/api/account/password') return changePassword(request, env, account, data);
   return forbidden();

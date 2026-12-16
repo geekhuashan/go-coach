@@ -196,7 +196,7 @@ async function lightSync(){
  })();
  pending.epoch=epoch;syncRequest=pending;try{return await pending;}finally{if(syncRequest===pending)syncRequest=null;}
 }
-function clearPrivateUI(){clearTeacherReplay();teacherVoiceOn=false;$('board-teacher').hidden=true;$('picker-next').onclick=null;$('picker-video').onclick=null;$('picker-intro-list').replaceChildren();$('picker-intro').open=false;$('ai-opponent').replaceChildren();$('ai-ladder').replaceChildren();$('rating-ai').textContent='';$('ai-matchmaking').textContent='';matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-match-state');document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
+function clearPrivateUI(){clearTeacherReplay();TeacherVoice.reset();teacherVoiceOn=false;$('board-teacher').hidden=true;$('picker-next').onclick=null;$('picker-video').onclick=null;$('picker-intro-list').replaceChildren();$('picker-intro').open=false;$('ai-opponent').replaceChildren();$('ai-ladder').replaceChildren();$('rating-ai').textContent='';$('ai-matchmaking').textContent='';matchGrowthReceipt=null;$('match-growth-summary').replaceChildren();$('resume-match-description').textContent='';document.body.removeAttribute('data-match-state');document.body.removeAttribute('data-play-mode');document.body.removeAttribute('data-board-mode');globalThis.GoGrowth?.clear();refreshRequest=null;syncRequest=null;syncSupported=null;syncFailures=0;syncRetryAt=0;catalogRevision=null;catalogRequest=null;writeRecovery=null;writeRecoveryRequest=null;document.body.removeAttribute('aria-busy');patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();if(typeof cancelSandboxAi==='function')cancelSandboxAi();if(typeof sandbox!=='undefined')sandbox=null;if(actionRequest){actionRequest.controller.abort();actionRequest=null;}busy=false;busyAction=null;cancelExplanation();$('lesson-videos').querySelector('summary').textContent='中文视频讲解';closeDrawers();document.body.classList.remove('session-ready','drawer-open');showView('board');document.querySelectorAll('.compact-disclosure').forEach(el=>el.open=false);state=null;lessons=[];chapterDirectoryCache=null;chapterNavigationOpen=false;chapterNavigationKey=null;chapterBrowseKey=null;chapterPanelSignature=null;chapterGridItems=null;libraryBookId=null;librarySignature=null;completedCache={ids:null,set:new Set()};$('chapter-navigation').hidden=true;$('chapter-question-panel').hidden=true;$('chapter-question-toggle').setAttribute('aria-expanded','false');inspection=null;pendingMove=null;selectedPoints=[];selectedAnswer=null;llmResult=null;llmError=null;llmSettings={enabled:false};llmAutoSeen.clear();$('private-app').hidden=true;for(const id of ['board','profiles','attempts','matches','skills','black-player','white-player','rating-sizes','library-books','library-chapters','library-supplement-chapters','chapter-book-tabs','chapter-list','chapter-question-grid'])$(id).replaceChildren();document.querySelectorAll('#private-app input,#private-app textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else el.value=''});document.querySelectorAll('#private-app p[id],#private-app h2[id]:not(#menu-title):not(#coach-title),#private-app h3[id],#private-app strong[id],#private-app .llm-answer,#private-app .inline-assessment,#private-app .inspection').forEach(el=>el.textContent='');document.querySelectorAll('#private-app span[id]').forEach(el=>{if(el.id==='turn-pill'){el.querySelector('span').textContent='';}else el.textContent='';});$('pending-move').hidden=true;$('pending-selection').hidden=true;$('pending-answer').hidden=true;$('answer-choices').replaceChildren();$('resign-confirmation').hidden=true;$('toast').hidden=true;}
 function lockSession(){authEpoch++;authenticated=false;resetSessionRecovery();refresh.renderPending=false;clearTimeout(pollTimer);clearPrivateUI();$('login-panel').hidden=false;$('logout').hidden=true;navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_PRIVATE_CACHE'});if(typeof resetAccountSession==='function')resetAccountSession();globalThis.ReactNativeWebView?.postMessage('logout');}
 function schedulePoll(){
  clearTimeout(pollTimer);
@@ -1380,7 +1380,7 @@ function openTeacherReplay(result){
  const replay=result?.replay;
  if(!replay?.steps?.length||!state)return;
  if(typeof resetTeacherQuestion==='function')resetTeacherQuestion();
- teacherPlayback={replay,example:0,index:1,playing:false,key:explanationContext(),revision:state.revision};
+ teacherPlayback={replay,question:!!result.question||!!result.text,example:0,index:1,playing:false,key:explanationContext(),revision:state.revision};
  $('teacher-title').textContent=replay.title||'棋盘讲解';
  $('teacher-answer').textContent=result.text||'';
  $('teacher-summary').hidden=!result.text;
@@ -1451,9 +1451,8 @@ function guidePoint(x,y){
   teacherStepBy(1);
   const next=teacherLine().steps[session.index];
   if(next?.move&&!next.example&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-   teacherTimer=setTimeout(()=>{
-    if(teacherPlayback===session&&!document.hidden)teacherStepBy(1);
-   },teacherVoiceOn?7500:3200);
+   session.replyAt=session.index;
+   scheduleTeacherStep(session,3200);
   }
   return;
  }
@@ -1462,7 +1461,7 @@ function guidePoint(x,y){
  const adjacent=marked.some(point=>Math.abs(point.x-x)+Math.abs(point.y-y)===1);
  const hint=marked.length&&!adjacent?'这里没有挨着圈里的棋。':'这次先跟参考走法练。';
  $('teacher-reason').textContent=where+' · '+hint+'再试试，或点「提示落点」。';
- stopTeacherVoice();
+ speakTeacher($('teacher-reason').textContent);
 }
 function renderGuideStep(step,last){
  const session=teacherPlayback,{replay,index}=session;
@@ -1499,6 +1498,7 @@ function renderGuideStep(step,last){
 function renderTeacherStep(){
  clearTimeout(teacherTimer);
  if(!teacherPlayback)return;
+ teacherPlayback.replyAt=null;
  const line=teacherLine(),{replay,bounds,index,original}=teacherPlayback;
  const showOriginal=original||index===0;
  const step=showOriginal?null:line.steps[index-1],move=step?.move,last=index===line.steps.length;
@@ -1536,11 +1536,39 @@ function renderTeacherStep(){
  const view={size:replay.size,board:step?.board||line.initial_board,marks:step?.marks||[]};
  if(replay.guide&&line===replay)renderGuideStep(step,last);
  else renderBoard({view,bounds,move,index:step?.number||index,inspect:!!replay.visual,pick:replay.visual?pickTeacherPoint:null});
- if(typeof speakTeacher==='function'&&replay.visual!=='ask'&&(replay.auto||interactive||replay.guide))speakTeacher($('teacher-reason').textContent);
- if(teacherPlayback.playing){
-  const delay=step?.phase==='落子前'&&!teacherVoiceOn?3400:Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
-  teacherTimer=setTimeout(()=>{if(teacherPlayback&&$('teacher-dialog').open){teacherPlayback.index++;renderTeacherStep();}},delay);
+ if(typeof speakTeacher==='function')readTeacherStep();
+}
+function readTeacherStep(){
+ const session=teacherPlayback;
+ const silent=session.question||session.replay.visual==='ask';
+ updateTeacherVoice();
+ stopTeacherVoice();
+ session.narration=silent?null:speakTeacher($('teacher-reason').textContent);
+ if(session.playing){
+  const step=teacherLine().steps[session.index-1];
+  const delay=step?.phase==='落子前'?3400:Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
+  scheduleTeacherStep(session,delay);
+ }else if(session.replyAt===session.index)scheduleTeacherStep(session,3200);
+}
+function scheduleTeacherStep(session,delay){
+ clearTimeout(teacherTimer);
+ const index=session.index,voice=session.narration;
+ function schedule(ms){
+  if(teacherPlayback!==session||session.index!==index||session.narration!==voice)return;
+  teacherTimer=setTimeout(()=>{
+   if(teacherPlayback!==session||session.index!==index||!$('teacher-dialog').open||document.hidden)return;
+   if(session.playing){
+    session.index++;
+    renderTeacherStep();
+   }else if(session.replyAt===index){
+    teacherStepBy(1);
+   }
+  },ms);
  }
+ if(voice)voice.then(result=>{
+  if(result!==false)schedule(result?650:delay);
+ });
+ else schedule(delay);
 }
 function teacherStepBy(delta){
  if(!teacherPlayback)return;
@@ -1589,7 +1617,16 @@ $('guide-retry').onclick=()=>{
 $('teacher-auto').onclick=()=>{
  if(!teacherPlayback)return;
  const restart=teacherPlayback.index===teacherLine().steps.length;
- teacherPlayback.playing=!teacherPlayback.playing;
+ if(teacherPlayback.playing){
+  teacherPlayback.playing=false;
+  teacherPlayback.narration=null;
+  clearTimeout(teacherTimer);
+  stopTeacherVoice();
+  $('teacher-auto').textContent='▶ 继续演示';
+  $('teacher-auto').setAttribute('aria-pressed','false');
+  return;
+ }
+ teacherPlayback.playing=true;
  teacherPlayback.original=false;
  if(restart)teacherPlayback.index=1;
  else if(teacherPlayback.playing)teacherPlayback.index++;
@@ -1645,6 +1682,7 @@ function pickTeacherPoint(x,y){
  if(mode==='why'){
   renderBoard({view:{size:current.length,board:current,marks:frame.marks},bounds:session.bounds,inspect:true,pick:pickTeacherPoint});
   $('teacher-move').textContent=frame.heading;$('teacher-reason').textContent=frame.text;
+  speakTeacher(frame.text);
   $('teacher-auto').textContent='▶ 继续演示';$('teacher-auto').setAttribute('aria-pressed','false');
   $('teacher-legend').hidden=true;
   return;
@@ -2053,31 +2091,50 @@ const shapePrompts={
  destroy_eyes:'换你替对方做眼，会选哪个点？试着抢先占住它。',
  capture_race:'两边各有几口气？一起用的空点先单独数。'
 };
-let teacherVoiceOn=false;
+let teacherVoiceOn=false,teacherVoiceLoading=false;
 function stopTeacherVoice(){
- if(teacherVoiceOn)globalThis.speechSynthesis?.cancel();
+ TeacherVoice.stop();
+ teacherVoiceLoading=false;
+ updateTeacherVoice();
 }
 function speakTeacher(text){
- if(!teacherVoiceOn||document.hidden||!text)return;
  stopTeacherVoice();
- const speech=new SpeechSynthesisUtterance(text);
- speech.lang='zh-CN';speech.rate=.92;
- speech.onerror=event=>{
-  if(['interrupted','canceled'].includes(event.error))return;
-  teacherVoiceOn=false;updateTeacherVoice();toast('设备暂时不能朗读，请看棋盘上的讲解。');
- };
- speechSynthesis.speak(speech);
+ if(!teacherVoiceOn||document.hidden||!text)return null;
+ const profile=accountSession?.teacher_voice?accountSession.profile_id:null;
+ teacherVoiceLoading=!!profile;
+ updateTeacherVoice();
+ return TeacherVoice.speak(text,profile,()=>{
+  teacherVoiceLoading=false;
+  updateTeacherVoice();
+ }).catch(()=>{
+  teacherVoiceOn=false;
+  teacherVoiceLoading=false;
+  updateTeacherVoice();
+  toast('朗读暂时中断，点「听老师说」可以重试。');
+  return null;
+ });
 }
 function updateTeacherVoice(){
- $('teacher-voice').hidden=!globalThis.speechSynthesis||!globalThis.SpeechSynthesisUtterance;
- $('teacher-voice').setAttribute('aria-pressed',String(teacherVoiceOn));
- $('teacher-voice').textContent=teacherVoiceOn?'关闭朗读':'听老师说';
+ const cloud=accountSession?.teacher_voice;
+ const available=cloud?!!(globalThis.AudioContext||globalThis.webkitAudioContext):!!(globalThis.speechSynthesis&&globalThis.SpeechSynthesisUtterance);
+ for(const id of ['teacher-voice','replay-voice']){
+  const button=$(id);
+  button.hidden=!available||id==='replay-voice'&&(teacherPlayback?.question||teacherPlayback?.replay.visual==='ask');
+  button.setAttribute('aria-pressed',String(teacherVoiceOn));
+  button.textContent=teacherVoiceLoading?'准备中 · 取消':teacherVoiceOn?'关闭朗读':'听老师说';
+  button.title=cloud?'MiniMax 合成当前讲解':'使用设备朗读';
+ }
 }
-$('teacher-voice').onclick=()=>{
- stopTeacherVoice();teacherVoiceOn=!teacherVoiceOn;updateTeacherVoice();
- speakTeacher($('board-teacher-tip').textContent);
+$('teacher-voice').onclick=$('replay-voice').onclick=()=>{
+ teacherVoiceOn=!teacherVoiceOn;
+ if(teacherPlayback)readTeacherStep();
+ else speakTeacher($('board-teacher-tip').textContent);
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTeacherVoice();});
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return;
+ stopTeacherVoice();
+ if(teacherPlayback?.playing)$('teacher-auto').click();
+});
 function gateSample(shape='gate'){
  const prepare=shape==='make_smother',title=prepare?'制造闷吃':shape==='smother'?'闷吃':'关门吃';
  const size=7,initial=Array.from({length:size},()=>Array(size).fill(0));
@@ -2343,7 +2400,7 @@ function applyAccountSession(session){
  if(changed){
   authEpoch++;authenticated=false;clearTimeout(pollTimer);clearPrivateUI();resetAccountSession();
  }
- accountSession=session.authenticated?{username:session.username,profile_id:session.profile_id,private_library:session.private_library}:null;
+ accountSession=session.authenticated?{username:session.username,profile_id:session.profile_id,private_library:session.private_library,teacher_voice:session.teacher_voice===true}:null;
  accountValidationRequired=false;authenticated=!!session.authenticated;
  document.body.removeAttribute('data-session-checking');
  return changed;
@@ -2589,11 +2646,11 @@ function tidyLessonFeedback(){
 const SOUND_STORAGE='go-coach-sound';
 let audioContext=null;
 function soundEnabled(){try{return localStorage.getItem(SOUND_STORAGE)!=='off'}catch{return true}}
-function unlockAudio(){
- if(!soundEnabled())return null;
+function unlockAudio(forVoice=false){
+ if(forVoice!==true&&!soundEnabled())return null;
  const Context=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Context)return null;
  if(!audioContext){try{audioContext=new Context();}catch{audioContext=null;return null;}}
- if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+ if(forVoice!==true&&audioContext.state==='suspended')audioContext.resume().catch(()=>{});
  return audioContext;
 }
 function tone(frequency,start,duration,{type='sine',volume=.26,slideTo=null}={}){

@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261216-guide-2",
-  "sha256": "fef0fb119a30926f03b572cb0d5d08f7cf45d2923d5c82e8fe89e2e4728ed422"
+  "v": "20261216-voice-1",
+  "sha256": "b85bb7ba3137b32748a69829cee75d54985b219b5acf3142521e3d2ca772119e"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -44,8 +44,12 @@
   "sha256": "69c3792cde50008072bf48229eebc869ef9e1bc26651e2f2c6fba15cf0e901de"
  },
  "/style.css": {
-  "v": "20261216-guide-2",
-  "sha256": "73ce45cb1c23473eb788a7417dc6e4bad8288c50674d1efa97d2b14797c043e3"
+  "v": "20261216-voice-1",
+  "sha256": "2ed21d7ba64bcef151318d35d7a5323a2d2e953a3bf6ffb5b91a62dd6ee8bfd0"
+ },
+ "/teacher-voice.js": {
+  "v": "20261216-voice-1",
+  "sha256": "05fe46579a0907baaeaedc527e865490cb635eb9aaf3b11f4014ceaf89326123"
  },
  "/visual-teacher.js": {
   "v": "20261216-guide-2",

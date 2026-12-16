@@ -370,8 +370,8 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #explain-panel button,#explain-panel input{min-height:44px}
 #explain-panel .quiet{margin:0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:420px){#board-teacher .teacher-links button{padding-inline:5px}}
-#board-teacher #teacher-voice[aria-pressed=true]{color:#fff;background:#316049}
-#board-teacher #teacher-voice{border:0;background:transparent;font-size:13px;padding:4px 8px}
+:is(#board-teacher,#teacher-dialog) :is(#teacher-voice,#replay-voice)[aria-pressed=true]{color:#fff;background:#316049}
+:is(#board-teacher,#teacher-dialog) :is(#teacher-voice,#replay-voice){border:0;background:transparent;font-size:13px;padding:4px 8px}
 .teacher-ring,.teacher-liberty{pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
  .teacher-ring,.teacher-liberty{animation:teacher-focus .7s ease-out 2 alternate}
