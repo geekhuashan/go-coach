@@ -1,18 +1,19 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261216-drills-menu-1">
+<link rel="stylesheet" href="/style.css?v=20261216-board-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
 <script defer src="/move-coach.js?v=20261214-visual-3"></script>
 <script defer src="/ladder-drill.js?v=20261216-tactics-1"></script>
 <script defer src="/move-tactics.js?v=20261216-tactics-1"></script>
-<script defer src="/visual-teacher.js?v=20261216-order-1"></script>
+<script defer src="/visual-teacher.js?v=20261216-board-1"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
 <script defer src="/practice-room.js?v=20261216-drills-menu-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
-<script defer src="/app.js?v=20261216-order-1"></script></head>
+<script defer src="/app.js?v=20261216-board-1"></script>
+<script defer src="/native-toolbar.js?v=20261216-board-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -24,9 +25,11 @@
  <main id="private-app" hidden>
  <div class="play-tools">
   <div class="play-bar">
+   <button type="button" id="native-board-home" class="native-board-link" hidden>‹ 学习首页</button>
    <a href="/" class="compact-brand">一手一懂</a>
    <div class="play-context"><strong id="current-learner"></strong><span id="current-mode"></span></div>
    <button id="open-growth" class="growth-shortcut" data-open-view="records" aria-label="我的成长"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8M12 16C5 16 3 12 3 7c6 0 9 3 9 9Zm0-4c0-6 4-9 10-9 0 6-4 9-10 9Z"/></svg><span><span>我的</span>成长</span></button>
+   <button type="button" id="native-board-account" class="native-board-link" aria-label="账号中心" hidden>账号</button>
    <button id="open-menu" class="secondary" aria-label="菜单" aria-haspopup="dialog" aria-controls="menu-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>菜单</span></button>
   </div>
   <section class="play-launcher mode-card" aria-label="练习和自由下棋">

@@ -122,6 +122,93 @@ function forcedLine(board,attacker,targets,any,seen,depth,budget){
  return {direct,line,chase};
 }
 
+// A three-ply answer can be reached by playing the two attacking moves in
+// reverse order. Replay it first: swapping coordinates alone ignores captures.
+function shortAnswer(lesson,initial){
+ if(!lesson?.sequence||lesson.objective?.kind!=='authored_solution')return null;
+ const moves=[],boards=[initial],seen=[key(initial)];
+ let node=lesson.tree,color=lesson.to_play||1;
+ for(let index=0;index<3;index++){
+  if(node?.children?.length!==1)return null;
+  node=node.children[0];
+  let next;
+  try{next=play(boards.at(-1),...node.move,color,seen);}catch{return null;}
+  if(next.captured)return null;
+  moves.push(node.move);
+  boards.push(next.board);
+  seen.push(key(next.board));
+  color=3-color;
+ }
+ return node.correct===true&&!node.children?.length?{moves,boards,seen}:null;
+}
+
+function atariTarget(board,move,defender){
+ const adjacent=neighbors(board,...move).filter(point=>stone(board,point)===defender);
+ const threats=adjacent.map(point=>group(board,...point)).filter(block=>block.liberties.length===1);
+ const target=threats[0];
+ if(!target||threats.some(block=>!contains(target.stones,block.stones[0])))return null;
+ return target;
+}
+
+// Infer an unmarked target only when the final move traps one original
+// block and every legal escape or neighbouring countercapture fails at once.
+function trappedBlock(lesson,answer){
+ if(!gates.has(bookLabels(lesson).concept))return null;
+ const {boards,moves,seen}=answer,attacker=lesson.to_play||1,defender=3-attacker;
+ const block=atariTarget(boards[3],moves[2],defender);
+ if(!block||!block.stones.every(point=>stone(boards[0],point)===defender))return null;
+ if(lesson.marks?.some(({x,y})=>boards[0][y][x]===defender&&!contains(block.stones,[x,y])))return null;
+ const [focus]=block.stones;
+ return forcedLine(boards[3],attacker,[focus],false,seen,1,{left:1})?block:null;
+}
+
+export function gateOrder(lesson,initial){
+ if(!gates.has(bookLabels(lesson).concept))return null;
+ const answer=shortAnswer(lesson,initial);
+ if(!answer)return null;
+ const {moves:[first,reply,last],boards}=answer,attacker=lesson.to_play||1;
+ const target=trappedBlock(lesson,answer);
+ const side=atariTarget(boards[1],first,3-attacker);
+ if(!target||!side||!same(side.liberties[0],reply)||contains(target.stones,side.stones[0]))return null;
+ const early=candidate(initial,last,attacker,[key(initial)]);
+ if(!early)return null;
+ const seen=[key(initial),key(early)];
+ const sameReply=candidate(early,reply,3-attacker,seen);
+ if(!sameReply)return null;
+ const final=candidate(sameReply,first,attacker,[...seen,key(sameReply)]);
+ if(!final||key(final)!==answer.seen[3])return null;
+ const escape=candidate(early,first,3-attacker,seen);
+ if(!escape)return null;
+ const joined=group(escape,...first);
+ if(joined.liberties.length<3||![...target.stones,...side.stones].every(point=>contains(joined.stones,point)))return null;
+ return {target:target.stones[0],side:side.stones[0]};
+}
+
+export function reorderedProof(state,captured){
+ const {lesson,initial_board,initial_player:attacker,moves,board,history}=state;
+ if(moves.length<3||(moves.length>3&&!captured)||moves[1].pass)return null;
+ const answer=shortAnswer(lesson,initial_board);
+ if(!answer)return null;
+ const [first,reply,last]=answer.moves;
+ const matches=(move,point,color)=>!move.pass&&move.color===color&&same([move.x,move.y],point);
+ if(!matches(moves[0],last,attacker)||!matches(moves[2],first,attacker))return null;
+ const at=point=>coord(...point,board.length);
+ if(moves.length===3&&matches(moves[1],reply,3-attacker)&&key(board)===answer.seen[3]){
+  return {kind:'transposition',explanation:`你先下 ${at(last)}，${name(3-attacker)}棋应在 ${at(reply)}，你再下 ${at(first)}。这次两手换了顺序，最后的棋形和参考答案完全一样。`};
+ }
+ const target=trappedBlock(lesson,answer);
+ if(!target||!target.stones.every(point=>history.every(frame=>stone(frame.board,point)===3-attacker)))return null;
+ if(captured&&target.stones.every(point=>!stone(board,point))){
+  const move=moves.at(-1);
+  return {kind:'capture',explanation:`你在 ${at([move.x,move.y])} 提掉了目标里的 ${target.stones.length} 颗${name(3-attacker)}子，完成了这道题。`};
+ }
+ if(moves.length!==3)return null;
+ const focus=target.stones[0],seen=[...history.map(frame=>key(frame.board)),key(board)];
+ const proof=forcedLine(board,attacker,[focus],false,seen,1,{left:1});
+ if(!proof)return null;
+ return {kind:'forced_capture',line:proof.line,explanation:`这次换了顺序也闷住了目标棋。它只剩 ${at(proof.direct)} 一口气，已经逃不掉了。`};
+}
+
 export function goalProof(state,node){
  const {lesson,board,to_play:defender,initial_player:attacker,history}=state;
  const {kind}=lesson.objective,concept=bookLabels(lesson).concept;

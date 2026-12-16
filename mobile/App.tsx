@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState,useSyncExternalStore} from 'react';
 import {ActivityIndicator,Alert,AppState,BackHandler,KeyboardAvoidingView,Linking,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {StatusBar} from 'expo-status-bar';
@@ -7,6 +7,8 @@ import {allowedNavigation,boardHttpFailure,boardSource,logoutMessage,validateCre
 import type {SessionState} from './src/session';
 import {controller,registerBoard} from './src/native-session';
 import {androidDownload,checkAndroidRelease,releases,updateMessage} from './src/android-update';
+import {boardApplicationName,boardReducer,boardToolbarMessage,initialBoardState} from './src/board-toolbar';
+import type {BoardEvent} from './src/board-toolbar';
 import {expo} from './app.json';
 
 type Page='home'|'account'|'board';
@@ -161,49 +163,71 @@ function Account({state}:{state:SessionState}){
   </KeyboardAvoidingView>;
 }
 
-function Board({token}:{token:string}){
+function Header({page,onHome,onAccount}:{page:Page;onHome:()=>void;onAccount:()=>void}){
+  return <View style={styles.header}>
+    {page==='home'?<Brand/>:<Pressable accessibilityRole="button" onPress={onHome} style={styles.headerButton}><Text style={styles.headerLink}>‹ 学习首页</Text></Pressable>}
+    {page!=='account'&&<Pressable accessibilityRole="button" accessibilityLabel="账号中心" onPress={onAccount} style={styles.headerButton}><Text style={styles.headerLink}>账号</Text></Pressable>}
+  </View>;
+}
+
+function Board({token,onHome,onAccount}:{token:string;onHome:()=>void;onAccount:()=>void}){
   const {checking,check}=useAndroidUpdate();
-  const [loading,setLoading]=useState(true);
-  const [failed,setFailed]=useState(false);
-  const [attempt,setAttempt]=useState(0);
+  const [{loading,failed,toolbarReady,attempt},dispatch]=useReducer(boardReducer,initialBoardState);
   const source=useMemo(()=>boardSource(token),[token]);
   const webview=useRef<WebView<object>>(null);
+  const activeAttempt=useRef<number|null>(null);
+  function update(type:Exclude<BoardEvent['type'],'retry'>){dispatch({type,attempt});}
   useLayoutEffect(()=>{
+    activeAttempt.current=attempt;
     const detach=registerBoard();
     const instance=webview.current;
-    return ()=>{instance?.stopLoading();detach();};
-  },[]);
+    return ()=>{activeAttempt.current=null;instance?.stopLoading();detach();};
+  },[attempt]);
   return <View style={styles.fill}>
-    <WebView<object> key={attempt} ref={webview} source={source} style={styles.fill}
-      applicationNameForUserAgent={Platform.OS==='android'?`GoCoachAndroid/${expo.android.version}`:undefined}
-      incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} cacheEnabled={false}
-      originWhitelist={['*']} onShouldStartLoadWithRequest={allowedNavigation}
-      javaScriptCanOpenWindowsAutomatically={false} setSupportMultipleWindows onOpenWindow={()=>{}}
-      allowsInlineMediaPlayback allowsFullscreenVideo
-      allowFileAccess={false} allowingReadAccessToURL={undefined} mixedContentMode="never"
-      allowsBackForwardNavigationGestures={false} allowsLinkPreview={false}
-      geolocationEnabled={false} mediaPlaybackRequiresUserAction
-      onMessage={({nativeEvent:{data,url}})=>{
-        if(logoutMessage(data,url))void controller.logout();
-        else if(updateMessage(data,url))void check();
-      }}
-      onLoadStart={()=>setLoading(true)}
-      onLoadEnd={()=>setLoading(false)}
-      onError={()=>{setFailed(true);setLoading(false);}}
-      onHttpError={event=>{
-        const failure=boardHttpFailure(event.nativeEvent.url,event.nativeEvent.statusCode);
-        if(failure==='session')void controller.logout(false,'登录已过期，请重新登录。');
-        else if(failure==='document'){setFailed(true);setLoading(false);}
-      }}
-      onContentProcessDidTerminate={()=>{setFailed(true);setLoading(false);}}
-      onRenderProcessGone={()=>{setFailed(true);setLoading(false);}}
-    />
-    {(loading||checking)&&!failed&&<View pointerEvents="none" style={styles.loading}><ActivityIndicator color={palette.green}/><Text style={styles.body}>{checking?'正在检查更新…':'正在打开棋盘…'}</Text></View>}
-    {failed&&<View style={styles.loading}>
-      <Text style={styles.cardTitle}>棋盘连接未成功</Text>
-      <Text style={styles.body}>请检查网络后重试，学习记录仍以账号中的进度为准。</Text>
-      <Action title="重新连接" onPress={()=>{setFailed(false);setLoading(true);setAttempt(value=>value+1);}}/>
-    </View>}
+    {!toolbarReady&&<Header page="board" onHome={onHome} onAccount={onAccount}/>}
+    <View style={styles.fill}>
+      <WebView<object> key={attempt} ref={webview} source={source} style={styles.fill}
+        applicationNameForUserAgent={boardApplicationName(Platform.OS,expo.android.version)}
+        incognito sharedCookiesEnabled={false} thirdPartyCookiesEnabled={false} cacheEnabled={false}
+        originWhitelist={['*']} onShouldStartLoadWithRequest={allowedNavigation}
+        javaScriptCanOpenWindowsAutomatically={false} setSupportMultipleWindows onOpenWindow={()=>{}}
+        allowsInlineMediaPlayback allowsFullscreenVideo
+        allowFileAccess={false} allowingReadAccessToURL={undefined} mixedContentMode="never"
+        allowsBackForwardNavigationGestures={false} allowsLinkPreview={false}
+        geolocationEnabled={false} mediaPlaybackRequiresUserAction
+        onMessage={({nativeEvent:{data,url}})=>{
+          if(activeAttempt.current!==attempt)return;
+          if(logoutMessage(data,url))void controller.logout();
+          else if(updateMessage(data,url))void check();
+          else{
+            const message=boardToolbarMessage(data,url);
+            if(message==='board-home')onHome();
+            else if(message==='board-account')onAccount();
+            else if(message)update(message);
+          }
+        }}
+        onLoadStart={()=>update('load-start')}
+        onLoadEnd={()=>update('load-end')}
+        onError={()=>update('failed')}
+        onHttpError={event=>{
+          if(activeAttempt.current!==attempt)return;
+          const failure=boardHttpFailure(event.nativeEvent.url,event.nativeEvent.statusCode);
+          if(failure){
+            update('failed');
+            if(failure==='session')void controller.logout(false,'登录已过期，请重新登录。');
+          }
+        }}
+        onContentProcessDidTerminate={()=>update('failed')}
+        onRenderProcessGone={()=>update('failed')}
+      />
+      {loading&&!failed&&<View pointerEvents="none" style={styles.loading}><ActivityIndicator color={palette.green}/><Text style={styles.body}>正在打开棋盘…</Text></View>}
+      {failed&&<View style={styles.loading}>
+        <Text style={styles.cardTitle}>棋盘连接未成功</Text>
+        <Text style={styles.body}>请检查网络后重试，学习记录仍以账号中的进度为准。</Text>
+        <Action title="重新连接" onPress={()=>dispatch({type:'retry'})}/>
+      </View>}
+    </View>
+    {checking&&!failed&&<View accessibilityRole="alert" style={styles.updateStatus}><ActivityIndicator color={palette.green}/><Text style={styles.footnote}>正在检查更新…</Text></View>}
   </View>;
 }
 
@@ -220,13 +244,12 @@ function SignedIn({state}:{state:SessionState}){
     });
     return ()=>subscription.remove();
   },[page]);
+  function goHome(){setPage('home');void controller.refresh();}
+  function goAccount(){setPage('account');}
   const progress=state.progress;
   return <View style={styles.fill}>
-    <View style={styles.header}>
-      {page==='home'?<Brand/>:<Pressable accessibilityRole="button" onPress={()=>{setPage('home');void controller.refresh();}} style={styles.headerButton}><Text style={styles.headerLink}>‹ 学习首页</Text></Pressable>}
-      {page!=='account'&&<Pressable accessibilityRole="button" accessibilityLabel="账号中心" onPress={()=>setPage('account')} style={styles.headerButton}><Text style={styles.headerLink}>账号</Text></Pressable>}
-    </View>
-    {page==='board'?<Board token={state.session!.token}/>:page==='account'?<Account state={state}/>:<ScrollView contentContainerStyle={styles.content}
+    {page!=='board'&&<Header page={page} onHome={goHome} onAccount={goAccount}/>}
+    {page==='board'?<Board token={state.session!.token} onHome={goHome} onAccount={goAccount}/>:page==='account'?<Account state={state}/>:<ScrollView contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={()=>void controller.refresh()} tintColor={palette.green}/>}>
       <Text style={styles.kicker}>你好，{state.session?.username}</Text>
       <Text style={styles.heading}>下一手，也能学懂。</Text>
@@ -297,6 +320,7 @@ const styles=StyleSheet.create({
   headerButton:{minHeight:44,justifyContent:'center',paddingHorizontal:4},
   headerLink:{fontSize:16,color:palette.green,fontWeight:'600'},
   updateOption:{minHeight:54,flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8,paddingHorizontal:16,paddingVertical:10,backgroundColor:palette.card,borderColor:palette.line,borderWidth:1,borderRadius:14},
+  updateStatus:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,padding:8,backgroundColor:palette.paper},
   card:{borderRadius:18,borderWidth:1,borderColor:palette.line,backgroundColor:palette.card,padding:20,gap:14},
   cardTitle:{fontSize:20,fontWeight:'600',color:palette.ink},
   stats:{flexDirection:'row',alignItems:'baseline',gap:10},

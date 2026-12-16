@@ -1544,7 +1544,7 @@ function renderGuideStep(step,last){
  renderBoard({view:{size:replay.size,board:step.board,marks:boardMarks},bounds:session.bounds,move,index:number,
   inspect:!!move,pick});
 }
-function renderOrderResults(results,size){
+function renderOrderResults(results,size,pivot=results[1].frame.move){
  const points=results.flatMap(({frame})=>[frame.move,...frame.marks]);
  // Both diagrams use the same window, including a row of surrounding stones.
  function range(axis){
@@ -1559,7 +1559,7 @@ function renderOrderResults(results,size){
   const figure=document.createElement('figure');
   const root=svg('svg',{viewBox:'0 0 540 540',role:'img'});
   const view={board:frame.board,marks:frame.marks,last_move:frame.move,size};
-  renderBoard({root,prefix:'order-'+index+'-',result:true,pivot:results[1].frame.move,view,bounds:{minX,maxX,minY,maxY}});
+  renderBoard({root,prefix:'order-'+index+'-',result:true,pivot,view,bounds:{minX,maxX,minY,maxY}});
   root.setAttribute('aria-label',label+'。'+frame.text);
   figure.append(textEl('figcaption',label),root);
   return figure;
@@ -1576,12 +1576,12 @@ function renderOrderStep(step,last){
  $('teacher-progress').textContent=last?step.note:label+' · 第 '+step.number+' / '+(nextSection.index-replay.sections[section].index)+' 手';
  $('teacher-original').hidden=true;
  $('teacher-next').hidden=last;
- if(nextSection?.index===index+1)$('teacher-next').textContent=section===0?'接着看先扑':'对比结果';
+ if(nextSection?.index===index+1)$('teacher-next').textContent=section===0?'接着看'+nextSection.title:'对比结果';
  $('guide-actions').hidden=!last;
  $('guide-mode').hidden=false;
  $('guide-mode').textContent='跟着老师下';
  $('guide-retry').hidden=false;
- if(last)renderOrderResults(step.results,replay.size);
+ if(last)renderOrderResults(step.results,replay.size,step.pivot);
 }
 function renderTeacherStep(){
  clearTimeout(teacherTimer);

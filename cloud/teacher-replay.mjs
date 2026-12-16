@@ -1,5 +1,6 @@
 import {clone,boardFor,coord,group,key,play} from './rules.mjs';
 import {grade} from './curriculum.mjs';
+import {gateOrder} from './lesson-goals.mjs';
 import {referenceLine,lessonFamily} from './explain.mjs';
 import {comparisonExamples,repairLessonExplanation,eyeFinish,orderExamples} from './teacher-examples.mjs';
 export {repairLessonExplanation} from './teacher-examples.mjs';
@@ -48,6 +49,10 @@ export function teacherReplay(state,explanation=null){
  if(!steps.length)return null;
  const replay={version:2,title,source,size:initial.length,initial_board:initial,steps};
  if(lesson){
+  if(source==='reference'&&steps.length===3){
+   const order=gateOrder(lesson,initial);
+   if(order)replay.gate_order=order;
+  }
   if(lessonFamily(lesson)==='live'){
    explanation=repairLessonExplanation(lesson,explanation||{steps},{force:true});
    if(explanation?.steps?.length===steps.length)for(const [index,frame]of explanation.steps.entries()){steps[index].marks=clone(frame.marks||[]);steps[index].legend=clone(frame.legend||[]);}

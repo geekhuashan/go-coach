@@ -15,6 +15,7 @@ from go_rules import group, key, play
 import curriculum
 from free_play import scoring_requested, score_position, score_with_dead, verify_score, free_play_for
 from teacher_replay import refresh_teacher_record, supports_eye_order, teacher_replay
+from lesson_review import reordered_proof, supports_gate_order
 from study_path import book_labels, study_path, study_progress
 
 ROOT = Path(__file__).resolve().parent
@@ -460,7 +461,8 @@ def apply_store(store,action,ai_choice=None,reviewer=None,ownership=None):
             notes.append(note)
         profile['notes']=notes
         s['feedback']=copy.deepcopy(notes)
-        if (kind in ('play','submit_selection') or (kind=='review_move' and did_review)) and (not was_lesson_playout or did_review) and s.get('assessment') and s.get('lesson') and s['lesson'].get('id')!='custom':
+        playout_solved=was_lesson_playout and not s.get('lesson_playout') and (s.get('lesson_progress') or {}).get('status')=='solved'
+        if (kind in ('play','submit_selection') or (kind=='review_move' and did_review)) and (not was_lesson_playout or did_review or playout_solved) and s.get('assessment') and s.get('lesson') and s['lesson'].get('id')!='custom':
             lesson=s['lesson'];assessment=s['assessment']
             if isinstance(assessment.get('correct'),bool):
                 count=sum(a['lesson_id']==lesson['id'] for a in profile['attempts'])+1
@@ -495,20 +497,35 @@ def public(s):
             for item in value: redact(item)
     redact(out)
     moves=s.get('moves') or []
+    def matches(actual,expected):
+        return not actual.get('pass') and all(actual.get(field)==expected.get(field) for field in ('x','y','color'))
     if (s.get('mode')=='lesson' and s.get('lesson_attempted')
             and (s.get('assessment') or {}).get('correct') is not True
             and not s.get('demo_active') and 1<=len(moves)<=4
             and supports_eye_order(s.get('lesson'))):
         replay=teacher_replay(s)
         examples=(replay or {}).get('order_examples',[])
-        def matches(actual,expected):
-            return not actual.get('pass') and all(actual.get(field)==expected.get(field) for field in ('x','y','color'))
         prefix=moves[:1] if len(moves)<=2 else moves[:3]
         if replay and replay.get('continuation') and any(
                 example.get('split') is False
                 and all(matches(actual,frame['move']) for actual,frame in zip(prefix,example['steps']))
                 for example in examples):
             out['lesson_coach']={'order':{name:replay[name] for name in ('steps','continuation','order_examples')}}
+    if (s.get('mode')=='lesson' and s.get('lesson_attempted') and moves
+            and not s.get('demo_active') and supports_gate_order(s.get('lesson'))
+            and (lesson_playout_active(s) or (s.get('lesson_progress') or {}).get('status')=='solved')):
+        replay=teacher_replay(s)
+        if replay and replay.get('gate_order') and matches(moves[0],replay['steps'][2]['move']):
+            first=replay['steps'][0]['move']
+            escape={**first,'color':3-s['initial_player']}
+            if len(moves)<=2 or matches(moves[2],first) or matches(moves[1],escape):
+                out['lesson_coach']={'order':{name:replay[name] for name in ('initial_board','steps','gate_order')}}
+                out['lesson_coach']['order']['result']=(s.get('assessment') or {}).get('proof',{}).get('explanation')
+    if (s.get('mode')=='lesson' and s.get('lesson_attempted') and not s.get('demo_active')
+            and (s.get('assessment') or {}).get('proof',{}).get('kind') in ('transposition','forced_capture','capture')):
+        replay=teacher_replay(s,continuation=True)
+        if replay:
+            out.setdefault('lesson_coach',{}).update(text=s['assessment']['explanation'],replay=replay)
     out['engine']=engine_info()
     return out
 
@@ -608,6 +625,13 @@ def apply(s,a):
             s['assessment']=free_feedback(before,s['board'],{'x':x,'y':y},color,s['captures']['black' if color==1 else 'white']-captured_before)
             s['last_human_assessment']=copy.deepcopy(s['assessment']);s['marks']=copy.deepcopy(s['assessment'].get('marks',[]))
             s['lesson_progress']={'status':'exploring','ply':len(s['moves']),'message':'已保留这手，KataGo 正在根据当前局面应对。'}
+            proof=reordered_proof(s)
+            if proof:
+                s['assisted']=True
+                s['lesson_playout']=False
+                s['assessment'].update(correct=True,summary='这条走法也达到了目标。',explanation=proof['explanation'],proof=proof)
+                s['lesson_progress']={'status':'solved','ply':len(s['moves']),'message':s['assessment']['summary']}
+                s['last_human_assessment']=copy.deepcopy(s['assessment'])
             s['message']=s['assessment'].get('summary','')+' '+s['assessment'].get('explanation','')
         elif ((s.get('lesson') or {}).get('objective') or {}).get('kind')=='select_stones':
             raise ValueError('请点选白子并提交答案，不要在棋盘上落子。')

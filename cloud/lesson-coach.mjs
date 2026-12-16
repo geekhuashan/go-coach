@@ -130,7 +130,8 @@ function gateFinish(reference,explanation){
   Object.assign(step,details);
   prior=step.board;
  }
- reference.steps.push(...steps);
+ // The order comparison still needs the original three moves.
+ reference.steps=reference.steps.concat(steps);
  return focus;
 }
 
@@ -158,11 +159,24 @@ export function lessonCoach(state,explanation){
  const move=moves[index],before=state.history?.[index]?.board;
  if(!before||!move||move.pass||move.color!==state.initial_player)return null;
  const continuing=state.history[index].lesson_attempted;
- if(continuing&&(moves.length>4||lessonFamily(lesson)!=='live'))return null;
- const after=state.history[index+1]?.board||state.board;
  const gate=isGate(lesson);
+ if(continuing&&!assessment.proof&&(moves.length>4||(!gate&&lessonFamily(lesson)!=='live')))return null;
+ const after=state.history[index+1]?.board||state.board;
  const reference=state.lesson_attempted?teacherReplay(state,explanation):null;
- const order=assessment.correct===true?null:orderEvidence(reference,moves);
+ const swap=reference?.gate_order&&sameMove(moves[0],reference.steps[2].move)&&
+  (moves.length<=2||sameMove(moves[2],reference.steps[0].move)||assessment.proof);
+ const order=swap?{initial_board:reference.initial_board,steps:reference.steps,gate_order:reference.gate_order,result:assessment.proof?.explanation}:
+  assessment.correct===true?null:orderEvidence(reference,moves);
+ if(continuing&&assessment.proof){
+  const start=Math.max(0,moves.length-8);
+  const steps=moves.slice(start).map((played,i)=>{
+   const board=state.history[start+i+1]?.board||state.board;
+   const detail=played.pass?{text:name(played.color)+'棋停一手。',marks:[]}:describeMove(state.history[start+i].board,board,played);
+   return {move:played,board,...detail};
+  });
+  return {text:assessment.explanation,order,replay:{title:'你是怎样做到的',label:'我的走法',
+   initial_board:state.history[start].board,size:state.size,steps,examples:[]}};
+ }
  if(continuing)return order?{order}:null;
  const exact=reference&&moves.length===reference.steps.length&&moves.every((played,ply)=>sameMove(played,reference.steps[ply]?.move));
  const comparable=reference&&reference.source!=='history'&&moves.slice(0,index).every((played,ply)=>sameMove(played,reference.steps[ply]?.move));

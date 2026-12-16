@@ -24,6 +24,69 @@ function exercise(owner) {
 const play = (state,x,y) => applyAction(state,{type:'play',x,y},{}).state;
 const respond = (state,x,y) => applyAction(state,{type:'ai_move'},{aiMove:{x,y}}).state;
 
+// Two isolated stones, each with a liberty on the same intersection.
+function gate(owner) {
+  const stones = [[4,5],[7,4],[6,5],[3,3],[5,3]].map(([x,y])=>({x,y,color:owner}));
+  for (const x of [4,6]) stones.push({x,y:4,color:3-owner});
+  const seal = {move:[3,4],correct:true,children:[]};
+  const answer = {move:[6,3],children:[seal]};
+  return lessonState({id:'gate-order',concept:'制造闷吃',sequence:true,size:9,
+    objective:{kind:'authored_solution'},to_play:owner,stones,tree:{children:[{move:[5,4],children:[answer]}]}});
+}
+
+test('a reversed pair only completes a problem after the reply and the actual result are checked',()=>{
+  for (const owner of [1,2]) {
+    const initial = gate(owner);
+    const swapped = play(initial,3,4);
+    assert.equal(swapped.assessment.correct,null);
+    const extension = {x:4,y:3,color:3-owner};
+    const take = {x:4,y:2,color:owner};
+    const notes = {demos:[{from:'after',frames:[{move:extension},{move:take}]}]};
+    const coach = lessonCoach(swapped,notes);
+    assert.equal(coach.replay.examples[0].steps.length,5);
+    const order = coach.order;
+    assert.equal(order.steps.length,3);
+    const demo = VisualTeacher.orderLesson(order,swapped.moves);
+    assert.match(demo.tip,/F5.*3 子.*3 口气/);
+    assert.equal(VisualTeacher.orderLesson(order,[{x:2,y:2,color:owner}]),null);
+    const connected = respond(swapped,5,4);
+    const blocked = applyAction(connected,{type:'play',x:4,y:3},{});
+    assert.equal(blocked.event,null);
+    assert.equal(blocked.state.lesson_playout,true);
+    assert.deepEqual(demo.steps.at(-1).results[0].frame.board,connected.board);
+
+    const sameReply = respond(swapped,6,3);
+    const completed = applyAction(sameReply,{type:'play',x:5,y:4},{});
+    assert.equal(completed.state.assessment.proof.kind,'transposition');
+    assert.equal(completed.event.correct,true);
+    assert.equal(completed.event.assisted,true);
+    assert.equal(completed.state.lesson_playout,false);
+    assert.deepEqual(completed.state.board,play(play(initial,5,4),3,4).board);
+    assert.deepEqual(lessonCoach(completed.state).replay.steps.map(step=>step.move),completed.state.moves);
+    assert.throws(()=>play(completed.state,8,8),/本轮练习已结束/);
+    const ignored = respond(swapped,8,8);
+    assert.equal(play(ignored,5,4).assessment.proof.kind,'forced_capture');
+    assert.equal(play(ignored,0,1).assessment.correct,null);
+  }
+});
+
+test('the same attack points do not prove a trap if the last liberty is an exit',()=>{
+  const start = gate(1);
+  const escaped = play(respond(play(start,3,4),4,3),5,4);
+  assert.equal(escaped.assessment.correct,null);
+  const saved = respond(escaped,4,2);
+  assert.equal(play(saved,8,8).assessment.correct,null);
+  const lost = respond(escaped,0,0);
+  const capture = play(lost,4,2);
+  assert.equal(capture.assessment.proof.kind,'capture');
+  assert.equal(capture.lesson_playout,false);
+  const ambiguous = gate(1);
+  ambiguous.lesson.marks=[{x:6,y:4,label:'△'}];
+  const other = play(ambiguous,3,4);
+  assert.equal(lessonCoach(other)?.order,undefined);
+  assert.equal(play(respond(other,8,8),5,4).assessment.correct,null);
+});
+
 test('a premature double atari explains the counter before and after a reply without grading the example',()=>{
   for (const owner of [1,2]) {
     const initial = exercise(owner);

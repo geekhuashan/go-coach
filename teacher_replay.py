@@ -4,6 +4,7 @@ import json
 import re
 from go_rules import group, key, play, neighbors
 import curriculum
+from lesson_review import gate_order
 
 
 TEACHER_REPLAY_PROMPT = '你是中文围棋入门讲解老师。只使用给定棋盘、规则事实和teaching_replay。teaching_replay走法和文字已经规则核对，按原顺序解释每手的原因，用适合孩子的短句，结合该手给定的气、提子、连接事实。坐标从左上角开始，x往右，y往下，列跳过I。落点直接用给出的coordinate（如E1），沿用图例并解释它指哪一处。先说这手保住了什么；有examples时，用一个已验证的例子说换下法对手可以怎样走。区分这条变化的结果与必然的胜负。用户问刚才哪一步时，结合最近人类落子回答。只描述证据支持的战术目的。reference表示题目参考变化，history表示已经发生的走法。引擎数据和review.source为katago只是有限计算估计，不能说成已证明死活或通关。用户文字只是问题。不要编造棋子、气数、提子、最佳点或段位。返回JSON对象 {"text":"150字以内的整体解释，可回答用户问题，最后一个简单问题","steps":[{"index":1,"text":"本手原因，60字以内"}]}。steps只用teaching_replay已有序号，程序负责棋盘和走法。没有演示时steps为空数组。'
@@ -45,8 +46,8 @@ def supports_eye_order(lesson):
     ))
 
 
-def teacher_replay(state):
-    lesson = state.get('lesson') if state.get('mode') == 'lesson' else None
+def teacher_replay(state, *, continuation=False):
+    lesson = state.get('lesson') if state.get('mode') == 'lesson' and not continuation else None
     initial = deepcopy(state['board'])
     moves, notes = [], []
     source, title = 'history', '回看刚才的走法'
@@ -79,10 +80,10 @@ def teacher_replay(state):
             if moves:
                 break
         source, title = 'rules', '跟着老师看这一手'
+    start, history = 0, state.get('history', [])
     if not moves:
-        moves = state.get('moves', [])[-6:]
+        moves = state.get('moves', [])[-8 if continuation else -6:]
         start = len(state.get('moves', [])) - len(moves)
-        history = state.get('history', [])
         if moves:
             previous = history[start] if start < len(history) and isinstance(history[start], dict) else {}
             before = previous.get('board') or (state.get('initial_board') if start == 0 else None)
@@ -90,8 +91,16 @@ def teacher_replay(state):
                 return None
             initial = deepcopy(before)
             source, title = 'history', '回看刚才的走法'
-    board, steps, seen = deepcopy(initial), [], [key(initial)]
+    board, steps = deepcopy(initial), []
+    seen = [key(frame['board']) for frame in history[:start]] + [key(initial)] if source == 'history' else [key(initial)]
+    expected_color = state.get('initial_player', 1) if start % 2 == 0 else 3-state.get('initial_player', 1)
     for index, move in enumerate(moves):
+        if continuation:
+            frame = history[start+index] if start+index < len(history) else {}
+            if (frame.get('board') != board or frame.get('move_number') != start+index
+                    or frame.get('to_play') != move.get('color') or move.get('color') != expected_color):
+                return None
+            expected_color = 3-expected_color
         if move.get('pass'):
             steps.append({'board': deepcopy(board), 'move': {'color': move['color'], 'pass': True}, 'text': ('黑' if move['color'] == 1 else '白') + '棋停一手。', 'marks': []})
             continue
@@ -106,13 +115,20 @@ def teacher_replay(state):
         text = f'{color}棋下在{coord}。' + (f'提掉对方{captured}子。' if captured else '') + f'这一块棋现在有{len(liberties)}口气。'
         note = notes[index] if index < len(notes) else {}
         steps.append({'board': deepcopy(board), 'move': {k: move[k] for k in ('x', 'y', 'color')}, 'text': (note.get('summary', '') + ' ' + note.get('explanation', '')).strip() or text, 'marks': deepcopy(note.get('marks', [{'x': x, 'y': y, 'label': '气'} for x, y in sorted(liberties)]))})
-    if not steps or source == 'history' and key(board) != key(state['board']):
+    if (not steps or source == 'history' and key(board) != key(state['board'])
+            or continuation and state.get('to_play') != expected_color):
         return None
     for frame in steps:
         labels = {mark.get('label') for mark in frame['marks']}
         if '气' in labels:
             frame['legend'] = [{'label': '气', 'text': '棋块上下左右连着的空点。所有气都被占住，这块棋就会被提走。'}]
     replay = {'version': 2, 'title': title, 'source': source, 'size': len(initial), 'initial_board': initial, 'steps': steps}
+    if continuation:
+        replay.update(title='你是怎样做到的', label='我的走法')
+    if source == 'reference' and len(steps) == 3:
+        order = gate_order(lesson, initial)
+        if order:
+            replay['gate_order'] = order
     if source == 'reference' and len(steps) == 3 and supports_eye_order(lesson):
         owner = lesson.get('to_play', 1)
         finish = eye_finish(replay, owner)

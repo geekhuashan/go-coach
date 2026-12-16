@@ -1,6 +1,6 @@
 import {clone,group,play,key,coord,boardFor} from './rules.mjs';
 import {grade,publicLesson,recommend,practice} from './curriculum.mjs';
-import {goalProof,equivalentNode} from './lesson-goals.mjs';
+import {goalProof,equivalentNode,reorderedProof} from './lesson-goals.mjs';
 import {scorePosition,scoreWithDead,verifyScore,scoringRequested} from './free-play.mjs';
 export function blank(size=9){if(![9,19].includes(size))throw new Error('请选择9路或19路棋盘。');const board=Array.from({length:size},()=>Array(size).fill(0));return {size,board,initial_board:clone(board),to_play:1,initial_player:1,move_number:0,moves:[],captures:{black:0,white:0},last_move:null,mode:'free',lesson:null,marks:[],message:'黑棋先行。',history:[],ended:false,passes:0,feedback:[],demo_active:false,demo_step:0,demo_total:0,lesson_attempted:false,lesson_playout:false,assisted:false,assessment:null,last_human_assessment:null};}
 export function lessonState(lesson){const s=blank(lesson.size||9);s.mode='lesson';s.lesson=clone(lesson);s.board=boardFor(lesson);s.initial_board=clone(s.board);s.to_play=s.initial_player=lesson.to_play||1;s.message=lesson.prompt;s.marks=clone(lesson.marks||[]);if(lesson.sequence)s.lesson_progress={status:'playing',ply:0,message:'连续计算题：你落子后，对手会按收录变化自动应手。'};else if(lesson.objective?.kind==='choose_answer')s.lesson_progress={status:'choosing',ply:0,message:'选择一个答案，再提交判断。'};else if(lesson.objective?.kind==='select_stones')s.lesson_progress={status:'selecting',ply:0,message:'点选符合题意的白子，再提交答案。'};return s;}
@@ -85,9 +85,13 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
    const before=clone(s.board),result=move(s,a.x,a.y);
    s.assessment=ruleFeedback(before,s.board,a.x,a.y,3-s.to_play,result.captured);
    s.lesson_progress={status:'exploring',ply:s.moves.length,message:'已保留这手，KataGo 正在根据当前局面应对。'};
-   if(result.captured&&s.lesson.sequence&&captureGoalComplete(s)&&s.history.some(frame=>frame.lesson_progress?.status==='unlisted'&&frame.assessment?.correct===null)){
+   const pending=frame=>frame?.lesson_progress?.status==='unlisted'&&frame.assessment?.correct===null;
+   const proof=pending(s.history[1])?reorderedProof(s,result.captured):null;
+   if(proof||result.captured&&s.lesson.sequence&&captureGoalComplete(s)&&s.history.some(pending)){
     s.assisted=true;s.lesson_playout=false;
-    s.assessment={...s.assessment,correct:true,summary:'续弈中提掉了目标棋，完成本题。',explanation:'这次按辅助完成记录。'};
+    s.assessment=proof
+     ?{...s.assessment,correct:true,summary:'这条走法也达到了目标。',explanation:proof.explanation,proof}
+     :{...s.assessment,correct:true,summary:'续弈中提掉了目标棋，完成本题。',explanation:'这次按辅助完成记录。'};
     s.lesson_progress={status:'solved',ply:s.moves.length,message:s.assessment.summary};
    }
    s.last_human_assessment=clone(s.assessment);s.marks=clone(s.assessment.marks||[]);s.message=s.assessment.summary+' '+s.assessment.explanation;

@@ -4,7 +4,8 @@ import json
 import math
 from pathlib import Path
 import re
-from go_rules import group, key, play
+from go_rules import group, key, neighbors, play
+from study_path import book_labels
 
 COLS='ABCDEFGHJKLMNOPQRSTUVWXYZ'
 BOOK=Path(__file__).resolve().parent/'data/gogameguru/review-variations.json'
@@ -68,6 +69,195 @@ def capture_goal_complete(state):
 
 def rule_review(state):
     return dict(source='rules',verdict='solved',summary='目标已提掉，这手完成了题目。',explanation='已按实际落子历史核对目标提子，可以通过本题，不要求与参考答案完全相同。',pv=[],reference_move=None) if capture_goal_complete(state) else None
+
+
+def supports_gate_order(lesson):
+    return bool(lesson and book_labels(lesson).get('concept') in (
+        '闷吃', '制造闷吃', '门吃', '制造门吃', '关门吃', 'gate',
+    ))
+
+
+def short_answer(lesson, initial):
+    """Only an unambiguous, capture-free, explicitly correct three-ply answer."""
+    if not lesson.get('sequence') or lesson.get('objective', {}).get('kind') != 'authored_solution':
+        return None
+    node, color = lesson.get('tree', {}), lesson.get('to_play', 1)
+    boards, moves, seen = [initial], [], [key(initial)]
+    for _ in range(3):
+        children = node.get('children', [])
+        if len(children) != 1:
+            return None
+        node = children[0]
+        try:
+            after, captured = play(boards[-1], *node['move'], color, seen)
+        except ValueError:
+            return None
+        if captured:
+            return None
+        moves.append(node['move'])
+        boards.append(after)
+        seen.append(key(after))
+        color = 3-color
+    if node.get('correct') is not True or node.get('children'):
+        return None
+    return {'moves': moves, 'boards': boards, 'seen': seen}
+
+
+def _atari_target(board, move, defender):
+    threats = [group(board, x, y) for x, y in neighbors(board, *move) if board[y][x] == defender]
+    threats = [block for block in threats if len(block[1]) == 1]
+    if not threats or any(block[0] != threats[0][0] for block in threats):
+        return None
+    return threats[0]
+
+
+def _direct_capture(board, target, attacker, seen):
+    if any(board[y][x] != 3-attacker for x, y in target):
+        return None
+    _, liberties = group(board, *min(target))
+    if len(liberties) != 1:
+        return None
+    point = next(iter(liberties))
+    try:
+        after, _ = play(board, *point, attacker, seen)
+    except ValueError:
+        return None
+    return point if all(after[y][x] == 0 for x, y in target) else None
+
+
+def _forced_capture(board, target, attacker, seen):
+    """Every local extension and neighbouring countercapture must lose next ply."""
+    direct = _direct_capture(board, target, attacker, seen)
+    if direct is None:
+        return None
+    stones, liberties = group(board, *min(target))
+    defenses = set(liberties)
+    for point in {point for stone in stones for point in neighbors(board, *stone)}:
+        x, y = point
+        if board[y][x] == attacker:
+            _, escapes = group(board, x, y)
+            if len(escapes) == 1:
+                defenses.update(escapes)
+    line = []
+    for reply in sorted(defenses):
+        try:
+            after, _ = play(board, *reply, 3-attacker, seen)
+        except ValueError:
+            continue
+        capture = _direct_capture(after, target, attacker, [*seen, key(after)])
+        if capture is None:
+            return None
+        line = [list(reply), list(capture)]
+    return {'direct': direct, 'line': line}
+
+
+def _trapped_block(lesson, answer):
+    if not supports_gate_order(lesson):
+        return None
+    initial, final = answer['boards'][0], answer['boards'][3]
+    attacker = lesson.get('to_play', 1)
+    block = _atari_target(final, answer['moves'][2], 3-attacker)
+    if not block:
+        return None
+    stones, _ = block
+    if any(initial[y][x] != 3-attacker for x, y in stones) or group(initial, *min(stones))[0] != stones:
+        return None
+    if any(initial[mark['y']][mark['x']] == 3-attacker and (mark['x'], mark['y']) not in stones
+           for mark in lesson.get('marks', [])):
+        return None
+    return stones if _forced_capture(final, stones, attacker, answer['seen']) else None
+
+
+def gate_order(lesson, initial):
+    """Verify that taking the other end first lets the two original blocks join."""
+    if not supports_gate_order(lesson):
+        return None
+    answer = short_answer(lesson, initial)
+    if not answer:
+        return None
+    target = _trapped_block(lesson, answer)
+    first, reply, last = answer['moves']
+    attacker = lesson.get('to_play', 1)
+    side = _atari_target(answer['boards'][1], first, 3-attacker)
+    if not target or not side or side[1] != {tuple(reply)} or target & side[0]:
+        return None
+    try:
+        early, first_capture = play(initial, *last, attacker, [key(initial)])
+        same_reply, reply_capture = play(early, *reply, 3-attacker, [key(initial), key(early)])
+        transposed, last_capture = play(same_reply, *first, attacker, [key(initial), key(early), key(same_reply)])
+        escaped, _ = play(early, *first, 3-attacker, [key(initial), key(early)])
+    except ValueError:
+        return None
+    if first_capture or reply_capture or last_capture or key(transposed) != answer['seen'][3]:
+        return None
+    joined, liberties = group(escaped, *first)
+    if len(liberties) < 3 or not (target | side[0]) <= joined:
+        return None
+    return {'target': list(min(target)), 'side': list(min(side[0]))}
+
+
+def _replay_history(state):
+    board, moves, history = state['initial_board'], state['moves'], state['history']
+    if len(history) != len(moves):
+        return None
+    color, seen, captures = state['initial_player'], [key(board)], []
+    for index, (move, frame) in enumerate(zip(moves, history)):
+        if (key(frame['board']) != key(board) or frame.get('move_number') != index
+                or frame.get('to_play') != color or move.get('color') != color
+                or (frame.get('assessment') or {}).get('correct') is False):
+            return None
+        captured = 0
+        if not move.get('pass'):
+            try:
+                board, captured = play(board, move['x'], move['y'], color, seen)
+            except ValueError:
+                return None
+            seen.append(key(board))
+        captures.append(captured)
+        color = 3-color
+    return (seen, captures) if key(board) == key(state['board']) and color == state['to_play'] else None
+
+
+def reordered_proof(state):
+    moves, history = state.get('moves', []), state.get('history', [])
+    lesson = state.get('lesson') or {}
+    if (state.get('mode') != 'lesson' or state.get('demo_active') or len(moves) < 3
+            or len(history) < 2 or moves[1].get('pass')
+            or (history[1].get('lesson_progress') or {}).get('status') != 'unlisted'
+            or (history[1].get('assessment') or {}).get('correct') is not None
+            or state['initial_player'] != lesson.get('to_play', 1)):
+        return None
+    answer = short_answer(lesson, state['initial_board'])
+    if not answer:
+        return None
+    first, reply, last = answer['moves']
+    attacker = state['initial_player']
+    def matches(move, point, color):
+        return not move.get('pass') and move.get('color') == color and [move.get('x'), move.get('y')] == list(point)
+    if not matches(moves[0], last, attacker) or not matches(moves[2], first, attacker):
+        return None
+    replayed = _replay_history(state)
+    if not replayed:
+        return None
+    seen, captures = replayed
+    if (len(moves) == 3 and not any(captures) and matches(moves[1], reply, 3-attacker)
+            and key(state['board']) == answer['seen'][3]):
+        defender = '白' if attacker == 1 else '黑'
+        explanation = (f'你先下 {coord(*last, state["size"])}，{defender}棋应在 {coord(*reply, state["size"])}，'
+                       f'你再下 {coord(*first, state["size"])}。这次两手换了顺序，最后的棋形和参考答案完全一样。')
+        return {'kind': 'transposition', 'explanation': explanation}
+    if len(moves) > 3 and not captures[-1]:
+        return None
+    target = _trapped_block(lesson, answer)
+    if not target or any(frame['board'][y][x] != 3-attacker for frame in history for x, y in target):
+        return None
+    if captures[-1] and moves[-1]['color'] == attacker and all(state['board'][y][x] == 0 for x, y in target):
+        return {'kind': 'capture', 'explanation': f'已按实际落子历史核对，目标棋块原来的 {len(target)} 颗棋子已全部提掉。'}
+    if len(moves) == 3:
+        proof = _forced_capture(state['board'], target, attacker, seen)
+        if proof:
+            return {'kind': 'forced_capture', 'line': proof['line'], 'explanation': f'这次换了顺序也闷住了目标棋，只剩 {coord(*proof["direct"], state["size"])} 一口气，局部逃出或反提后仍会被下一手提掉。'}
+    return None
 
 
 def author_review(state,trusted_lesson):

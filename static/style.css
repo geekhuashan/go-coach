@@ -774,6 +774,110 @@ body[data-native-toolbar] #private-app .play-tools #open-growth{flex-direction:r
 body[data-native-toolbar] #private-app .play-tools #open-menu span{display:inline}
 body[data-native-toolbar] #private-app .play-tools :is(.compact-brand,#current-mode){display:none}
 body[data-cloud-account] #private-app .play-tools #current-learner{max-width:min(32vw,16em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* GoCoachToolbar/1 hands navigation to the visible WebView toolbar. */
+#private-app .play-tools .native-board-link[hidden]{display:none}
+body[data-board-toolbar] #private-app .play-tools .native-board-link{
+ display:inline-flex;align-items:center;justify-content:center;flex:none;gap:4px;
+ min-width:44px;min-height:44px;padding:0 10px;border:0;border-radius:10px;
+ background:transparent;color:var(--tool-green);font-family:inherit;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap
+}
+body[data-board-toolbar] #private-app .play-tools #native-board-home{padding-left:6px}
+body[data-board-toolbar] #private-app .play-tools #native-board-account{background:#edf1e6}
+body[data-board-toolbar] #private-app .play-tools :is(.native-board-link,#open-menu,#open-growth):focus-visible{
+ outline:3px solid #a7762e;outline-offset:2px
+}
+body[data-board-toolbar] #private-app .play-tools .native-board-link:hover{background:#e7eddf}
+body[data-board-toolbar] #private-app .play-tools .native-board-link:active{background:#dae5d4}
+body[data-board-toolbar] #private-app .play-tools .play-bar{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:4px;padding-right:0
+}
+body[data-board-toolbar] #private-app .play-tools #current-learner{
+ display:block;margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+body[data-board-toolbar] #private-app .play-tools .play-context{margin:0;min-width:0}
+body[data-board-toolbar] #private-app .play-tools #native-board-home{order:0}
+body[data-board-toolbar] #private-app .play-tools .play-context{order:1}
+body[data-board-toolbar] #private-app .play-tools #open-growth{order:2}
+body[data-board-toolbar] #private-app .play-tools #native-board-account{order:3}
+body[data-board-toolbar] #private-app .play-tools #open-menu{order:4}
+html[data-native-game] body[data-board-toolbar] #private-app .play-tools{padding-right:10px}
+html[data-native-game]:has(body[data-board-toolbar]) .app-drawer>.drawer-heading,
+html[data-native-game]:has(body[data-board-toolbar]) #chapter-question-panel>.drawer-heading{padding-right:0}
+@media(min-width:740px){
+ body[data-board-toolbar] #private-app:not(:has(#view-board[hidden])) .play-tools{
+  display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding:7px 10px
+ }
+ body[data-board-toolbar] #private-app:not(:has(#view-board[hidden])) .play-tools :is(.play-bar,.play-launcher){display:contents}
+ body[data-board-toolbar] #private-app .play-tools #native-board-home{order:0}
+ body[data-board-toolbar] #private-app .play-tools .play-context{order:1;flex:0 1 100px}
+ body[data-board-toolbar] #private-app .play-tools .play-mode-row{order:2;padding:0;border:0;width:auto}
+ body[data-board-toolbar] #private-app .play-tools .play-launcher[data-play-mode=free] .play-mode-row{width:auto;flex:0 1 auto;margin-right:0}
+ body[data-board-toolbar] #private-app .play-tools #practice-controls{order:3;flex:1 1 240px;margin:0;gap:6px}
+ body[data-board-toolbar] #private-app .play-tools #practice-progress{margin-left:auto}
+ body[data-board-toolbar] #private-app .play-tools #open-growth{order:4;margin-left:auto}
+ body[data-board-toolbar] #private-app .play-tools #native-board-account{order:5}
+ body[data-board-toolbar] #private-app .play-tools #open-menu{order:6}
+ body[data-board-toolbar] #private-app .play-tools #free-play-controls{order:7;flex-basis:100%}
+ body[data-board-toolbar] #private-app .play-tools #free-play-controls:not(:has(#match-settings[open])){order:3;flex:1 1 auto;padding:0}
+ body[data-board-toolbar] #private-app .play-tools .primary-modes button{padding-inline:10px;font-size:14px}
+ body[data-board-toolbar] #private-app .play-tools #pick-question{padding-inline:10px;font-size:14px}
+ body[data-board-toolbar] #private-app .play-tools #practice-mode{font-size:13px}
+}
+@media(min-width:740px) and (max-width:1050px){
+ body[data-board-toolbar] #private-app .play-tools .play-context{display:none}
+ body[data-board-toolbar] #private-app .play-tools #practice-controls{flex-basis:220px}
+ body[data-board-toolbar] #private-app .play-tools #practice-progress{font-size:11px}
+ body[data-board-toolbar] #private-app .play-tools #open-growth{font-size:12px;gap:3px;padding:0 4px}
+ body[data-board-toolbar] #private-app .play-tools #open-growth span span{display:none}
+ body[data-board-toolbar] #private-app .play-tools #open-menu{padding-inline:8px}
+}
+@media(max-width:739px){
+ body[data-board-toolbar] #private-app .play-tools{margin-block:8px;padding:4px 6px 6px}
+ body[data-board-toolbar] #private-app .play-tools .play-launcher{margin-top:2px;padding-top:5px}
+ body[data-board-toolbar] #private-app .play-tools .play-launcher[data-play-mode=free] .play-mode-row{width:auto;flex:1 1 auto}
+ body[data-board-toolbar] #private-app .play-tools #free-play-controls:not(:has(#match-settings[open])){flex:0 1 auto}
+ body[data-board-toolbar] #private-app .play-tools #open-growth{font-size:12px;gap:3px;padding:0 4px}
+ body[data-board-toolbar] #private-app .play-tools #open-growth svg{width:18px;height:18px}
+ body[data-board-toolbar] #private-app .play-tools #open-menu{width:44px;padding:0}
+ body[data-board-toolbar] #private-app .play-tools #open-menu span{display:none}
+ body[data-board-toolbar] #private-app .play-tools #current-learner{padding:4px;font-size:11px}
+}
+@media(max-width:359px){
+ body[data-board-toolbar] #private-app .play-tools .play-bar{column-gap:2px}
+ body[data-board-toolbar] #private-app .play-tools .native-board-link{padding-inline:6px;font-size:13px}
+ body[data-board-toolbar] #private-app .play-tools .play-context{visibility:hidden}
+}
+@media(min-width:900px) and (min-height:500px) and (orientation:landscape){
+ body[data-board-toolbar] #private-app .play-tools~#view-board .board-card{
+  --board-room:min(calc(100vw - 358px),max(240px,calc(100dvh - var(--tools-height,60px) - 54px)),1082px)
+ }
+}
+@media(min-width:640px) and (max-width:899px) and (orientation:landscape){
+ body[data-board-toolbar] #private-app #view-board .workspace{max-width:none}
+ body[data-board-toolbar] #private-app #view-board .board-card{
+  --board-room:min(calc(100vw - 300px),max(140px,calc(100dvh - var(--tools-height,114px) - 42px)));
+  display:grid;grid-template-columns:var(--board-room) minmax(0,1fr);
+  grid-template-areas:"board context" "board controls";grid-template-rows:auto minmax(0,1fr);
+  height:calc(var(--board-room) + 18px);gap:8px 12px;padding:8px
+ }
+ body[data-board-toolbar] #private-app #view-board .board-shell{
+  grid-area:board;width:100%;max-width:none;height:auto;margin:0;align-self:start
+ }
+ body[data-board-toolbar] #private-app #view-board .board-shell.board-zoomed{height:var(--board-room);overflow:auto}
+ body[data-board-toolbar] #private-app #view-board .board-context{
+  grid-area:context;max-height:calc(var(--board-room) * .4);overflow-y:auto;padding:0;min-width:0
+ }
+ body[data-board-toolbar] #private-app #view-board .board-heading{gap:6px;align-items:flex-start;flex-direction:column}
+ body[data-board-toolbar] #private-app #view-board .board-heading h2{font-size:15px}
+ body[data-board-toolbar] #private-app #view-board .board-prompt{font-size:12px;margin-top:5px}
+ body[data-board-toolbar] #private-app #view-board .board-controls{
+  grid-area:controls;min-height:0;height:100%;max-height:none;overflow-y:auto;padding:0 2px 4px;overscroll-behavior:contain
+ }
+ body[data-board-toolbar] #private-app #view-board .board-actions{display:flex;flex-wrap:wrap}
+ body[data-board-toolbar] #private-app #view-board .board-actions button{flex:1 0 auto}
+ body[data-board-toolbar] #private-app #view-board .inline-assessment{white-space:normal}
+}
 @media(forced-colors:active){#private-app .play-tools #practice-mode{appearance:auto;padding-inline:4px}}
 .login-panel{display:grid;grid-template-columns:1fr 1fr;max-width:880px;margin:4vh auto 7vh;padding:0;overflow:hidden;border-radius:24px;box-shadow:0 24px 80px #243c360b}
 .login-story{padding:44px 40px;background:#e9eee2}

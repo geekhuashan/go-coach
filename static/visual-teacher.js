@@ -189,11 +189,61 @@ globalThis.VisualTeacher = (() => {
     return replay;
   }
 
-  // Turn two verified lines into one playback, restarting from the same board
-  // at the change of order. Never use an example for a different first move.
+  function gateComparison(source, moves) {
+    const [attack,reply,seal] = source.steps;
+    const initial = source.initial_board, played = moves[0];
+    if (!initial || played.color !== seal.move.color || !same(played,seal.move)) return null;
+    const size = initial.length, own = colorName(played.color), enemy = colorName(reply.move.color);
+    const point = ([x,y]) => ({x,y});
+    const target = point(source.gate_order.target), side = point(source.gate_order.side);
+    const place = move => coord(move,size);
+    const pivot = place(attack.move), early = place(played), answer = place(reply.move);
+    const seen = new Set([boardKey(initial)]);
+    const trial = play(initial,played,played.color,seen);
+    if (!trial.board) return null;
+    seen.add(boardKey(trial.board));
+    const connect = {...attack.move,color:reply.move.color};
+    const escape = play(trial.board,connect,connect.color,seen);
+    if (!escape.board) return null;
+    const joined = block(escape.board,connect), urgent = block(attack.board,side), trapped = block(seal.board,target);
+    if (joined.liberties.length<3 || ![side,target].every(p=>joined.stones.some(s=>same(s,p))) ||
+        urgent.liberties.length!==1 || trapped.liberties.length!==1) return null;
+
+    const marks = group => [...rings(group),...breaths(group)];
+    const liberties = joined.liberties.map(place).sort().join('、');
+    const last = place(trapped.liberties[0]);
+    const direct = [
+      {board:trial.board,move:played,number:1,heading:own+' '+early,marks:[...rings(block(trial.board,target)),...rings(block(trial.board,side)),{...connect,label:'气'}],
+        text:'先下 '+early+'，看看圈出的两块'+enemy+'。哪里能让它们连起来？'},
+      {board:escape.board,move:connect,number:2,heading:enemy+' '+pivot+' · 连接',marks:marks(joined),
+        text:'如果'+enemy+'抢到 '+pivot+'，'+joined.stones.length+' 颗子就连起来了。'+liberties+' 都是气，暂时闷不住。'}
+    ];
+    const reference = [
+      {...attack,number:1,heading:own+' '+pivot+' · 打吃',marks:marks(urgent),
+        text:'回到原局。先占住两块棋中间的 '+pivot+'，打吃圈出的 '+urgent.stones.length+' 颗子。它们只剩 '+answer+' 一口气。'},
+      {...reply,number:2,heading:enemy+' '+answer+' · 应手',marks:marks(block(reply.board,side)),
+        text:'如果'+enemy+'在 '+answer+' 救这边，另一块棋还剩哪些气？'},
+      {...seal,number:3,heading:own+' '+early+' · 闷吃',marks:marks(trapped),
+        text:'再下 '+early+'，圈里的 '+trapped.stones.length+' 颗子只剩 '+last+' 一口气。'}
+    ];
+    const [opening,closing] = [direct[1],reference[2]];
+    const connected = moves[1] && same(moves[1], connect);
+    const fork = (connected ? enemy+'抢到了 ' : '如果'+enemy+'抢到 ')+pivot+'，两块棋就连成 '+joined.stones.length+' 子，有 '+joined.liberties.length+' 口气。';
+    const tip = (source.result || (connected ? '' : '先下 '+early+'，要看对手怎么应。'))+fork+'先下 '+pivot+' 打吃，能挡住这个连接点。';
+    const results = [{label:'先下 '+early+' · '+joined.liberties.length+' 口气',frame:opening},
+      {label:'先下 '+pivot+' · 只剩一气',frame:closing}];
+    const summary = {results,pivot:attack.move,heading:'看谁占住了 '+pivot,note:'对比两种应手',
+      text:'如果'+enemy+'都应在 '+answer+'，先下哪边都能走成右图。先下 '+early+' 时，对手还可以抢 '+pivot+'，走成左图。'};
+    const sections = [{title:'先下 '+early,index:1},{title:'先下 '+pivot,index:3},{title:'对比结果',index:6}];
+    return {title:'为什么先下 '+pivot+'？',size,initial_board:initial,auto:true,tip,sections,steps:[...direct,...reference,summary]};
+  }
+
+  // Compare a played first move only with lines verified from the same initial position.
   function orderLesson(source, moves) {
     const played = moves?.[0];
-    if (!played || played.pass || source?.steps?.length !== 3 || source.continuation?.length !== 2) return null;
+    if (!played || played.pass || source?.steps?.length !== 3) return null;
+    if (source.gate_order) return gateComparison(source,moves);
+    if (source.continuation?.length !== 2) return null;
     const line = source.order_examples?.find(item => item.split === false &&
       item.steps.length === 3 && item.steps[0].move.color === played.color && same(item.steps[0].move,played));
     if (!line || !globalThis.MoveTactics) return null;
@@ -302,7 +352,7 @@ globalThis.VisualTeacher = (() => {
       steps.push(explained({...step,example:true},steps.at(-1).number+1));
     }
     return {title:follow && canFollow?'跟着老师下':'答案演示',size:source.size,initial_board:source.initial_board,
-      label:'参考走法',examples:source.order_examples||[],orderSource:source.order_examples?.length?source:null,
+      label:'参考走法',examples:source.order_examples||[],orderSource:source.order_examples?.length||source.gate_order?source:null,
       steps,guide:true,canFollow,follow:follow && canFollow,auto:!follow && canFollow,
       start:follow?start:1,total:line.length};
   }
