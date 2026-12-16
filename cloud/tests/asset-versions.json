@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261214-goals-visual-4",
-  "sha256": "601bdc275c1f9c41be3d82d83091fce886890e8ed6555103e4c25e7d5646c01b"
+  "v": "20261216-guide-2",
+  "sha256": "fef0fb119a30926f03b572cb0d5d08f7cf45d2923d5c82e8fe89e2e4728ed422"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -20,8 +20,8 @@
   "sha256": "34fbdd8c0d93ad9fca35deb0db4cff64ce38bcc028c0c5f68b684ce7450da473"
  },
  "/local-katago.js": {
-  "v": "20261214-family-1",
-  "sha256": "50196a76db6661ac22731ab12671e9d6346f36774075553962aaddcaf19ef928"
+  "v": "20261216-guide-2",
+  "sha256": "270b76b403b8df0d11388996743c3a68d6a7fc916b38bc5c8d1aab67b5e06127"
  },
  "/match-patterns.js": {
   "v": "20260913-manual",
@@ -44,11 +44,11 @@
   "sha256": "69c3792cde50008072bf48229eebc869ef9e1bc26651e2f2c6fba15cf0e901de"
  },
  "/style.css": {
-  "v": "20261214-visual-1",
-  "sha256": "8953c1f804e30c6cff9de2ddce39f063639ca7760b6278e6227efe46df9c9107"
+  "v": "20261216-guide-2",
+  "sha256": "73ce45cb1c23473eb788a7417dc6e4bad8288c50674d1efa97d2b14797c043e3"
  },
  "/visual-teacher.js": {
-  "v": "20261214-visual-4",
-  "sha256": "78389e619798bee49dd46640910be2124c7668e73bf12fe0b23cc1cfdd0fb1c4"
+  "v": "20261216-guide-2",
+  "sha256": "551b2826f42ce8038d13916f1f6dd4ed6636fda609ee251e3d5d25c9bad9ddd2"
  }
 }

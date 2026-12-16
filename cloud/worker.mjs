@@ -349,6 +349,16 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   let id;try{id=navigationLessonId(ctx.state,a,ctx)}catch(error){fail(error.message)}
   const selected=id?await fullLesson(env,ctx.hh,ctx.catalog,id):null;ctx.lessonById=requested=>requested===id?selected:null;
  }
+ // Only return the answer to this explicit request. Before grading, record help
+ // through the normal hint transaction before releasing any moves.
+ let guide;
+ if(a.type==='hint'&&a.guide===true){
+  if(ctx.state.mode!=='lesson'||!ctx.state.lesson||ctx.state.demo_active)fail('请先回到练习题。');
+  const notes=await lessonExplanation(env,ctx.hh,ctx.state);
+  guide=teacherReplay(ctx.state,notes);
+  if(!guide?.steps?.length||guide.source==='history')fail('这道题暂时没有可演示的参考答案。');
+  if(ctx.state.lesson_attempted||ctx.state.assisted)return json({...await publicContext(env,ctx),guide});
+ }
  if(['play','submit_answer','submit_selection','solution'].includes(a.type))ctx.explanation=await lessonExplanation(env,ctx.hh,ctx.state);
  let changed;try{changed=a.type==='review_move'?{state:clone(ctx.state),helped:[...ctx.helped],runs:clone(ctx.runs),event:null,note:null}:applyAction(ctx.state,a,ctx)}catch(e){fail(e.message)}let state=changed.state,aiError=null;if(a.type==='ai_move')state.engine_backend=ctx.aiBackend;
  if(a.type==='new'&&state.match?.mode==='human_ai'){
@@ -392,7 +402,10 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
  queries.push(env.DB.prepare(`INSERT OR IGNORE INTO evidence(household_id,profile_id,lesson_id,record_json,created_at) SELECT household_id,profile_id,lesson_id,record_json,created_at FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=? AND attempt_no=? AND ${guard()}`).bind(ctx.hh,ctx.profileId,event.lesson_id,event.attempt_no,ctx.hh,token));}
  if(changed.note)queries.push(env.DB.prepare(`INSERT INTO notes(household_id,profile_id,record_json,created_at) SELECT ?,?,?,? WHERE ${guard()}`).bind(ctx.hh,ctx.profileId,JSON.stringify(changed.note),changed.note.created_at,ctx.hh,token));
  for(const r of ratings){queries.push(env.DB.prepare(`INSERT INTO match_stats(household_id,profile_id,size,mode,played,wins,losses,draws) SELECT ?,?,?,?,1,?,?,? WHERE ${guard()} ON CONFLICT(household_id,profile_id,size,mode) DO UPDATE SET played=played+1,wins=wins+excluded.wins,losses=losses+excluded.losses,draws=draws+excluded.draws`).bind(ctx.hh,r.id,state.size,state.match.mode,r.wins,r.losses,r.draws,ctx.hh,token));if(r.rating!==undefined)queries.push(env.DB.prepare(`INSERT INTO ratings(household_id,profile_id,size,rating,games) SELECT ?,?,?,?,? WHERE ${guard()} ON CONFLICT(household_id,profile_id,size) DO UPDATE SET rating=excluded.rating,games=excluded.games`).bind(ctx.hh,r.id,state.size,r.rating,r.games,ctx.hh,token));}return queries;});
- if(!ok)return conflict(env,request);return json({...await publicContext(env,await load(env,request),ctx),...(aiError?{ai_error:aiError}:{})});
+ if(!ok)return conflict(env,request);
+ const current=await load(env,request);
+ if(guide&&(current.revision!==ctx.revision+1||current.profileId!==ctx.profileId))return conflict(env,request);
+ return json({...await publicContext(env,current,ctx),guide,...(aiError?{ai_error:aiError}:{})});
 }
 async function llmSettings(env){const row=await env.DB.prepare('SELECT * FROM llm_settings WHERE household_id=?').bind(household(env)).first();const settings=parse(row?.settings_json,{base_url:'',model:'',enabled:false});return {...settings,encrypted_key:row?.encrypted_key||null,has_api_key:!!row?.encrypted_key};}
 function safeSettings(s){return {base_url:s.base_url||'',model:s.model||'',enabled:!!s.enabled,has_api_key:!!s.encrypted_key};}

@@ -30,21 +30,22 @@ globalThis.LocalKataGo = (() => {
     };
   }
 
-  async function asset(name, signal, part) {
+  async function asset(name, signal, part, refresh=false) {
     const path = part ? '/human-v1/'+name : root + name;
     const expected = part?.sha256 || checksums[name];
     const key = part ? path+'?sha256='+expected : path;
     let cache, cached;
     try {
       cache = await caches.open('public-katago-v1');
-      cached = await cache.match(key);
+      if (!refresh) cached = await cache.match(key);
     } catch {}
-    const response = cached || await fetch(path, {credentials:part?'same-origin':'omit', redirect:'error', signal});
+    const response = cached || await fetch(path, {credentials:part?'same-origin':'omit', redirect:'error', signal, cache:refresh?'reload':'default'});
     if (!response.ok) throw Error();
     const bytes = await response.arrayBuffer();
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
     if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== expected) {
-      await cache?.delete(key);
+      try { await cache?.delete(key); } catch {}
+      if (cached && !signal.aborted) return asset(name,signal,part,true);
       throw Error();
     }
     if (!cached && cache && !signal.aborted) {
@@ -94,7 +95,9 @@ globalThis.LocalKataGo = (() => {
     if (workerKey!==key || cancelActive) stop();
     return new Promise((resolve, reject) => {
       const download = new AbortController();
-      const timer = setTimeout(fail, human && !worker ? 90000 : 20000);
+      let stage = worker ? '计算' : '加载模型';
+      const timeout = () => fail('超时');
+      let timer = setTimeout(timeout, worker ? 20000 : human ? 90000 : 45000);
       cancelActive = fail;
       function clear() {
         if (cancelActive===fail) cancelActive = null;
@@ -102,11 +105,12 @@ globalThis.LocalKataGo = (() => {
         signal.removeEventListener('abort', fail);
         download.abort();
       }
-      function fail() {
+      function fail(reason) {
         if (download.signal.aborted) return;
         clear();
         stop();
-        reject(Error('本机陪练未能启动或计算超时，可重试或继续手动摆棋。'));
+        const issue = reason==='超时' ? '超时' : '失败';
+        reject(Error(`本机陪练${stage}${issue}。可重试或继续手动摆棋。`));
       }
       async function run() {
         if (signal.aborted) return fail();
@@ -119,13 +123,17 @@ globalThis.LocalKataGo = (() => {
           [binary, model] = await Promise.all([asset(name+'.wasm', download.signal),
             human ? humanModel(key,download.signal,report) : asset('go-net.data', download.signal)]);
           if (download.signal.aborted) return;
-          worker = new Worker(root + name + '.js?v=20261214-family-1');
+          clearTimeout(timer);
+          stage = '启动引擎';
+          timer = setTimeout(timeout,20000);
+          worker = new Worker(root + name + '.js?v=20261216-guide-1');
           workerKey = key;
         }
         report(human?'本机真人陪练正在思考…':task==='analysis'?'本机正在分析候选点和变化…':profile?'KataGo 正在本机思考…':'正在用第一手棋测算本机速度…');
         worker.onerror = worker.onmessageerror = fail;
         worker.onmessage = ({data}) => {
           if (download.signal.aborted) return;
+          if (data?.error==='query') stage = '计算';
           const result = human ? data?.policy : task==='analysis' ? data?.analysis : data?.move;
           if (!result) return fail();
           if (task==='move') {

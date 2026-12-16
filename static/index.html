@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261214-visual-1">
+<link rel="stylesheet" href="/style.css?v=20261216-guide-2">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
-<script defer src="/local-katago.js?v=20261214-family-1"></script>
+<script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
 <script defer src="/move-coach.js?v=20261214-visual-3"></script>
-<script defer src="/visual-teacher.js?v=20261214-visual-4"></script>
+<script defer src="/visual-teacher.js?v=20261216-guide-2"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
 <script defer src="/ladder-drill.js?v=20261214-drills-1"></script>
 <script defer src="/practice-room.js?v=20261214-drills-3"></script>
-<script defer src="/app.js?v=20261214-goals-visual-4"></script></head>
+<script defer src="/app.js?v=20261216-guide-2"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -80,23 +80,26 @@
 <p id="board-prompt" class="board-prompt"></p><section id="ai-opponent" class="ai-opponent" aria-label="双方棋力和本局对战分" hidden></section><section id="score-map-note" class="score-map-note" aria-label="数子图例" hidden></section></div>
     <div class="board-shell"><svg id="board" viewBox="0 0 540 540" aria-label="9 路围棋棋盘"></svg></div>
     <div class="board-controls">
-    <section id="practice-room" hidden aria-label="本机专项练习">
-     <div id="move-advice" role="status" hidden><strong></strong><p></p></div>
-     <div class="drill-actions">
-      <button type="button" id="open-ladders" aria-haspopup="dialog">征吃挑战</button>
-      <button type="button" id="open-retries" aria-haspopup="dialog">错手重练</button>
-     </div>
-    </section>
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
      <p id="board-teacher-tip" aria-live="polite"></p>
      <div class="teacher-actions">
-      <button id="teacher-compare" type="button" aria-haspopup="dialog">为什么这样下</button>
-      <button id="teacher-try" type="button" aria-haspopup="dialog">换个走法试试</button>
-      <button id="teacher-simple" type="button" aria-haspopup="dialog">讲简单一点</button>
-      <button id="teacher-ask" type="button" aria-haspopup="dialog">自由提问</button>
+      <button id="teacher-reply" type="button" hidden>重试应手</button>
+      <button id="teacher-back" type="button" hidden>退回这一步</button>
+      <button id="teacher-guide" type="button" aria-haspopup="dialog">带我一步步下</button>
+      <button id="teacher-solution" type="button" aria-haspopup="dialog">看答案演示</button>
+      <button id="teacher-retry" type="button" hidden>自己重做</button>
      </div>
-     <small id="teacher-help-note" hidden>答题前使用数气、试下或提问，计作辅助练习。</small>
+     <small id="teacher-help-note" hidden>答题前跟练、看答案或用提示，计作辅助练习。</small>
+     <details id="teacher-more">
+      <summary>更多工具</summary>
+      <div class="teacher-actions">
+       <button id="teacher-compare" type="button" aria-haspopup="dialog">回看我的走法</button>
+       <button id="teacher-try" type="button" aria-haspopup="dialog">自由试下</button>
+       <button id="teacher-simple" type="button" aria-haspopup="dialog">一起数气</button>
+       <button id="teacher-ask" type="button" aria-haspopup="dialog">自由提问</button>
+      </div>
+     </details>
      <div class="teacher-links">
       <button id="teacher-shape" type="button" aria-haspopup="dialog" hidden>看棋形</button>
       <button id="teacher-video" type="button" aria-haspopup="dialog" hidden>看视频</button>
@@ -110,6 +113,13 @@
     <section id="growth-completion" class="go-growth-completion" aria-label="本题完成" role="status" aria-live="polite" hidden></section>
     <div id="inspection" class="inspection" aria-live="polite">点空位落子，点棋子数气。</div>
     <section id="match-score-panel" class="match-score-panel" aria-label="收官数子" hidden><strong id="score-heading" tabindex="-1">核对结果</strong><p id="score-help" class="quiet">盘上的棋子都按活棋算。还有死子没提走，可以继续下。</p><p id="match-score-detail" role="status"></p><div class="score-actions"><button id="retry-score" class="secondary" hidden>重试 AI 判断</button><button id="count-match-score" class="primary">数子看结果</button><button id="confirm-match-score" class="primary" hidden>确认结束</button><button id="confirm-scored-result" class="primary" hidden>确认并结束</button><button id="continue-match" class="secondary">继续下棋</button></div></section>
+    <section id="practice-room" hidden aria-label="本机专项练习">
+     <div id="move-advice" role="status" hidden><strong></strong><p></p></div>
+     <div class="drill-actions">
+      <button type="button" id="open-ladders" aria-haspopup="dialog">征吃挑战</button>
+      <button type="button" id="open-retries" aria-haspopup="dialog">错手重练</button>
+     </div>
+    </section>
     <div class="board-actions"><button id="open-coach" class="secondary" aria-haspopup="dialog" aria-controls="coach-drawer">讲解</button><button id="next-result" class="secondary" hidden>接着练</button><button id="undo" class="secondary">↶ 悔棋</button><button id="pass" class="secondary">停一手</button><button id="finish-game" class="primary" aria-controls="match-score-panel" hidden>下完了</button><button id="restart" class="secondary">重练</button><button id="ai-move" class="primary" hidden>请陪练下一手</button><button id="sandbox-start" class="secondary" title="黑白都由你来下，用来复盘，不记成绩">摆棋</button></div>
     <div id="sandbox-bar" class="sandbox-bar" role="group" aria-label="自己摆棋" hidden><p id="sandbox-turn" role="status" aria-live="polite"></p><p id="sandbox-help" class="quiet">默认手动摆棋；点“电脑一直下”后，你下黑棋、电脑会自动应白棋，随时可暂停。</p><div class="sandbox-actions"><button id="sandbox-ai-toggle" type="button" class="secondary sandbox-ai-toggle" aria-pressed="false">▶ 电脑一直下</button><button id="sandbox-undo" type="button" class="secondary">↶ 退一步</button><button id="sandbox-switch" type="button" class="secondary">换黑白</button><button id="sandbox-reset" type="button" class="secondary">回到题目开始</button><button id="sandbox-exit" type="button" class="primary">结束摆棋</button></div></div>
     <section id="local-analysis" class="local-analysis" aria-label="本机深度分析" hidden></section>
@@ -189,6 +199,10 @@
           <p id="llm-status" class="quiet" role="status"></p>
         </section>
         <div class="teacher-controls"><button type="button" class="secondary" id="teacher-original" aria-pressed="false">看原局</button><button type="button" class="secondary" id="teacher-prev">上一步</button><button type="button" class="primary" id="teacher-next">下一步</button><button type="button" class="secondary" id="teacher-auto">自动演示</button></div>
+        <div class="teacher-controls" id="guide-actions" hidden>
+          <button id="guide-mode" type="button" class="secondary"></button>
+          <button id="guide-retry" type="button" class="primary">自己重做</button>
+        </div>
         <ul id="teacher-legend" class="teacher-legend" aria-label="棋盘标记说明" hidden></ul>
         <details id="teacher-summary"><summary>老师的完整回答</summary><p id="teacher-answer"></p></details>
       </div>

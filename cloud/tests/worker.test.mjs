@@ -26,6 +26,30 @@ async function session(){const env={DB:new D1(),HOUSEHOLD_ID:'test-home',SESSION
 function matchedEngine(){return engineNamespace(async request=>{const {state}=await request.json();return Response.json({...legalPoint(state),opponent_level:state.opponent_level});});}
 function engineNamespace(handler){const calls=[];return {calls,idFromName:name=>name,get:()=>({fetch:async request=>{calls.push(request);return handler(request);}})};}
 
+test('guide returns a legal solution only after saving help and leaves attempts and board alone',async()=>{
+ const {request}=await session();
+ const first=(await request('/api/state')).body;
+ const action={type:'hint',guide:true,revision:first.revision};
+ const {body:guided}=await request('/api/action','POST',action);
+ assert.equal(guided.assisted,true);
+ assert.deepEqual(guided.board,first.board);
+ assert.equal(guided.recent_attempts.length,0);
+ assert.equal(guided.guide.source,'rules');
+ const step=guided.guide.steps[0],{x,y,color}=step.move;
+ assert.deepEqual(step.board,play(first.board,x,y,color).board);
+ assert.equal((await request('/api/action','POST',action)).status,409);
+ const saved=(await request('/api/state')).body;
+ assert.equal(saved.guide,undefined);
+ assert.equal(saved.assisted,true);
+ const solved=(await request('/api/action','POST',{type:'play',x,y,revision:saved.revision})).body;
+ assert.equal(solved.assessment.correct,true);
+ assert.equal(solved.rating.practice_xp,0);
+ const review=(await request('/api/action','POST',{...action,revision:solved.revision})).body;
+ assert.equal(review.revision,solved.revision);
+ assert.deepEqual(review.board,solved.board);
+ assert.equal(review.recent_attempts.length,1);
+});
+
 test('D1 CAS rejects concurrent stale moves without duplicate attempt or XP',async()=>{
  const {request}=await session();let s=(await request('/api/state')).body;assert.equal(s.profile.id,'parent');
  const action={type:'play',x:2,y:4,revision:s.revision};const results=await Promise.all([request('/api/action','POST',action),request('/api/action','POST',action)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);s=(await request('/api/state')).body;assert.equal(s.recent_attempts.length,1);assert.equal(s.rating.practice_xp,10);

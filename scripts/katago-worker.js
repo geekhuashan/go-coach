@@ -40,7 +40,7 @@ function adjustLevel({level, fast}, elapsed, visits, warming) {
 function replyTo({size, stones, moves, player, turn, bounds}, profile, cold) {
   const request = {
     size, initialStones:stones, moves, initialPlayer:player, toPlay:turn,
-    rules:'chinese', komi:7.5, pvLen:1
+    rules:'chinese', komi:7.5, pvLen:1, policy:!!bounds
   };
   function search(visits, resume, maxTime=2) {
     const query = JSON.stringify({...request, visits, continue:resume, maxTime});
@@ -64,9 +64,23 @@ function replyTo({size, stones, moves, player, turn, bounds}, profile, cold) {
   const next = adjustLevel(profile, performance.now()-start, result.visits, warming);
   if (bounds) {
     const [[left,right],[top,bottom]] = bounds;
-    const move = result.moveInfos.slice().sort((first,second)=>first.order-second.order)
-      .map(candidate=>parseMove(candidate.move,size))
-      .find(point=>point.x>=left && point.x<=right && point.y>=top && point.y<=bottom);
+    const inside = ({x,y}) => x>=left && x<=right && y>=top && y<=bottom;
+    let move = result.moveInfos.slice().sort((first,second)=>first.order-second.order)
+      .map(candidate=>parseMove(candidate.move,size)).find(inside);
+    // A short full-board search can spend every visit outside the puzzle.
+    // The same network also scores every legal point (-1 marks illegal moves).
+    if (!move && result.policy?.length === size*size+1) {
+      let highest = -1;
+      for (let index=0; index<size*size; index++) {
+        const weight = result.policy[index];
+        const point = {x:index%size, y:Math.floor(index/size)};
+        if (Number.isFinite(weight) && weight>=0 && weight<=1 && weight>highest && inside(point)) {
+          highest = weight;
+          move = point;
+        }
+      }
+      if (!move && result.policy.at(-1)>=0) move = {pass:true};
+    }
     if (!move) throw Error();
     return {move,profile:next,grade:levels[next.level]};
   }
@@ -119,6 +133,6 @@ self.onmessage = async ({data}) => {
     if (data.task === 'analysis') return self.postMessage({analysis:analyzePosition(data.position)});
     self.postMessage(replyTo(data.position, data.profile, cold));
   } catch {
-    self.postMessage({error:true});
+    self.postMessage({error:localEngine?'query':'init'});
   }
 };

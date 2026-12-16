@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs
 from go_rules import group, key, play
 import curriculum
 from free_play import scoring_requested, score_position, score_with_dead, verify_score, free_play_for
-from teacher_replay import refresh_teacher_record
+from teacher_replay import refresh_teacher_record, teacher_replay
 from study_path import book_labels, study_path, study_progress
 
 ROOT = Path(__file__).resolve().parent
@@ -957,6 +957,15 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 if STATE['revision']!=candidate['revision'] or STORE['active_profile_id']!=profile_id or context_key(STATE)!=context_key(candidate):
                     return self.respond(409,{'error':'计算期间棋盘已更新，请重试。','state':public_store(STORE)})
+                guide = None
+                if action.get('type') == 'hint' and action.get('guide') is True:
+                    if candidate.get('mode') != 'lesson' or not candidate.get('lesson') or candidate.get('demo_active'):
+                        raise ValueError('请先回到练习题。')
+                    guide = teacher_replay(candidate)
+                    if not guide or guide['source'] == 'history':
+                        raise ValueError('这道题暂时没有可演示的参考答案。')
+                    if candidate.get('lesson_attempted') or candidate.get('assisted'):
+                        return self.respond(200, dict(public_store(STORE), guide=guide))
                 updated=review_store if review_store is not None else copy.deepcopy(STORE)
                 if review_store is None:apply_store(updated,action,ai_choice=choice,ownership=ownership)
                 else:
@@ -967,7 +976,10 @@ class Handler(SimpleHTTPRequestHandler):
                 save(updated)
                 STORE=updated
                 STATE=active_state(STORE)
-                return self.respond(200,public_store(STORE))
+                response = public_store(STORE)
+                if guide:
+                    response['guide'] = guide
+                return self.respond(200,response)
         except (ValueError,KeyError,TypeError) as exc:
             if self.path.startswith('/api/llm/'):
                 return self.respond(400,{'error':'讲解服务请求未完成，请检查配置、连接和输入内容。'})

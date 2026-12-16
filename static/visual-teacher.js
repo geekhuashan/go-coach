@@ -111,6 +111,73 @@ globalThis.VisualTeacher = (() => {
     return {size:snapshot.board.length,initial_board:snapshot.board,steps,title:'小棋老师 · 本机 KataGo 变化'};
   }
 
+  function clue(board, move) {
+    const friends = [], enemies = [];
+    for (const point of neighbors(board, move)) {
+      const color = board[point.y][point.x];
+      if (!color) continue;
+      const groups = color === move.color ? friends : enemies;
+      if (!groups.some(group => group.stones.some(stone => same(stone, point)))) {
+        groups.push(block(board, point));
+      }
+    }
+    const urgent = groups => groups.find(group => group.liberties.length === 1);
+    const capture = urgent(enemies), rescue = urgent(friends);
+    if (!capture && enemies.filter(group=>group.liberties.length===2).length >= 2) {
+      const targets = enemies.filter(group=>group.liberties.length===2);
+      return {marks:targets.flatMap(rings), text:'圈里的对手各有两口气。点哪儿能让它们同时只剩一口气？'};
+    }
+    if (capture) return {marks:rings(capture), text:'圈里的对手只剩一口气。点哪里能把它提走？'};
+    if (rescue) return {marks:rings(rescue), text:'圈里的棋只剩一口气。点出这口气，试着救它。'};
+    if (friends.length > 1) return {marks:friends.flatMap(rings), text:'圈里的棋还没连上。点哪个空位能把它们连起来？'};
+    if (enemies.length > 1) return {marks:enemies.flatMap(rings), text:'找一个空位，让它同时紧住圈里几块棋的气。'};
+    if (enemies.length) return {marks:rings(enemies[0]), text:'找找圈里这块棋的气。试着占住其中一口。'};
+    if (friends.length) return {marks:rings(friends[0]), text:'看看圈里的棋，试着在它旁边补一手。'};
+    return {marks:[], text:'想想题目的目标，在棋盘上试下一手。'};
+  }
+
+  // Keep the authored line separate from hypothetical continuations and real play.
+  function guide(source, state, follow) {
+    const steps = [], player = state.initial_player || state.lesson.to_play || 1;
+    const line = source.steps, moves = state.moves || [];
+    const canFollow = !state.lesson.interaction && line.some(step => step.move?.color === player && !step.move.pass);
+    const divergence = line.findIndex(({move}, i) => moves[i] && move && !move.pass && !same(move, moves[i]));
+    let before = source.initial_board, start = 1;
+    line.forEach((step, index) => {
+      const move = step.move, number = index + 1;
+      if (canFollow && move?.color === player && !move.pass) {
+        const hint = clue(before, move);
+        if (index === divergence) {
+          const point = coord(moves[index], source.size);
+          hint.text = `你在第 ${number} 手下了 ${point}。看看参考走法。` + hint.text;
+          hint.marks.unshift({...moves[index],label:'你'});
+        }
+        if (divergence < 0 && !state.lesson_attempted && index === moves.length) start = steps.length + 1;
+        steps.push({...hint,board:before,expected:move,number,heading:`轮到你下${colorName(player)}`});
+      }
+      const reply = line[index+1]?.board;
+      if (move && !move.pass && reply && reply[move.y][move.x] === 0) {
+        const own = block(step.board,move);
+        const threatened = neighbors(step.board,move).filter(point=>step.board[point.y][point.x]===3-move.color)
+          .map(point=>block(step.board,point)).filter(group=>group.liberties.length===1);
+        const target = threatened.length?'这手让旁边的对手只剩一口气。':'';
+        const text = own.liberties.length===1?
+          `${target}刚下的${colorName(move.color)}只剩一口气。看看对手提掉它后，哪里会空出来？`:step.text;
+        steps.push({...step,number,text,marks:[...threatened.flatMap(rings),...breaths(own)]});
+      } else {
+        steps.push({...step,number});
+      }
+      before = step.board;
+    });
+    for (const step of source.continuation || []) {
+      steps.push({...step,example:true,number:steps.at(-1).number+1});
+    }
+    return {title:follow && canFollow?'跟着老师下':'答案演示',size:source.size,initial_board:source.initial_board,
+      label:'参考走法',examples:source.order_examples||[],
+      steps,guide:true,canFollow,follow:follow && canFollow,auto:!follow && canFollow,
+      start:follow?start:1,total:line.length};
+  }
+
   function lesson(state, mode) {
     const source = state.lesson_coach?.replay;
     if (mode==='why' && source?.steps?.length) return replay(source);
@@ -132,5 +199,5 @@ globalThis.VisualTeacher = (() => {
       visual:mode,title:`小棋老师 · ${titles[mode]}`,source:mode==='try'?source:null};
   }
 
-  return {inspect,counting,practice,replay,candidateLine,lesson};
+  return {inspect,counting,practice,replay,candidateLine,guide,lesson};
 })();

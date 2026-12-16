@@ -70,22 +70,38 @@ test('rejected merged plays remove the optimistic stone without changing the boa
  const h=client(),{c,calls}=h,pending=c.act('play',{x:1,y:1});calls[0].reply({error:'这里不能落子。'},400);await pending;
  assert.equal(h.stones().length,0);assert.equal(c.state.board[1][1],0);assert.equal(c.busy,false);assert.equal(c.writeRecovery,null);
 });
-test('a wrong lesson move pauses: no merged reply, no automatic ai_move, until the learner asks to see the reply',async()=>{
+test('a wrong lesson move gets one automatic reply before continuing paired play',async()=>{
  const lesson=(extra={})=>position({mode:'lesson',lesson:{id:'one'},match:null,...extra});
  const h=client(lesson()),{c,calls}=h;
- vm.runInContext('var playoutOptIn=null;'+['playoutKey','lessonReplyAllowed','playoutPaused'].map(code).join('\n'),c);
+ vm.runInContext(code('lessonReplyAllowed'),c);
  const pending=c.act('play',{x:1,y:1});
  assert.equal(JSON.parse(calls[0].options.body).reply,undefined);
- const wrong=lesson({revision:2,lesson_playout:true,board:[[0,0,0],[0,1,0],[0,0,0]],move_number:1,to_play:2,computer_turn:true});
+ const wrong=lesson({revision:2,lesson_playout:true,assessment:{correct:false},lesson_progress:{status:"failed"},board:[[0,0,0],[0,1,0],[0,0,0]],move_number:1,to_play:2,computer_turn:true});
  calls[0].reply(wrong);await pending;await h.runScheduled();
- assert.equal(calls.length,1);assert.equal(c.playoutPaused(),true);
- // Asking for the opponent's move opts in: KataGo answers now and after each later move.
- vm.runInContext("playoutOptIn=playoutKey()",c);assert.equal(c.playoutPaused(),false);
- const reply=c.act('ai_move');assert.equal(JSON.parse(calls[1].options.body).type,'ai_move');
- calls[1].reply(lesson({revision:3,lesson_playout:true,board:[[2,0,0],[0,1,0],[0,0,0]],move_number:2}));await reply;
+ assert.equal(calls.length,2);
+ assert.equal(JSON.parse(calls[1].options.body).type,'ai_move');
+ calls[1].reply(lesson({revision:3,lesson_playout:true,board:[[2,0,0],[0,1,0],[0,0,0]],move_number:2}));await tick();
  const next=c.act('play',{x:2,y:2});assert.equal(JSON.parse(calls[2].options.body).reply,true);
  calls[2].reply(lesson({revision:4,lesson_playout:true,move_number:4}));await next;
- // Retrying clears the opt-in: the next miss pauses again.
+ // A new attempt is graded before requesting the first reply.
  c.setState(lesson({revision:5}));const again=c.act('play',{x:0,y:2});
  assert.equal(JSON.parse(calls[3].options.body).reply,undefined);calls[3].reply(lesson({revision:6}));await again;
+});
+
+test('unlisted practice resumes one reply on re-entry, then lets the learner move',async()=>{
+ const state=position({mode:'lesson',lesson:{id:'one'},match:null,lesson_playout:true,computer_turn:true,
+  to_play:2,move_number:1,lesson_progress:{status:'unlisted'},assessment:{correct:null}});
+ const h=client(state),{c,calls}=h;
+ vm.runInContext(code('lessonReplyAllowed'),c);
+ c.setState(state);
+ c.scheduleComputer();
+ await h.runScheduled();
+ assert.equal(calls.length,1);
+ assert.equal(JSON.parse(calls[0].options.body).type,'ai_move');
+ calls[0].reply({...state,revision:2,to_play:1,computer_turn:false,move_number:2,lesson_progress:{status:'exploring'}});
+ await tick();
+ assert.equal(c.lessonReplyAllowed(),true);
+ assert.equal(c.state.computer_turn,false);
+ await h.runScheduled();
+ assert.equal(calls.length,1);
 });

@@ -82,6 +82,24 @@ test('first real position excludes cold start and reuses its search for all four
   }
 });
 
+test('a puzzle with only distant search results uses the highest legal local policy point',()=>{
+  const policy=Array(82).fill(-1);
+  policy[0]=0.9;
+  policy[73]=0.02;
+  policy[74]=0.08;
+  policy[81]=0;
+  const context={self:{},performance:{now:()=>0},engine:{ccall(command,type,types,[input]){
+    assert.equal(JSON.parse(input).policy,true);
+    return JSON.stringify({visits:4,toPlay:'W',moveInfos:[{order:0,move:'A9'}],policy});
+  }}};
+  runInNewContext(adapter+'\nlocalEngine=engine;',context);
+  const position={size:9,stones:[],moves:[],player:'B',turn:'W',bounds:[[-2,3],[7,10]]};
+  const reply=()=>context.replyTo(position,{level:0,fast:0},false).move;
+  assert.deepEqual({...reply()},{x:2,y:8});
+  policy[73]=policy[74]=-1;
+  assert.equal(reply().pass,true);
+});
+
 test('slow or incomplete searches step down, recovery requires three consecutive fast turns', () => {
   const {play,queries} = simulate();
   let result = play(null,8);

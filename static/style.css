@@ -347,8 +347,15 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #board-teacher .teacher-links button{flex:auto;font-weight:600}
 .teacher-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #board-teacher .teacher-actions button{font-weight:600;padding:6px 2px}
-#board-teacher #teacher-compare{background:#265b49;color:white;border-color:#265b49}
-#board-teacher #teacher-compare::before{content:"▶";font-size:11px;margin-right:5px}
+#board-teacher .teacher-actions .lead{background:#265b49;color:white;border-color:#265b49}
+#board-teacher .teacher-actions:has(#teacher-guide[hidden]):has(#teacher-retry[hidden]) #teacher-solution{grid-column:1/-1}
+#board-teacher .teacher-actions:has(#teacher-reply[hidden]) #teacher-back:not([hidden]){grid-column:1/-1}
+#teacher-solution::before{content:"▶";font-size:11px;margin-right:5px}
+#teacher-more{font-size:14px;color:var(--green);margin-top:4px}
+#teacher-more summary{cursor:pointer;padding:12px 0}
+#teacher-more[open] summary{font-weight:600}
+#teacher-dialog #guide-actions{padding-top:8px;border-top:1px solid var(--line)}
+#teacher-dialog #guide-retry{min-width:45%}
 #teacher-help-note{display:block;font-size:12px;line-height:1.5;margin-top:8px;color:#576c51}
 #board-teacher .teacher-links:has(button:not([hidden])){margin-top:8px;padding-top:6px;border-top:1px solid #d8e3cd}
 #board-teacher .teacher-links :is(#teacher-shape,#teacher-video){border:0;background:transparent;font-size:13px;min-height:44px}

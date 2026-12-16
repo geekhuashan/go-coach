@@ -192,6 +192,11 @@ export function lessonCoach(state,explanation){
    replay.examples.push({title:'参考走法',initial_board:reference.initial_board,steps:reference.steps});
   }else if(assessment.correct===true){
    replay.steps=reference.steps;replay.initial_board=reference.initial_board;
+   if(reference.continuation){
+    text=reference.steps.at(-1).text;
+    steps[0].marks=reference.steps.at(-1).marks;
+    replay.continuation=reference.continuation;
+   }
    if(target){
     const next=reference.steps[moves.length],enemy=name(3-move.color);
     const count=group(after,...target).liberties.length;

@@ -302,6 +302,7 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
     return source.slice(declarations[i].index, declarations[i + 1]?.index ?? source.length);
   };
   const elements = new Map(), calls = [], toasts = [];
+  let resumed = 0;
   const makeNode = () => ({
     hidden: false, disabled: false, textContent: '', className: '', attrs: {},
     setAttribute(k, v) { this.attrs[k] = String(v); },
@@ -327,6 +328,7 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
     playSound() {}, toast: t => toasts.push(t),
     request: (url, opts) => new Promise(resolve => calls.push({url, opts, resolve})),
     render() { ctx.renderSandboxChrome(); },
+    scheduleComputer() { assert.equal(ctx.sandbox, null); resumed++; },
   });
   vm.runInContext([
     'boardView', 'cancelSandboxAi', 'sandboxGroup', 'applySandboxMove',
@@ -414,6 +416,7 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
   assert.equal(ctx.sandbox.board[15][3], 1);
   $('sandbox-ai-toggle').onclick();
   $('sandbox-exit').onclick();
+  assert.equal(resumed, 1);
   assert.equal(localCalls[3].signal.aborted, true);
   localCalls[3].resolve({x:15, y:3});
   await tick();

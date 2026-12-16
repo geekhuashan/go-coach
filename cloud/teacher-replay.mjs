@@ -1,7 +1,7 @@
 import {clone,boardFor,coord,group,key,play} from './rules.mjs';
 import {grade} from './curriculum.mjs';
 import {referenceLine,lessonFamily} from './explain.mjs';
-import {comparisonExamples,repairLessonExplanation} from './teacher-examples.mjs';
+import {comparisonExamples,repairLessonExplanation,eyeFinish,orderExamples} from './teacher-examples.mjs';
 export {repairLessonExplanation} from './teacher-examples.mjs';
 
 // Positions and moves come from the rules or the saved answer, never model output.
@@ -51,6 +51,14 @@ export function teacherReplay(state,explanation=null){
   if(lessonFamily(lesson)==='live'){
    explanation=repairLessonExplanation(lesson,explanation||{steps},{force:true});
    if(explanation?.steps?.length===steps.length)for(const [index,frame]of explanation.steps.entries()){steps[index].marks=clone(frame.marks||[]);steps[index].legend=clone(frame.legend||[]);}
+  }
+  if(source==='reference'&&lessonFamily(lesson)==='live'&&!explanation?.checked_eye_summary){
+   const finish=eyeFinish(replay,lesson.to_play||1);
+   if(finish){
+    replay.continuation=finish.steps;
+    replay.order_examples=orderExamples(replay,lesson.to_play||1,state.moves?.[0]);
+    Object.assign(steps.at(-1),{text:finish.text,marks:finish.marks,legend:[]});
+   }
   }
   replay.examples=comparisonExamples(lesson,replay,explanation);
   if(explanation?.checked_eye_summary){

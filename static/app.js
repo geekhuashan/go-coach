@@ -239,7 +239,14 @@ async function act(type,extra={}){
   if(type==='new'&&extra.match_mode==='two_player'&&!accountHasMatchPlayers())return;
  }
  if(writeRecovery){const recovered=await reconcilePendingWrite();if(authenticated)toast(recovered?'棋盘已同步，请确认当前局面后再操作。':'正在确认上次操作是否已保存，请稍后再试。');if(state)render();return;}
- if(busy){if(!navigationAction(type)||!canNavigatePractice())return;actionRequest?.controller.abort();actionRequest=null;busy=false;busyAction=null;}if(!navigator.onLine){toast('当前离线，联网后继续。');return}
+ if(busy){
+  const leaveReply=state.lesson_playout&&busyAction==='ai_move'&&(type==='undo'||extra.guide);
+  if(!leaveReply&&(!navigationAction(type)||!canNavigatePractice()))return;
+  if(busyAction==='ai_move')aiAttemptKey=null;
+  actionRequest?.controller.abort();actionRequest=null;busy=false;busyAction=null;
+  document.body.removeAttribute('aria-busy');
+ }
+ if(!navigator.onLine){toast('当前离线，联网后继续。');return}
  if(['play','submit_answer','submit_selection'].includes(type)&&needsInspectionHelp(state)&&pendingInspectionHelp.has(inspectionHelpKey(state))){
   const view=inspectionViewKey(state),point=firstOccupiedPoint(state.board);
   if(point)await act('inspect',point);
@@ -248,7 +255,7 @@ async function act(type,extra={}){
  }
  cancelExplanation();
  const localFirst=state.match?.local_first===true&&state.match.mode==='human_ai'&&accountSession?.private_library;
- const operation={controller:new AbortController(),profileId:state.profile?.id,reply:type==='play'&&!localFirst&&(typeof lessonReplyAllowed!=='function'||lessonReplyAllowed()),move:type==='play'?{x:extra.x,y:extra.y,color:state.to_play,revision:state.revision,profileId:state.profile?.id}:null};actionRequest=operation;
+ const operation={controller:new AbortController(),profileId:state.profile?.id,lessonId:state.lesson?.id,reply:type==='play'&&!localFirst&&(typeof lessonReplyAllowed!=='function'||lessonReplyAllowed()),move:type==='play'?{x:extra.x,y:extra.y,color:state.to_play,revision:state.revision,profileId:state.profile?.id}:null};actionRequest=operation;
  pendingMove=null;busy=true;busyAction=type;if(type==='ai_move'){aiAttemptKey=`${computerKey()}:${state.revision}`;aiFailedKey=null;}document.body.setAttribute('aria-busy','true');render();
  try{let next;
  if(type==='ai_move'&&localFirst){
@@ -269,9 +276,17 @@ async function act(type,extra={}){
  }
  for(let attempt=0;attempt<2;attempt++){
   try{next=await request('/api/action',{method:'POST',body:JSON.stringify({type,revision:state.revision,...extra,...(operation.reply?{reply:true}:{})}),signal:operation.controller.signal,handleConflict:false,timeoutMs:type==='count_score'?45000:type==='ai_move'||operation.reply?48000:type==='review_move'?30000:15000});break;}
-  catch(error){if(actionRequest!==operation||error.cancelled)return;if(error.status===409&&error.state?.profile?.id===operation.profileId){setState(error.state);if(navigationAction(type)&&attempt===0)continue;}throw error;}
+  catch(error){if(actionRequest!==operation||error.cancelled)return;if(error.status===409&&error.state?.profile?.id===operation.profileId){setState(error.state);const sameLesson=operation.lessonId&&operation.lessonId===state.lesson?.id;
+    if(attempt===0&&(navigationAction(type)||(extra.guide&&sameLesson)))continue;}throw error;}
  }
- if(actionRequest!==operation)return;setState(next,{inspectionAck:type==='inspect',growthAction:type});
+ if(actionRequest!==operation)return;
+ const guide=next.guide;
+ delete next.guide;
+ setState(next,{inspectionAck:type==='inspect',growthAction:type});
+ if(type==='hint'&&extra.guide){
+  if(guide)openTeacherReplay({replay:VisualTeacher.guide(guide,state,extra.follow)});
+  else toast('暂时无法取得演示，请重新进入棋盘。');
+ }
  if(['lesson','next_lesson','resume_match','new','solution','retry'].includes(type))showView('board',{focus:true});
  if(typeof speakTeacher==='function'&&['play','submit_selection','submit_answer','lesson','retry','next_lesson'].includes(type)&&next.mode==='lesson'&&activeView==='board'&&!$('board-teacher').hidden)speakTeacher($('board-teacher-tip').textContent);
  if(next.mode==='free'&&next.ended&&['count_score','pass','ai_move','resume_match','confirm_score','confirm_result','resign'].includes(type)){
@@ -366,7 +381,7 @@ function renderActionStatus(){
  const thinkingText=state.mode==='lesson'?'陪练思考中…':actionRequest?.note||'电脑思考中…';
  $('board-action-status').hidden=!reviewing&&!submitting&&!thinking&&!scoring&&!writeRecovery;
  $('board-action-status').textContent=writeRecovery?'正在确认上次操作是否已保存…':scoring?'AI 正在核对死子和地盘…':thinking?thinkingText:reviewing?'正在重新复核…':submitting?'正在核对选择…':'';
- if(thinking){$('ai-move').hidden=false;$('ai-move').disabled=true;$('ai-move').textContent=thinkingText;}
+ if(thinking&&state.mode!=='lesson'){$('ai-move').hidden=false;$('ai-move').disabled=true;$('ai-move').textContent=thinkingText;}
  $('review-move').disabled=busy;$('review-move').textContent=reviewing&&busyAction==='review_move'?'正在复核…':'重新复核';
  if(reviewing){$('inline-assessment').hidden=true;$('turn-pill').querySelector('span').textContent='正在复核…';}
 }
@@ -784,7 +799,10 @@ function renderBoard(preview=null){
     const index=selectedPoints.findIndex(p=>p[0]===x&&p[1]===y);if(index>=0)selectedPoints.splice(index,1);else selectedPoints.push([x,y]);inspection=null;pendingMove=null;render();return;
    }
    if(color){inspectLocal(x,y);return;}if(busy)return;
-   if(view.computer_turn){toast('现在轮到电脑，请等它落子。');return;}
+   if(view.computer_turn){
+    toast(view.lesson_playout?$('board-teacher-tip').textContent:'现在轮到电脑，请等它落子。');
+    return;
+   }
    if((view.lesson_attempted&&!view.lesson_playout)||view.demo_active){toast(view.demo_active?'请先返回原局面。':'本题已作答，请重练或换题。');return;}
    clearInspection();
    if($('confirm-enabled').checked){pendingMove={x,y,revision:view.revision,profile:view.profile?.id};render();$('pending-move').scrollIntoView({block:'nearest'});return;}
@@ -858,7 +876,7 @@ $('cancel-move').onclick=()=>{pendingMove=null;if(state)render()};
 $('confirm-move').onclick=()=>{const move=pendingMove;if(!move||!state)return;if(move.revision!==state.revision||move.profile!==state.profile?.id){pendingMove=null;render();return}act('play',{x:move.x,y:move.y})};
 $('clear-selection').onclick=()=>{selectedPoints=[];selectedAnswer=null;if(state)render()};$('submit-selection').onclick=()=>{if(selectedPoints.length)act('submit_selection',{points:selectedPoints.map(p=>[...p])})};
 $('board-zoom').onclick=()=>{boardZoom=!boardZoom;if(state)render()};
-$('undo').onclick=()=>act('undo');$('pass').onclick=()=>act('pass');$('hint').onclick=()=>act('hint');$('restart').onclick=()=>{if(state.lesson)act('retry');else startMatch(true)};$('ai-move').onclick=()=>{aiAttemptKey=null;aiFailedKey=null;if(state?.mode==='lesson')playoutOptIn=playoutKey();act('ai_move')};$('restore-demo').onclick=()=>act('restore_demo');$('demo-next').onclick=()=>act('demo_next');$('lesson-why-play').onclick=()=>act('solution');
+$('undo').onclick=()=>act('undo');$('pass').onclick=()=>act('pass');$('hint').onclick=()=>act('hint');$('restart').onclick=()=>{if(state.lesson)act('retry');else startMatch(true)};$('ai-move').onclick=()=>{aiAttemptKey=null;aiFailedKey=null;act('ai_move')};$('restore-demo').onclick=()=>act('restore_demo');$('demo-next').onclick=()=>act('demo_next');$('lesson-why-play').onclick=()=>act('solution');
 $('review-move').onclick=()=>act('review_move');
 $('practice-mode').onchange=()=>{if(!canNavigatePractice()||!state||state.demo_active){if(state)renderPractice();return;}act('practice_mode',{mode:$('practice-mode').value});};
 $('chapter-previous').onclick=()=>moveChapterQuestion(-1);$('chapter-question-toggle').onclick=toggleChapterQuestions;
@@ -893,7 +911,17 @@ function computerAvailable(){
  if(typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library)return false;
  return state?.match?.local_first?!!globalThis.LocalKataGo?.supported():!!state?.engine?.available;
 }
-function scheduleComputer(){setTimeout(()=>{const key=computerKey();if(key&&state.match?.local_first&&(document.hidden||accountValidationRequired))return;if(!busy&&key&&!state.demo_active&&!state.ended&&computerAvailable()&&!(typeof playoutPaused==='function'&&playoutPaused())&&`${key}:${state.revision}`!==aiAttemptKey&&key!==aiFailedKey)act('ai_move')},0)}
+function scheduleComputer(){
+ setTimeout(()=>{
+  const key=computerKey();
+  if(!key||busy||state.demo_active||state.ended||!computerAvailable())return;
+  if(state.match?.local_first&&(document.hidden||accountValidationRequired))return;
+  if(typeof sandbox!=='undefined'&&sandbox)return;
+  if(typeof teacherPlayback!=='undefined'&&teacherPlayback?.replay.guide)return;
+  if(key===aiFailedKey||`${key}:${state.revision}`===aiAttemptKey)return;
+  act('ai_move');
+ },0);
+}
 function selectMode(mode){if(busy||!state)return;if(mode==='lesson'&&typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library&&sandbox){cancelSandboxAi();sandbox=null;render();}selectedMode=mode;selectionPending=true;if(mode==='lesson'){if(state.mode!=='lesson')act('next_lesson');else {selectionPending=false;renderMatch()}}else renderMatch()}
 function resumableMatch(){
  if(state?.mode==='free'&&state.match?.id&&!state.match.result)return {...state.match,size:state.size,move_number:state.move_number};
@@ -1089,11 +1117,12 @@ function renderMatch(){
   $('ai-move').disabled=busy||!computerAvailable();
   if(state.computer_turn&&!inspection)$('inspection').textContent=aiFailedKey===computerKey()?'电脑暂时没有完成落子。可点击“重试电脑落子”，或悔棋后继续。':'现在轮到电脑，落子后会自动回到你。';
  }else if(state.mode==='lesson'){
-  const playout=!!state.lesson_playout,paused=playoutPaused();
-  $('ai-move').hidden=!playout||!state.computer_turn||state.demo_active||state.ended||paused&&!state.engine?.available;
-  $('ai-move').textContent=busy?'思考中…':aiFailedKey===computerKey()?'重试应手':paused?'看对手下':'KataGo 准备落子…';
-  $('ai-move').disabled=busy||!state.engine?.available;$('pass').disabled=!playout||state.ended||state.demo_active||state.computer_turn;
-  if(playout){$('coach-eyebrow').textContent='练习续弈 · KataGo 根据当前局面应手';if(state.computer_turn&&!inspection)$('inspection').textContent=aiFailedKey===computerKey()?'陪练暂时没有完成应手，可点击按钮重试。':paused?'':'现在轮到 KataGo，它落子后你可以继续下。';}
+  const playout=!!state.lesson_playout;
+  $('ai-move').hidden=!playout||!state.computer_turn||state.demo_active||state.ended||!computerAvailable();
+  $('ai-move').textContent=busy?'思考中…':aiFailedKey===computerKey()?'重试应手':'KataGo 准备落子…';
+  $('ai-move').disabled=busy;
+  $('pass').disabled=!playout||state.ended||state.demo_active||state.computer_turn;
+  if(playout)$('coach-eyebrow').textContent='练习续弈';
  }
  const backend=state.engine_backend||state.match?.engine_backend;
   $('engine-source').hidden=state.match?.mode!=='human_ai'||!['device','cloudflare','vps'].includes(backend);$('engine-source').textContent=backend==='device'?'最近一次 AI 落子：本机真人陪练':backend==='cloudflare'?'最近一次 AI 落子：Cloudflare 计算服务':backend==='vps'?'最近一次 AI 落子：VPS 后备通道':'';
@@ -1335,6 +1364,7 @@ function resetTeacherQuestion(){
  $('llm-answer').textContent='';$('llm-status').textContent='';
 }
 function clearTeacherReplay(){
+ if(teacherPlayback?.replay.guide&&state?.computer_turn)scheduleComputer();
  resetTeacherQuestion();
  stopTeacherVoice();
  clearTimeout(teacherTimer);
@@ -1375,7 +1405,8 @@ function selectTeacherExample(example){
  clearTimeout(teacherTimer);
  if(!teacherPlayback)return;
  teacherPlayback.example=example;
- teacherPlayback.index=1;
+ teacherPlayback.index=example?1:teacherPlayback.replay.start||1;
+ teacherPlayback.revealed=null;
  teacherPlayback.playing=!!teacherPlayback.replay.auto&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  teacherPlayback.original=false;
  const line=teacherLine(),size=teacherPlayback.replay.size;
@@ -1411,6 +1442,60 @@ function renderTeacherLegend(step){
   return item;
  }));
 }
+function guidePoint(x,y){
+ const session=teacherPlayback;
+ if(!session?.replay.follow)return;
+ const step=teacherLine().steps[session.index-1];
+ if(!step?.expected)return;
+ if(step.expected.x===x&&step.expected.y===y){
+  teacherStepBy(1);
+  const next=teacherLine().steps[session.index];
+  if(next?.move&&!next.example&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+   teacherTimer=setTimeout(()=>{
+    if(teacherPlayback===session&&!document.hidden)teacherStepBy(1);
+   },teacherVoiceOn?7500:3200);
+  }
+  return;
+ }
+ const where=cols[x]+(step.board.length-y);
+ const marked=step.marks.filter(mark=>mark.label==='△');
+ const adjacent=marked.some(point=>Math.abs(point.x-x)+Math.abs(point.y-y)===1);
+ const hint=marked.length&&!adjacent?'这里没有挨着圈里的棋。':'这次先跟参考走法练。';
+ $('teacher-reason').textContent=where+' · '+hint+'再试试，或点「提示落点」。';
+ stopTeacherVoice();
+}
+function renderGuideStep(step,last){
+ const session=teacherPlayback,{replay,index}=session;
+ const {move,number,expected}=step,following=replay.follow;
+ const waiting=following&&!!expected,reveal=expected&&(!following||session.revealed===index);
+ const next=replay.steps[index],point=expected||move;
+ const yourTurn=following&&next?.expected;
+ const label=point&&!point.pass?(point.color===1?'黑':'白')+' '+cols[point.x]+(replay.size-point.y):'';
+ const marks=reveal?[{...expected,label:'↓'},...step.marks]:step.marks;
+ $('teacher-progress').textContent=step.example?`后续举例 · 第 ${number-replay.total} / 2 手`:replay.canFollow?
+  `参考走法 · 第 ${number} / ${replay.total} 手`:'参考答案';
+ $('teacher-move').textContent=expected?(reveal?'看箭头 · '+label:step.heading):
+  step.example?'假如这样走 · '+label:label||'看棋盘上的标记';
+ $('teacher-reason').textContent=reveal&&following?'点箭头处的 '+label.slice(2)+'，看看棋形怎么变。':step.text;
+ if(yourTurn){
+  $('teacher-move').textContent=label+' · 轮到你了';
+  $('teacher-reason').textContent=step.text+' '+next.text;
+ }
+ $('teacher-original').hidden=true;
+ $('teacher-next').hidden=last;
+ if(waiting)$('teacher-next').textContent=reveal?'帮我下':'提示落点';
+ else if(next?.example&&!step.example)$('teacher-next').textContent='看后续举例';
+ else if(yourTurn)$('teacher-next').textContent='提示落点';
+ else if(next?.move&&next.move.color!==state.initial_player)$('teacher-next').textContent='看对手应手';
+ $('teacher-auto').hidden=following||replay.steps.length===1;
+ $('guide-mode').hidden=!replay.canFollow;
+ $('guide-mode').textContent=following?'看答案演示':'我来跟着下';
+ $('guide-retry').hidden=!last;
+ const boardMarks=yourTurn?[...next.marks,...marks]:marks;
+ const pick=yourTurn?(x,y)=>{teacherStepBy(1);guidePoint(x,y);}:waiting?guidePoint:null;
+ renderBoard({view:{size:replay.size,board:step.board,marks:boardMarks},bounds:session.bounds,move,index:number,
+  inspect:!!move,pick});
+}
 function renderTeacherStep(){
  clearTimeout(teacherTimer);
  if(!teacherPlayback)return;
@@ -1431,6 +1516,8 @@ function renderTeacherStep(){
  $('teacher-auto').hidden=single||showOriginal;
  $('teacher-prev').disabled=index<=1;
  $('teacher-next').disabled=last;
+ $('teacher-next').textContent='下一步';
+ $('guide-actions').hidden=!replay.guide||line!==replay;
  if(last)teacherPlayback.playing=false;
  $('teacher-auto').textContent=teacherPlayback.playing?'Ⅱ 暂停':last?'↻ 再看一次':'▶ 自动演示';
  $('teacher-auto').setAttribute('aria-pressed',String(teacherPlayback.playing));
@@ -1445,10 +1532,11 @@ function renderTeacherStep(){
  if(interactive)$('teacher-progress').textContent=replay.visual==='try'?'试下 · 不计入原局':'点棋子数气 · 点空位试下';
  if(replay.counter)$('teacher-progress').textContent='点空点数气 · 点棋子换一块';
  if(step?.phase)$('teacher-progress').textContent=`${step.phase} · ${index} / ${line.steps.length}${move?' · '+color+' '+position:''}`;
- renderTeacherLegend(replay.visual?{...step,marks:step?.marks?.filter(mark=>!['↓','×','气','△'].includes(mark.label))}:step);
+ renderTeacherLegend(replay.guide&&!step.legend?.length?null:replay.visual?{...step,marks:step?.marks?.filter(mark=>!['↓','×','气','△'].includes(mark.label))}:step);
  const view={size:replay.size,board:step?.board||line.initial_board,marks:step?.marks||[]};
- renderBoard({view,bounds,move,index:step?.number||index,inspect:!!replay.visual,pick:replay.visual?pickTeacherPoint:null});
- if(typeof speakTeacher==='function'&&replay.visual!=='ask'&&(replay.auto||interactive))speakTeacher($('teacher-reason').textContent);
+ if(replay.guide&&line===replay)renderGuideStep(step,last);
+ else renderBoard({view,bounds,move,index:step?.number||index,inspect:!!replay.visual,pick:replay.visual?pickTeacherPoint:null});
+ if(typeof speakTeacher==='function'&&replay.visual!=='ask'&&(replay.auto||interactive||replay.guide))speakTeacher($('teacher-reason').textContent);
  if(teacherPlayback.playing){
   const delay=step?.phase==='落子前'&&!teacherVoiceOn?3400:Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
   teacherTimer=setTimeout(()=>{if(teacherPlayback&&$('teacher-dialog').open){teacherPlayback.index++;renderTeacherStep();}},delay);
@@ -1469,7 +1557,35 @@ $('teacher-original').onclick=()=>{
  renderTeacherStep();
 };
 $('teacher-prev').onclick=()=>teacherStepBy(-1);
-$('teacher-next').onclick=()=>teacherStepBy(1);
+$('teacher-next').onclick=()=>{
+ const session=teacherPlayback;
+ if(session?.replay.follow&&teacherLine().steps[session.index]?.expected){
+  session.revealed=session.index+1;
+  teacherStepBy(1);
+ }else if(session?.replay.follow&&teacherLine().steps[session.index-1]?.expected&&session.revealed!==session.index){
+  session.revealed=session.index;
+  renderTeacherStep();
+ }else teacherStepBy(1);
+};
+$('guide-mode').onclick=()=>{
+ const replay=teacherPlayback?.replay;
+ if(!replay?.guide)return;
+ replay.follow=!replay.follow;
+ replay.auto=!replay.follow;
+ replay.start=1;
+ replay.title=replay.follow?'跟着老师下':'答案演示';
+ openTeacherReplay({replay});
+};
+$('guide-retry').onclick=()=>{
+ if(!teacherPlayback?.replay.guide)return;
+ clearTeacherReplay();
+ if(state.lesson_attempted||state.moves?.length)act('retry');
+ else{
+  selectedPoints=[];selectedAnswer=null;inspection=null;
+  render();
+  showView('board',{focus:true});
+ }
+};
 $('teacher-auto').onclick=()=>{
  if(!teacherPlayback)return;
  const restart=teacherPlayback.index===teacherLine().steps.length;
@@ -2007,21 +2123,71 @@ function renderBoardTeacher(chapter,clip){
  const match=lessonCourse(lesson);
  const prompt=match?.prompt||shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||shapePrompts[lesson?.skill];
  const result=state?.assessment?.correct;
- const tip=coach?.text||(state?.lesson_attempted?state.assessment?.why||state.assessment?.explanation:prompt);
+ let tip=coach?.text||(state?.lesson_attempted?state.assessment?.why||state.assessment?.explanation:prompt);
  box.hidden=!lesson||state.mode!=='lesson'||!!sandbox||state.demo_active;
  if(box.hidden){$('board-teacher-tip').textContent='';stopTeacherVoice();return;}
  if(gate&&!state.demo_active&&/^[黑白]先，找出这道题的手筋。$/.test(lesson.prompt))$('board-prompt').hidden=true;
  const title=match?chapter:videoTopicNames[shape]||chapter;
- const verdict=result===true?'✓ 答对了':result===false?'再想想':state.lesson_progress?.status==='unlisted'?'待验证 · 暂不计对错':title;
+ let verdict=result===true?'✓ 答对了':result===false?'再想想':state.lesson_progress?.status==='unlisted'?'待验证 · 暂不计对错':title;
+ const canGuide=lesson.id!=='custom',answered=state.lesson_attempted;
+ const playingOut=state.lesson_playout&&!state.ended;
+ const computer=playingOut&&state.computer_turn;
+ const failed=computer&&aiFailedKey===computerKey();
+
+ const side=state.initial_player===2?'白':'黑',opponent=side==='黑'?'白':'黑';
+ $('teacher-reply').hidden=!failed||!computerAvailable();
+ $('teacher-reply').textContent='重试应手';
+ $('teacher-back').hidden=!playingOut||!state.history?.length;
+ $('teacher-back').disabled=busy&&busyAction!=='ai_move';
+ $('teacher-reply').disabled=busy;
+ if(computer){
+  if(!computerAvailable())tip='这手没有配套应手。可以退回换一手，或跟着答案再下。';
+  else if(failed)tip=`${opponent}棋应手失败。可以重试，也可以退回换一手。`;
+  else if(state.lesson_progress?.status==='exploring')tip=`${opponent}棋正在应手。`;
+  else tip=`这手走出了参考变化。${opponent}棋正在应手，接下来是试下。`;
+ }else if(playingOut){
+  const last=state.moves?.at(-1);
+  verdict=(result===null?'试下中 · 暂不计对错':`试下中 · 轮到你下${side}棋`);
+  const reply=last?.pass?'停了一手':last?`下在 ${cols[last.x]}${state.size-last.y}`:'已应手';
+  const response=coach?.replay?.steps?.at(-1);
+  const detail=response?.move?.color===last?.color&&response?.move?.x===last?.x&&response?.move?.y===last?.y?
+   response?.text:null;
+  tip=`${opponent}棋${reply}。`+(detail||'可以接着试下，或退回上一手，跟着参考走法练。');
+ }
+ if(playingOut&&state.lesson_progress?.status==='exploring'&&computer)verdict='试下中';
+
+ if(playingOut&&!computerAvailable()&&computer)verdict='可以换一手';
+ const canFollow=canGuide&&!lesson.interaction;
+ const options=$('teacher-more');
+ if(options.dataset.lesson!==lesson.id){
+  options.open=false;
+  options.dataset.lesson=lesson.id;
+ }
+ $('teacher-guide').hidden=!canFollow||answered;
+ $('teacher-solution').hidden=!canGuide;
+ $('teacher-retry').hidden=!answered||!canGuide;
+ $('teacher-compare').hidden=!coach?.replay;
+ $('teacher-guide').textContent=state.moves?.length?'带我接着下':'带我一步步下';
+ $('teacher-solution').textContent=busyAction==='hint'?'正在准备…':lesson.interaction?'看参考答案':'看答案演示';
+ $('teacher-guide').classList.toggle('lead',canFollow&&!answered);
+ $('teacher-solution').classList.toggle('lead',answered||!canFollow);
+ $('teacher-guide').disabled=busy;
+ $('teacher-solution').disabled=busy&&!(playingOut&&busyAction==='ai_move');
+ $('teacher-retry').disabled=!canNavigatePractice();
  $('board-teacher-name').textContent='小棋老师'+(verdict?' · '+verdict:'');
  $('board-teacher-tip').textContent=tip||'先点一颗棋子，看看它和谁连在一起，还有几口气。';
  $('teacher-shape').hidden=!gate;
  $('teacher-shape').onclick=gate?()=>openTeacherReplay({replay:gateSample(shape)}):null;
  $('teacher-help-note').hidden=!needsInspectionHelp(state);
  $('teacher-video').hidden=!clip;
- $('teacher-video').textContent=lesson.study_path?.role==='foundation'?`▶ ${title}课`:clip?.problems?'▶ 本题讲解':clip?.original?'▶ 棋形动画':match?.review?'▶ 复习':clip?.teacher?`▶ ${title}课`:'▶ 看视频';
+ $('teacher-video').textContent=lesson.study_path?.role==='foundation'?`▶ ${title}课`:clip?.problems?`▶ 第 ${clip.problems.join('–')} 题视频 · ${Math.floor(clip.duration_seconds/60)}分${String(clip.duration_seconds%60).padStart(2,'0')}秒`:clip?.original?'▶ 棋形动画':match?.review?'▶ 复习':clip?.teacher?`▶ ${title}课`:'▶ 看视频';
  updateTeacherVoice();
 }
+$('teacher-guide').onclick=()=>act('hint',{guide:true,follow:true});
+$('teacher-solution').onclick=()=>act('hint',{guide:true,follow:false});
+$('teacher-retry').onclick=()=>act('retry');
+$('teacher-back').onclick=()=>act('undo');
+$('teacher-reply').onclick=$('ai-move').onclick;
 $('teacher-compare').onclick=()=>openVisualTeacher('why');
 $('teacher-try').onclick=()=>openVisualTeacher('try');
 $('teacher-simple').onclick=()=>openVisualTeacher('simple');
@@ -2167,7 +2333,7 @@ function resetAccountSession(){
  $('video-library-list').replaceChildren();$('lesson-video-list').replaceChildren();
  $('video-original-link').removeAttribute('href');
  teachingVideos=[];teachingVideosPromise=null;teachingVideosLoaded=false;teachingVideosCheckedAt=0;teachingVideosFailed=false;
- pendingInspectionHelp.clear();storePendingInspectionHelp();boardRenderKey=null;aiAttemptKey=null;aiFailedKey=null;playoutOptIn=null;
+ pendingInspectionHelp.clear();storePendingInspectionHelp();boardRenderKey=null;aiAttemptKey=null;aiFailedKey=null;
  $('password-form').reset();$('account-password').value='';$('account-password-confirm').value='';
  document.body.removeAttribute('data-public-account');document.body.removeAttribute('data-session-checking');
 }
@@ -2389,16 +2555,27 @@ function renderBoardChrome(){
 // answer with its own "为什么对" card does not need a second success line above it.
 function tidyLessonFeedback(){
  const answered=state.mode==='lesson'&&state.lesson_attempted&&!state.lesson_playout&&!state.demo_active;
- $('turn-pill').hidden=answered&&!(typeof sandbox!=='undefined'&&sandbox);
- const paused=playoutPaused(),retry=(paused||answered)&&state.assessment?.correct===false;
+ $('turn-pill').hidden=(answered||state.lesson_playout&&state.computer_turn)&&!(typeof sandbox!=='undefined'&&sandbox);
+ const retry=answered&&state.assessment?.correct===false;
  $('restart').className=retry?'primary':'secondary';$('restart').style.order=retry?'-2':'';
  if(retry)$('restart').textContent='再试一次';
- $('ai-move').className=paused&&retry?'secondary':'primary';
- if(paused){$('undo').hidden=$('pass').hidden=true;$('turn-pill').hidden=true;}
+ $('ai-move').className='primary';
  const detail=$('inline-assessment').querySelector('.inline-assessment-detail');
  if(detail&&!$('board-teacher').hidden&&detail.textContent===$('board-teacher-tip').textContent){
   detail.hidden=true;
   if(answered&&state.assessment?.correct===true)$('inline-assessment').hidden=true;
+ }
+ if(!$('board-teacher').hidden&&!$('teacher-solution').hidden){
+  $('lesson-why-play').hidden=true;
+  if(!$('teacher-retry').hidden)$('restart').hidden=true;
+  if(state.lesson_playout){
+   if(state.assessment?.review?.source==='deferred')$('inline-assessment').hidden=true;
+   $('ai-move').hidden=true;
+   if(!$('teacher-back').hidden)$('undo').hidden=true;
+   if(state.computer_turn&&!inspection)$('inspection').hidden=true;
+  }
+  if(state.assessment?.correct===true)$('inline-assessment').hidden=true;
+  if(!$('lesson-why-demos').childElementCount)$('lesson-why').hidden=true;
  }
  const title=$('lesson-why-title'),explained=state.assessment?.correct===true&&!$('lesson-why').hidden&&!state.demo_active;
  if(explained){
@@ -2478,7 +2655,7 @@ function applySandboxMove(x,y,{byAi=false,pass=false}={}){
  if(pass){
   sandbox.history.push({board:sandbox.board,toPlay:sandbox.toPlay,last:sandbox.last,moves:[...sandbox.moves],byAi});
   sandbox.moves=[...sandbox.moves,{color,pass:true}];sandbox.last=null;sandbox.toPlay=3-color;inspection=null;
-  sandbox.note=`${byAi?`电脑（${colorName}）`:`${colorName}棋`}停一手（局部无需再补）。`;render();return true;
+  sandbox.note=`${byAi?`电脑（${colorName}）`:`${colorName}棋`}停一手。`;render();return true;
  }
  if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=size||y>=size||sandbox.board[y][x])return false;
  const board=sandbox.board.map(row=>[...row]);board[y][x]=color;let captured=0;
@@ -2513,7 +2690,7 @@ async function requestSandboxAi(){
  }catch(error){
   if(sandboxRequest!==op||sandbox!==target)return;
   sandboxRequest=null;sandbox.autoColor=0;
-  sandbox.busy=false;sandbox.note=target.local?'本机计算未完成，可重试或手动摆棋。':'已暂停，点“电脑一直下”重试。';toast(error.message||'KataGo 暂时没有完成应手。');render();
+  sandbox.busy=false;sandbox.note=target.local?(error.message||'本机计算未完成，可重试或手动摆棋。'):'已暂停，点“电脑一直下”重试。';toast(error.message||'KataGo 暂时没有完成应手。');render();
  }
 }
 function sandboxPlay(x,y){
@@ -2593,18 +2770,16 @@ $('sandbox-undo').onclick=()=>{
 };
 $('sandbox-switch').onclick=()=>{if(!sandbox||sandbox.busy)return;sandbox.toPlay=3-sandbox.toPlay;sandbox.note='';if(sandbox.autoColor===sandbox.toPlay)void requestSandboxAi();else render();};
 $('sandbox-reset').onclick=()=>startSandbox(true,true,!!sandbox?.free,sandbox?.board.length||state.size);
-$('sandbox-exit').onclick=()=>{cancelSandboxAi();sandbox=null;inspection=null;render();};
+$('sandbox-exit').onclick=()=>{cancelSandboxAi();sandbox=null;inspection=null;render();scheduleComputer();};
 $('sound-enabled').checked=soundEnabled();
 $('sound-enabled').onchange=e=>{try{localStorage.setItem(SOUND_STORAGE,e.target.checked?'on':'off')}catch{}if(e.target.checked){unlockAudio();playSound('right');}};
 if($('sound-test-right'))$('sound-test-right').onclick=()=>{unlockAudio();playSound('right');};
 if($('sound-test-wrong'))$('sound-test-wrong').onclick=()=>{unlockAudio();playSound('wrong');};
 
-// ---- After a miss the problem pauses: retry, set stones freely, or ask to see the opponent's reply. ----
-// KataGo no longer answers a wrong move by itself; it joins only after the learner asks for it.
-let playoutOptIn=null;
-function playoutKey(){return state?.mode==='lesson'&&state.lesson?`${state.profile?.id}:${state.lesson.id}`:null;}
-function lessonReplyAllowed(){if(state?.mode!=='lesson')return true;if(!state.lesson_playout)playoutOptIn=null;return !!playoutOptIn&&playoutOptIn===playoutKey();}
-function playoutPaused(){return !!state&&state.mode==='lesson'&&!!state.lesson_playout&&!!state.computer_turn&&!state.demo_active&&!state.ended&&playoutOptIn!==playoutKey();}
+// Grade the first play before scheduling a reply. Later practice moves can include it.
+function lessonReplyAllowed(){
+ return state?.mode!=='lesson'||!!state.lesson_playout;
+}
 
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(entries=>{document.documentElement.style.setProperty('--play-launcher-height',`${Math.ceil(entries[0].target.getBoundingClientRect().height)+12}px`);}).observe(document.querySelector('.play-launcher'));
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(([entry])=>document.documentElement.style.setProperty('--tools-height',`${entry.target.offsetHeight}px`)).observe(document.querySelector('.play-tools'));

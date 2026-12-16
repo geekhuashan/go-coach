@@ -18,6 +18,111 @@ export function labelEyeFrame(board,owner,frame,points=eyePoints(board,owner)){
  return {...frame,marks:[...marks,...points.map(([x,y],i)=>({x,y,label:'眼'+(i+1)}))],legend};
 }
 
+// Compare the order of two moves in a small enclosed space. Both replies must
+// actually be legal, and the final empty regions must differ after capture.
+export function orderExamples(replay,owner,played){
+ if(replay.steps.length!==3)return [];
+ const [first,reply,last]=replay.steps.map(step=>step.move);
+ if(!first||!reply||!last||first.pass||reply.pass||last.pass||
+    first.color!==owner||reply.color!==3-owner||last.color!==owner)return [];
+ const initial=replay.initial_board,ours=name(owner),theirs=name(3-owner);
+ const choseReply=played&&played.x===reply.x&&played.y===reply.y;
+ const alternate=choseReply?reply:last,remaining=choseReply?last:reply;
+ let start;
+ try{start=moveFrame(initial,{...alternate,color:owner});}catch{return [];}
+ const area=walledAreas(start.board,owner,5).find(points=>
+  points.length>=4&&points.filter(([x,y])=>!start.board[y][x]).length===2&&
+  [first,remaining].every(m=>points.some(([x,y])=>x===m.x&&y===m.y&&!start.board[y][x])));
+ if(!area)return [];
+ const point=m=>coord(m.x,m.y,initial.length);
+ const examples=[];
+ for(const [response,take] of [[first,remaining],[remaining,first]]){
+  let second,end;
+  try{
+   second=moveFrame(start.board,{...response,color:3-owner});
+   end=moveFrame(second.board,{...take,color:owner});
+  }catch{return [];}
+  if(second.captured||end.captured!==area.length-1)return [];
+  const spaces=enclosedSpaces(end.board,owner,area);
+  if(spaces.flat().length!==end.captured)return [];
+  const split=spaces.length>=2;
+  const square=end.captured===4&&!split&&[0,1].every(i=>new Set(spaces[0].map(p=>p[i])).size===2);
+  const labels=spaces.map(space=>space.map(p=>at(initial,p)).join('、'));
+  const result=split?`${labels.join('、')} 分成了 ${spaces.length} 处眼位。`:
+    `${labels[0]} 连成${square?'一块方四':'一片'}，还没有分成两只眼。`;
+  const description=`试试先下 ${point(alternate)}。看${theirs}棋选哪个点，会怎样影响提子后的空位？`;
+  second.text=`${theirs}棋下在 ${point(response)}。现在${ours}棋可以下在 ${point(take)} 提子。`;
+  end.text=`${ours}棋下在 ${point(take)}，提掉 ${end.captured} 颗${theirs}子。${result}`;
+  end.marks=spaces.flatMap((space,i)=>space.map(([x,y])=>({x,y,label:split?['甲','乙','丙','丁'][i]:'空'})));
+  const steps=ruleFrames(initial,[{...start,text:description},second,end]);
+  if(!steps)return [];
+  examples.push({title:`${ours} ${point(alternate)} → ${theirs} ${point(response)}`,initial_board:initial,steps,split});
+ }
+ if(examples[0].split!==examples[1].split)return examples;
+ return choseReply&&!examples[0].split?examples.slice(0,1):[];
+}
+
+// Show an example only when a legal reply and capture open two separate spaces.
+export function eyeFinish(replay,owner){
+ const last=replay.steps.at(-1),move=last?.move;
+ if(!move||move.pass||move.color!==owner)return null;
+ const board=last.board,liberties=group(board,move.x,move.y).liberties;
+ const seen=[key(replay.initial_board),...replay.steps.map(step=>key(step.board))];
+ const candidates=new Map(liberties.map(point=>[point.join(','),point]));
+ for(const [x,y] of neighbors(board,move.x,move.y)){
+  if(board[y][x]!==3-owner)continue;
+  const enemy=group(board,x,y);
+  if(enemy.liberties.length===1){
+   const point=enemy.liberties[0];
+   candidates.set(point.join(','),point);
+  }
+ }
+ for(const take of candidates.values()){
+  const trapped=[];
+  for(const [x,y] of neighbors(board,...take)){
+   if(board[y][x]!==3-owner||trapped.some(p=>same(p,[x,y])))continue;
+   const enemy=group(board,x,y);
+   if(enemy.liberties.length===1)trapped.push(...enemy.stones);
+  }
+  if(trapped.length<2)continue;
+  for(const attack of liberties){
+   if(same(take,attack))continue;
+   let reply,result;
+   try{
+    reply=play(board,...attack,3-owner,seen);
+    result=play(reply.board,...take,owner,[...seen,key(reply.board)]);
+   }catch{continue;}
+   if(reply.captured||result.captured!==trapped.length)continue;
+   const eyes=eyePoints(result.board,owner).filter(point=>trapped.some(stone=>same(stone,point)));
+   const spaces=enclosedSpaces(result.board,owner,trapped);
+   const singleAndThree=eyes.length===1&&spaces.length===2&&trapped.length===4&&spaces.flat().length===4;
+   if(eyes.length<2&&!singleAndThree)continue;
+   const labels=eyes.map(point=>at(board,point)).join('、');
+   const common=at(board,take),enemy=name(3-owner),ours=name(owner);
+   const marks=trapped.map(([x,y])=>({x,y,label:'△'}));
+   marks.push({x:take[0],y:take[1],label:'气'});
+   const capture={board:result.board,move:{x:take[0],y:take[1],color:owner},
+    text:`${ours}棋下在 ${common}，一次提掉 ${result.captured} 颗${enemy}子。`};
+   if(eyes.length>=2){
+    capture.text+=`${labels} 空了出来，形成了${eyes.length===2?"两":eyes.length}只分开的眼。`;
+   }else{
+    capture.text+=`${labels} 单独成眼，另外三个空点连在一起。看看 ${common} 这颗棋子怎样把两处眼位隔开。`;
+    capture.marks=trapped.map(([x,y])=>({x,y,label:same([x,y],eyes[0])?'眼':'空'}));
+   }
+   return {
+    text:`圈里的 ${trapped.length} 颗${enemy}子都只剩 ${common} 这一口气。先留着它们，看看对方再紧一口气会怎样。`,
+    marks,
+    steps:[
+     {board:reply.board,move:{x:attack[0],y:attack[1],color:3-owner},marks,
+      text:`如果${enemy}棋下在 ${at(board,attack)}，圈里的${enemy}子还是只有 ${common} 一口气。${ours}棋下在哪里能一起提掉它们？`},
+     labelEyeFrame(result.board,owner,capture,eyes)
+    ]
+   };
+  }
+ }
+ return null;
+}
+
 export function ruleFrames(initial,frames){
  let board=clone(initial);const seen=[key(board)],steps=[];
  for(const frame of frames){
