@@ -74,7 +74,7 @@ function controls(){
   if(choice.id===state.assessment?.selected_answer)option.className=state.assessment.correct?'done':'';
   return option;
  }));
- const failed=state.lesson_attempted&&state.assessment?.correct!==true;
+ const failed=state.lesson_attempted&&state.assessment?.correct===false;
  find('reset').className=failed?'primary':'';
  find('reset').textContent=failed?'再试一次':'重练';
  find('next').className=failed?'':'primary';
@@ -127,7 +127,7 @@ function submit(action){
  draw();
  controls();
  if(state.lesson_progress?.status==='unlisted'){
-  note('这手在示范变化之外，暂不判对错。入门版只演示已收录的应手；点「再试一次」后，可以用「提示下一步」换个方向。');
+  note('这手还不能确定是否达成目标，暂不计对错。点「重练」后，可以用「提示下一步」查看一种走法。');
  }else if(result.correct){
   note((done.size===lessons.length?'35 题全部完成！':'答对了！')+(result.why||result.explanation||result.summary),true);
  }else note([result.summary,result.explanation].filter(Boolean).join(' '));

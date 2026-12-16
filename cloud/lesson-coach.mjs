@@ -172,6 +172,21 @@ export function lessonCoach(state,explanation){
  if(assessment.correct===true&&!gate&&assessment.why&&assessment.why_title!=='书上正解的思路')text=assessment.why;
  if(lesson.id?.startsWith('foundation-'))text=foundationFeedback(lesson,assessment,after,steps,index)||text;
  const replay={title:'老师带你看这一手',label:'我下的',initial_board:before,size:before.length,steps,examples:[]};
+ if(assessment.correct===true&&assessment.proof){
+  text=assessment.explanation;
+  steps.length=1;
+  steps[0].text=text;
+  const seen=[...state.history.map(frame=>key(frame.board)),key(after)];
+  let board=after,color=3-move.color;
+  for(const [x,y] of assessment.proof.line||[]){
+   const next=play(board,x,y,color,seen).board,played={x,y,color};
+   const detail=describeMove(board,next,played);
+   steps.push({board:next,move:played,marks:detail.marks,text:`${name(color)}棋下在 ${coord(x,y,board.length)}。${detail.text}`});
+   board=next;seen.push(key(board));color=3-color;
+  }
+  if(reference&&reference.source!=='history')replay.examples.push({title:'另一种走法',initial_board:reference.initial_board,steps:reference.steps});
+  return {text,marks:steps[0].marks,replay};
+ }
  if(reference&&reference.source!=='history'){
   if(!exact){
    replay.examples.push({title:'参考走法',initial_board:reference.initial_board,steps:reference.steps});

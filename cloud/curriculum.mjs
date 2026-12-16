@@ -78,7 +78,17 @@ export function grade(lesson,before,after,move,captured){
  if(skill==='escape'){const g=group(after,a,b),old=group(before,a,b);correct=after[b][a]===1&&g.liberties.length>=2;summary=correct?'救棋成功，已解除打吃。':'这块黑棋仍被打吃，再数一数整块棋的气。';explanation=`目标黑棋原有${old.liberties.length}口气，现在有${g.liberties.length}口气。相连黑棋共享气，重复空点只算一次；解除打吃不代表已经做活。`;marks=g.liberties.map(([x,y])=>({x,y,label:'气'}));}
  else if(skill==='capture'){const remaining=targets.filter(([x,y])=>after[y][x]===2).length;correct=remaining===0&&captured>=targets.length;summary=correct?'提子成功，目标白棋已全部提掉。':'还没有提掉目标白棋。';explanation=`目标共有${targets.length}颗白棋，现在还剩${remaining}颗。只有占掉整块棋最后一口气，才会提掉这块棋。`;}
  else if(skill==='connect'){const g=new Set(group(after,a,b).stones.map(p=>p.join(',')));correct=targets.every(([x,y])=>after[y][x]===1&&g.has([x,y].join(',')));summary=correct?'连接成功，目标黑棋属于同一块棋。':'目标黑棋还没有连成一块。';explanation='上下左右相邻的同色棋才相连；斜着相邻不算连接。';}
- else{const[x,y]=lesson.objective.point;correct=before[y][x]===0&&after[y][x]===1&&move.x===x&&move.y===y;summary=correct?'占住连接点，阻止了白棋直接连上。':'白棋的直接连接点还没有被占住。';explanation=`本题只核对${coord(x,y)}这个直接连接点；白棋以后能否绕路连接或做活，尚未判断。`;marks=[{x,y,label:'连接点'}];}
+ else{
+  const blocks=targets.map(point=>group(before,...point));
+  const shared=blocks[0].liberties.filter(([x,y])=>blocks.every(block=>block.liberties.some(([col,row])=>col===x&&row===y)));
+  const chosen=shared.find(([x,y])=>move.x===x&&move.y===y);
+  const blockAll=lesson.objective.kind==='cut';
+  correct=!!chosen&&(!blockAll||shared.length===1);
+  const [x,y]=chosen||lesson.objective.point;
+  summary=correct?'占住了白棋的直接连接点。':'再看看哪些空点同时挨着目标白棋。';
+  explanation=shared.length>1?`这几块白棋共有 ${shared.length} 个直接连接点。${chosen?`你占了 ${coord(x,y,before.length)}，白棋还可以从别处连接。`:'找出它们共用的气。'}`:`${coord(x,y,before.length)} 是目标白棋共用的气。`;
+  marks=[{x,y,label:'连接点'}];
+ }
  if(lesson.id?.startsWith('foundation-')){
   const block=group(after,a,b);
   if(skill==='connect'){

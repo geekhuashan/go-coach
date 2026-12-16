@@ -58,7 +58,7 @@ def run():
                 assert "你执黑" in page.locator("#turn").inner_text()
                 page.locator('#board [data-coord="J1"]').click()
                 assert "暂不判对错" in page.locator("#turn").inner_text()
-                assert page.locator("#reset").inner_text() == "再试一次"
+                assert page.locator("#reset").inner_text() == "重练"
                 page.locator("#reset").click()
             for step, action in enumerate(case["actions"]):
                 if case["sequence"]:

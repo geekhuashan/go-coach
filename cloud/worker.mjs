@@ -365,7 +365,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
  }
  if(a.type==='review_move'||(a.type==='play'&&state.lesson_progress?.status==='unlisted')){
   let before;try{before=reviewPosition(state);before.revision=ctx.revision;}catch(e){fail(e.message)}
-  let review=ruleReview(state)||authorReview(state,builtinLessons.find(l=>l.id===state.lesson.id));
+  let review=ruleReview(state,a.type==='review_move'?before:null)||authorReview(state,builtinLessons.find(l=>l.id===state.lesson.id));
   if(!review&&a.type==='review_move'){try{review=engineReview(before,await bridge(env,'review',before));}catch{review=unavailableReview(before);}}
   if(!review)review=deferredReview(before);
   setReview(state,review);state.assisted=true;if(!changed.helped.includes(state.lesson.id))changed.helped.push(state.lesson.id);

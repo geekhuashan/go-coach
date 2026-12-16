@@ -8,7 +8,7 @@ const esbuild=fromWrangler('esbuild');
 const allowed=new Set([
  'beginner/app.mjs','beginner/practice.mjs',
  'cloud/foundation.mjs','cloud/foundation-forks.mjs','cloud/foundation-ladders.mjs',
- 'cloud/rules.mjs','cloud/game.mjs','cloud/curriculum.mjs','cloud/study-path.mjs',
+ 'cloud/rules.mjs','cloud/game.mjs','cloud/lesson-goals.mjs','cloud/curriculum.mjs','cloud/study-path.mjs',
  'cloud/free-play.mjs','data/original-extra/curation.json',
 ]);
 const build=esbuild.buildSync({

@@ -2012,7 +2012,7 @@ function renderBoardTeacher(chapter,clip){
  if(box.hidden){$('board-teacher-tip').textContent='';stopTeacherVoice();return;}
  if(gate&&!state.demo_active&&/^[黑白]先，找出这道题的手筋。$/.test(lesson.prompt))$('board-prompt').hidden=true;
  const title=match?chapter:videoTopicNames[shape]||chapter;
- const verdict=result===true?'✓ 答对了':result===false?'再想想':state.lesson_progress?.status==='unlisted'?'这步没收录，先不判错':title;
+ const verdict=result===true?'✓ 答对了':result===false?'再想想':state.lesson_progress?.status==='unlisted'?'待验证 · 暂不计对错':title;
  $('board-teacher-name').textContent='小棋老师'+(verdict?' · '+verdict:'');
  $('board-teacher-tip').textContent=tip||'先点一颗棋子，看看它和谁连在一起，还有几口气。';
  $('teacher-shape').hidden=!gate;
@@ -2390,10 +2390,10 @@ function renderBoardChrome(){
 function tidyLessonFeedback(){
  const answered=state.mode==='lesson'&&state.lesson_attempted&&!state.lesson_playout&&!state.demo_active;
  $('turn-pill').hidden=answered&&!(typeof sandbox!=='undefined'&&sandbox);
- const paused=playoutPaused(),retry=paused||answered&&state.assessment?.correct===false;
+ const paused=playoutPaused(),retry=(paused||answered)&&state.assessment?.correct===false;
  $('restart').className=retry?'primary':'secondary';$('restart').style.order=retry?'-2':'';
  if(retry)$('restart').textContent='再试一次';
- $('ai-move').className=paused?'secondary':'primary';
+ $('ai-move').className=paused&&retry?'secondary':'primary';
  if(paused){$('undo').hidden=$('pass').hidden=true;$('turn-pill').hidden=true;}
  const detail=$('inline-assessment').querySelector('.inline-assessment-detail');
  if(detail&&!$('board-teacher').hidden&&detail.textContent===$('board-teacher-tip').textContent){
@@ -2457,7 +2457,7 @@ function playResultSound(previous,next,action){
  if(previous.profile?.id!==next.profile?.id||previous.lesson?.id!==next.lesson?.id)return;
  const before=previous.lesson_progress?.status,after=next.lesson_progress?.status,correct=next.assessment?.correct;
  if(after==='solved'&&before!=='solved')return playSound('right');
- if(['failed','unlisted'].includes(after)&&before!==after)return playSound('wrong');
+ if(after==='failed'&&before!==after)return playSound('wrong');
  if(next.revision===previous.revision||previous.lesson_playout){if(action==='play'&&next.revision!==previous.revision)playSound('stone');return;}
  // A one-move problem: the first answer decides; a multi-move one chimes softly on each right step.
  if(!previous.lesson_attempted&&next.lesson_attempted&&!next.lesson?.sequence){if(correct===true)return playSound('right');if(correct===false)return playSound('wrong');}

@@ -1,5 +1,6 @@
 import {clone,group,play,key,coord,boardFor} from './rules.mjs';
 import {grade,publicLesson,recommend,practice} from './curriculum.mjs';
+import {goalProof,equivalentNode} from './lesson-goals.mjs';
 import {scorePosition,scoreWithDead,verifyScore,scoringRequested} from './free-play.mjs';
 export function blank(size=9){if(![9,19].includes(size))throw new Error('请选择9路或19路棋盘。');const board=Array.from({length:size},()=>Array(size).fill(0));return {size,board,initial_board:clone(board),to_play:1,initial_player:1,move_number:0,moves:[],captures:{black:0,white:0},last_move:null,mode:'free',lesson:null,marks:[],message:'黑棋先行。',history:[],ended:false,passes:0,feedback:[],demo_active:false,demo_step:0,demo_total:0,lesson_attempted:false,lesson_playout:false,assisted:false,assessment:null,last_human_assessment:null};}
 export function lessonState(lesson){const s=blank(lesson.size||9);s.mode='lesson';s.lesson=clone(lesson);s.board=boardFor(lesson);s.initial_board=clone(s.board);s.to_play=s.initial_player=lesson.to_play||1;s.message=lesson.prompt;s.marks=clone(lesson.marks||[]);if(lesson.sequence)s.lesson_progress={status:'playing',ply:0,message:'连续计算题：你落子后，对手会按收录变化自动应手。'};else if(lesson.objective?.kind==='choose_answer')s.lesson_progress={status:'choosing',ply:0,message:'选择一个答案，再提交判断。'};else if(lesson.objective?.kind==='select_stones')s.lesson_progress={status:'selecting',ply:0,message:'点选符合题意的白子，再提交答案。'};return s;}
@@ -27,16 +28,23 @@ function move(s,x,y,color=s.to_play){if(s.ended)throw new Error('本局已结束
  if(s.mode==='lesson'&&!s.demo_active&&!s.lesson.sequence&&!s.lesson_playout){s.lesson_attempted=true;s.assessment=s.lesson.id==='custom'?null:grade(s.lesson,before,s.board,{x,y,color},result.captured);if(s.lesson.id==='custom'||s.assessment?.correct!==true){s.lesson_playout=true;s.lesson_progress={status:'exploring',ply:s.moves.length,message:'KataGo 会按当前局面应手，你可以继续下。'};}}
  if(s.assessment&&!s.demo_active){s.message=s.assessment.summary+' '+s.assessment.explanation;s.marks=clone(s.assessment.marks||[]);}return result;
 }
-export function sequenceNode(s){let node=s.lesson.tree;for(const m of s.moves){node=node.children?.find(c=>c.move[0]===m.x&&c.move[1]===m.y);if(!node)return null;}return node;}
+export function sequenceNode(s){let node=s.lesson.tree;for(const m of s.moves){node=node.children?.find(c=>c.move[0]===m.x&&c.move[1]===m.y);if(!node)return equivalentNode(s);}return node;}
 export function captureGoalComplete(s){const objective=s.lesson?.objective,targets=objective?.targets||[],captured=targets.map(([x,y])=>[s.board,...(s.history||[]).map(h=>h.board)].some(board=>board[y][x]!==3-s.initial_player));return !!targets.length&&(objective.kind==='capture'?captured.every(Boolean):objective.kind==='capture_any'?captured.some(Boolean):false);}
 // Book trees only label each move ("参考变化：黑1。"), which says nothing the board does not show.
 const authoredNote=text=>String(text||'').replace(/参考变化：[黑白]\d+。\s*/g,'');
-function sequencePlay(s,x,y,ex){let node=sequenceNode(s);if(!node)throw new Error('当前变化未收录，请重试。');let child=node.children?.find(c=>c.move[0]===x&&c.move[1]===y);move(s,x,y);let summary,explanation,correct=null,status;
- if(captureGoalComplete(s)){s.lesson_attempted=true;status='solved';correct=true;summary='目标已提掉，这手完成了题目。';explanation=s.lesson.id?.startsWith('foundation-')?authoredNote(child?.explanation):'';}
+function sequencePlay(s,x,y,ex){const node=sequenceNode(s);if(!node)throw new Error('当前变化未收录，请重试。');let child=node.children?.find(c=>c.move[0]===x&&c.move[1]===y);move(s,x,y);let summary,explanation,correct=null,status;
+ const captured=captureGoalComplete(s);
+ const proof=!captured&&!child?goalProof(s,node):null;
+ if(!captured&&!child&&!proof)child=equivalentNode(s);
+ const equivalent=node.equivalent||child?.equivalent;
+ if(captured){s.lesson_attempted=true;status='solved';correct=true;summary='目标已提掉，这手完成了题目。';explanation=s.lesson.id?.startsWith('foundation-')?authoredNote(child?.explanation):'';}
+ else if(proof){s.lesson_attempted=true;status='solved';correct=true;summary='这手也对，完成了题目目标。';explanation=proof.explanation;}
  else if(!child){s.lesson_attempted=true;s.lesson_playout=true;status='unlisted';summary='这手走出了参考变化，等待复核。';explanation='复核后 KataGo 会按当前局面应手，你仍可以继续下。';s.assisted=true;}
  else {explanation=authoredNote(child.explanation);if(child.children?.length){const replies=child.children,reply=replies[((s._branch_seed||0)+Math.floor(s.moves.length/2))%replies.length];move(s,...reply.move);explanation+=' '+authoredNote(reply.explanation);child=reply;}const solved=!child.children?.length;s.lesson_attempted=solved;correct=solved?true:null;status=solved?'solved':'playing';summary=solved?(s.lesson.objective?.kind==='authored_solution'?'做对了，走法和参考答案一致。':'这条吃子变化完成，目标已提掉。'):'对手已应手，请继续计算下一手。';}
+ if(correct&&equivalent&&!captured&&!proof){summary='这条走法也正确。';explanation='把整盘棋旋转或翻转后，目标和走法与参考变化相同。';}
  s.assessment={correct,summary,explanation:explanation.trim(),marks:[],skill:s.lesson.skill,difficulty:s.lesson.difficulty};s.lesson_progress={status,ply:s.moves.length,message:summary};s.message=(summary+' '+s.assessment.explanation).trim();
- if(correct===true&&ex?.why){const line=ex.steps.filter(f=>f.move),own=s.moves.length===line.length&&s.moves.every((m,i)=>m.x===line[i].move.x&&m.y===line[i].move.y);s.assessment.why=ex.why;s.assessment.why_title=own?'为什么对':'书上正解的思路';}
+ if(proof)s.assessment.proof=proof;
+ if(correct===true&&ex?.why&&!proof&&!equivalent){const line=ex.steps.filter(f=>f.move),own=s.moves.length===line.length&&s.moves.every((m,i)=>m.x===line[i].move.x&&m.y===line[i].move.y);s.assessment.why=ex.why;s.assessment.why_title=own?'为什么对':'书上正解的思路';}
 }
 function submitSelection(s,points,ex){if(s.mode!=='lesson'||s.lesson?.objective?.kind!=='select_stones'||s.demo_active)throw new Error('当前不是选择棋子题。');if(s.lesson_attempted)throw new Error('本题已作答，请重练或选择下一题。');if(!Array.isArray(points)||!points.length||points.length>s.size*s.size)throw new Error('请至少选择一颗棋子。');const selected=[];for(const p of points){if(!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isInteger(v)||v<0||v>=s.size))throw new Error('选择坐标无效。');selected.push([...p]);}const ids=selected.map(p=>p.join(','));if(new Set(ids).size!==ids.length)throw new Error('不能重复选择同一颗棋子。');const targets=s.lesson.objective.targets.map(p=>p.join(',')),correct=ids.length===targets.length&&ids.every(id=>targets.includes(id));const summary=correct?'选择正确，所有目标白子都找到了。':'这次有遗漏或选多了，再对照每块白棋的气。',explanation=correct?'':'本次只标出你已选择的位置；重练后可以重新判断。',answerMarks=selected.map(([x,y])=>({x,y,label:correct?'△':'已选'}));s.lesson_attempted=true;s.assessment={correct,summary,explanation,marks:answerMarks,skill:s.lesson.skill,difficulty:s.lesson.difficulty};s.marks=[...clone(s.lesson.marks||[]),...clone(answerMarks)];s.lesson_progress={status:correct?'solved':'failed',ply:0,message:summary};s.message=summary+' '+explanation;
  if(correct&&ex?.steps?.[0]?.text){s.assessment.why=ex.steps[0].text;s.assessment.why_title='为什么对';s.marks.push(...clone(ex.steps[0].marks.filter(m=>m.label==='气')));}}
@@ -73,7 +81,17 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
  if(type==='play'||type==='ai_move'){
   if(s.demo_active)throw new Error('请先返回原局面。');if(s.mode==='lesson'&&s.lesson_attempted&&!s.lesson_playout)throw new Error('本轮练习已结束，请重试或下一题。');
   if(type==='ai_move'){if(!computerTurn(s))throw new Error('当前没有轮到电脑。');if(ctx.aiMove?.pass)pass(s);else if(ctx.aiMove)move(s,ctx.aiMove.x,ctx.aiMove.y);else throw new Error('电脑没有返回落点。');if(s.lesson_playout){s.lesson_progress={status:s.ended?'ended':'exploring',ply:s.moves.length,message:s.ended?'双方已停一手，本次续弈结束。':'KataGo 已应手，请继续下一手。'};s.message=s.lesson_progress.message;}}
-  else if(s.lesson_playout){const before=clone(s.board),result=move(s,a.x,a.y);s.assessment=ruleFeedback(before,s.board,a.x,a.y,3-s.to_play,result.captured);s.last_human_assessment=clone(s.assessment);s.marks=clone(s.assessment.marks||[]);s.lesson_progress={status:'exploring',ply:s.moves.length,message:'已保留这手，KataGo 正在根据当前局面应对。'};s.message=s.assessment.summary+' '+s.assessment.explanation;}
+  else if(s.lesson_playout){
+   const before=clone(s.board),result=move(s,a.x,a.y);
+   s.assessment=ruleFeedback(before,s.board,a.x,a.y,3-s.to_play,result.captured);
+   s.lesson_progress={status:'exploring',ply:s.moves.length,message:'已保留这手，KataGo 正在根据当前局面应对。'};
+   if(result.captured&&s.lesson.sequence&&captureGoalComplete(s)&&s.history.some(frame=>frame.lesson_progress?.status==='unlisted'&&frame.assessment?.correct===null)){
+    s.assisted=true;s.lesson_playout=false;
+    s.assessment={...s.assessment,correct:true,summary:'续弈中提掉了目标棋，完成本题。',explanation:'这次按辅助完成记录。'};
+    s.lesson_progress={status:'solved',ply:s.moves.length,message:s.assessment.summary};
+   }
+   s.last_human_assessment=clone(s.assessment);s.marks=clone(s.assessment.marks||[]);s.message=s.assessment.summary+' '+s.assessment.explanation;
+  }
   else if(s.lesson?.objective?.kind==='choose_answer')throw new Error('请用选项按钮提交判断，不要在棋盘上落子。');else if(s.lesson?.objective?.kind==='select_stones')throw new Error('请点选白子并提交答案，不要在棋盘上落子。');else if(s.lesson?.sequence)sequencePlay(s,a.x,a.y,ctx.explanation);else move(s,a.x,a.y);
   if(type==='play'&&s.mode==='free')s.last_human_assessment=clone(s.assessment);
   if(type==='ai_move'&&ctx.aiBackend==='device'){
@@ -130,7 +148,7 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
  if(ctx.explanation&&s.lesson&&s.lesson_attempted&&!s.demo_active&&!s.lesson_explain)s.lesson_explain={demos:ctx.explanation.demos.map(d=>d.title)};
  if(s.lesson_progress?.status==='unlisted'&&lessonId)helped.add(lessonId);
  if(s.lesson&&helped.has(s.lesson.id))s.assisted=true;
- if(['play','submit_selection','submit_answer'].includes(type)&&s.lesson&&s.lesson.id!=='custom'&&!wasLessonPlayout&&typeof s.assessment?.correct==='boolean')event={lesson_id:s.lesson.id,title:s.lesson.title,skill:s.lesson.skill,difficulty:s.lesson.difficulty,correct:s.assessment.correct,assisted:!!s.assisted,move:type==='play'?clone(s.moves.at(-1)):null,summary:s.assessment.summary,created_at:new Date().toISOString(),profile_id:ctx.profileId};
+ if(['play','submit_selection','submit_answer'].includes(type)&&s.lesson&&s.lesson.id!=='custom'&&(!wasLessonPlayout||s.lesson_progress?.status==='solved')&&typeof s.assessment?.correct==='boolean')event={lesson_id:s.lesson.id,title:s.lesson.title,skill:s.lesson.skill,difficulty:s.lesson.difficulty,correct:s.assessment.correct,assisted:!!s.assisted,move:type==='play'?clone(s.moves.at(-1)):null,summary:s.assessment.summary,created_at:new Date().toISOString(),profile_id:ctx.profileId};
  normalizeLessonPlayout(s);if(type!=='inspect')delete s.inspection;
  return {state:s,helped:[...helped],runs,event,note};
 }

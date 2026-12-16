@@ -1,5 +1,6 @@
 import {clone,coord,COLS,key,play,boardFor,group} from './rules.mjs';
 import {sequenceNode,captureGoalComplete} from './game.mjs';
+import {goalProof,equivalentNode} from './lesson-goals.mjs';
 import authorVariations from '../data/gogameguru/review-variations.json' with {type:'json'};
 
 // Reconstruct exactly the position before the unanswered move, including ko history.
@@ -29,9 +30,18 @@ function variation(before,values){
  }
  return pv;
 }
-export function deferredReview(before){return {source:'deferred',verdict:'uncertain',summary:'这手已保留，可以继续下。',explanation:'这手没有收录在参考变化中，先让 KataGo 按当前局面应手；需要时再复核，或查看参考解法。本次不计对错。',pv:[],reference_move:before?.review?.reference||null};}
+export function deferredReview(before){return {source:'deferred',verdict:'uncertain',summary:'这手已保留，暂不计对错。',explanation:'还不能确定这手能否完成目标。点「摆棋」继续推演，设备支持时还可以用「本机深度分析」看看对手会怎么下。',pv:[],reference_move:before?.review?.reference||null};}
 export function unavailableReview(before){return {source:'unavailable',verdict:'uncertain',summary:'复核服务暂时没有完成，请再试一次。',explanation:'这手已保留。可以点击“重新复核”，或查看参考解法；本次不计对错。',pv:[],reference_move:before?.review?.reference||null};}
-export function ruleReview(state){return captureGoalComplete(state)?{source:'rules',verdict:'solved',summary:'目标已提掉，这手完成了题目。',explanation:'已按实际落子历史核对目标提子，可以通过本题，不要求与参考答案完全相同。',pv:[],reference_move:null}:null;}
+export function ruleReview(state,before){
+ const solved={source:'rules',verdict:'solved',pv:[],reference_move:null};
+ if(captureGoalComplete(state))return {...solved,summary:'目标已提掉，这手完成了题目。',explanation:'已按实际落子历史核对目标提子，可以通过本题，不要求与参考答案完全相同。'};
+ if(!before)return null;
+ const proof=goalProof(state,sequenceNode(before));
+ if(proof)return {...solved,summary:'这手也对，完成了题目目标。',explanation:proof.explanation,proof};
+ const node=equivalentNode(state);
+ if(node?.correct&&!node.children.length)return {...solved,summary:'这条走法也正确。',explanation:'整盘棋变换方向后，目标和走法与参考变化相同。'};
+ return null;
+}
 export function authorReview(state,trustedLesson){
  if(!trustedLesson||trustedLesson.id!==state.lesson?.id||state.lesson.objective?.kind!=='authored_solution'||state.lesson.source?.url!==trustedLesson.source?.url||trustedLesson.to_play!==state.initial_player||key(boardFor(trustedLesson))!==key(state.initial_board))return null;
  const record=authorVariations.lessons[state.lesson.id]?.find(r=>r.moves.length===state.moves.length&&r.moves.every(([x,y],i)=>state.moves[i].x===x&&state.moves[i].y===y&&state.moves[i].color===(i%2?3-state.initial_player:state.initial_player)));
@@ -73,7 +83,10 @@ export function engineReview(before,result){
 }
 export function setReview(state,review){
  state.assessment={...state.assessment,correct:review.source==='rules'?true:review.source==='author'?false:null,summary:review.summary,explanation:review.explanation,review};
- if(review.source==='rules')state.lesson_progress.status='solved';
+ if(review.source==='rules'){
+  state.lesson_progress.status='solved';state.lesson_playout=false;
+  if(review.proof)state.assessment.proof=review.proof;
+ }
  if(review.source==='author')state.lesson_progress.status='failed';
  state.lesson_progress.message=review.summary;state.message=review.summary+' '+review.explanation;
 }

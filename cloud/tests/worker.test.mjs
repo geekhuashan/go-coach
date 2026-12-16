@@ -31,6 +31,35 @@ test('D1 CAS rejects concurrent stale moves without duplicate attempt or XP',asy
  const action={type:'play',x:2,y:4,revision:s.revision};const results=await Promise.all([request('/api/action','POST',action),request('/api/action','POST',action)]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);s=(await request('/api/state')).body;assert.equal(s.recent_attempts.length,1);assert.equal(s.rating.practice_xp,10);
  const replay=await request('/api/action','POST',{type:'retry',revision:s.revision});s=replay.body;s=(await request('/api/action','POST',{...action,revision:s.revision})).body;assert.equal(s.rating.practice_xp,10);assert.equal(s.recent_attempts.length,2);
 });
+test('alternative proof persists once across clients without consulting an engine or sharing progress',async()=>{
+ const {request,env}=await session();
+ await request('/api/state');
+ const lesson={id:'proof-sample',title:'双向练习',prompt:'黑先',hint:'数气',size:9,to_play:1,skill:'tsumego',concept:'闷吃',difficulty:2,sequence:true,
+  stones:[...[1,2,3].flatMap(x=>[0,2].map(y=>({x,y,color:1}))),{x:2,y:1,color:2}],
+  objective:{kind:'authored_solution',targets:[]},tree:{children:[{move:[1,1],correct:true,children:[]}]}};
+ env.DB.db.prepare('INSERT INTO lessons(household_id,id,lesson_json) VALUES(?,?,?)').run('test-home',lesson.id,JSON.stringify(lesson));
+ const engine=engineNamespace(()=>{throw new Error('unexpected engine request')});
+ env.ENGINE=engine;
+ const initial=(await request('/api/state')).body;
+ const selected=(await request('/api/action','POST',{type:'lesson',id:lesson.id,revision:initial.revision})).body;
+ const action={type:'play',x:3,y:1,reply:true,revision:selected.revision};
+ const played=await request('/api/action','POST',action);
+ assert.equal(played.status,200);
+ assert.equal(played.body.lesson_progress.status,'solved');
+ assert.equal(played.body.lesson_coach.replay.steps.length,3);
+ assert.equal(played.body.rating.practice_xp,20);
+ assert.equal(played.body.recent_attempts[0].assisted,false);
+ assert.equal((await request('/api/action','POST',action)).status,409);
+ const resumed=(await request('/api/state')).body;
+ assert.equal(resumed.recent_attempts.length,1);
+ assert.deepEqual(resumed.lesson_coach,played.body.lesson_coach);
+ assert.equal(resumed.lesson.tree,undefined);
+ assert.ok(resumed.completed_lesson_ids.includes(lesson.id));
+ const other=(await request('/api/state','GET',undefined,'go_profile=child')).body;
+ assert.equal(other.rating.practice_xp,0);
+ assert.equal(other.completed_lesson_ids.includes(lesson.id),false);
+ assert.equal(engine.calls.length,0);
+});
 test('profile cookie isolates devices and auth never exposes trees',async()=>{
  const {request,env}=await session();const s=(await request('/api/state')).body;const switched=await request('/api/action','POST',{type:'switch_profile',profile_id:'child',revision:s.revision});assert.equal(switched.body.profile.id,'child');assert.equal((await request('/api/state')).body.profile.id,'parent');assert.equal((await request('/api/state','GET',undefined,'go_profile=child')).body.profile.id,'child');assert.equal(s.lesson.tree,undefined);const unauthorized=await worker.fetch(new Request('https://go.example/api/state'),env);assert.equal(unauthorized.status,401);
 });
