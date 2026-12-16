@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261216-tactics-1">
+<link rel="stylesheet" href="/style.css?v=20261216-order-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
 <script defer src="/move-coach.js?v=20261214-visual-3"></script>
 <script defer src="/ladder-drill.js?v=20261216-tactics-1"></script>
 <script defer src="/move-tactics.js?v=20261216-tactics-1"></script>
-<script defer src="/visual-teacher.js?v=20261216-tactics-1"></script>
+<script defer src="/visual-teacher.js?v=20261216-order-1"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
 <script defer src="/practice-room.js?v=20261216-tactics-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
-<script defer src="/app.js?v=20261216-tactics-3"></script></head>
+<script defer src="/app.js?v=20261216-order-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
  <section id="login-panel" class="login-panel" aria-labelledby="login-title" hidden>
@@ -84,6 +84,10 @@
     <div class="board-controls">
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
+     <div id="order-lesson" hidden>
+      <p id="order-tip" aria-live="polite"></p>
+      <button id="teacher-order" type="button" aria-haspopup="dialog">▶ 对比两种走法</button>
+     </div>
      <div id="move-lessons" role="group" aria-label="逐手讲解" aria-live="polite" hidden></div>
      <p id="board-teacher-tip" aria-live="polite"></p>
      <div class="teacher-actions">
@@ -178,7 +182,8 @@
     <div id="teacher-variations" class="teacher-variations" role="group" aria-label="比较几种下法" hidden></div>
     <p id="teacher-outcome" class="teacher-outcome" hidden></p>
     <div class="teacher-layout">
-      <div class="teacher-board"><svg id="teacher-board" viewBox="0 0 540 540" role="group" aria-label="讲解棋盘"></svg></div>
+      <div id="order-results" hidden></div>
+      <div class="teacher-board" id="teacher-position"><svg id="teacher-board" viewBox="0 0 540 540" role="group" aria-label="讲解棋盘"></svg></div>
       <div class="teacher-notes">
         <div aria-live="polite" aria-atomic="true"><div class="teacher-heading"><span id="teacher-progress"></span><button id="replay-voice" type="button" aria-pressed="false" hidden>听老师说</button></div><h3 id="teacher-move"></h3><p id="teacher-reason"></p></div>
         <div class="teacher-controls" id="teacher-tools" hidden>
@@ -203,6 +208,7 @@
         </section>
         <div class="teacher-controls"><button type="button" class="secondary" id="teacher-original" aria-pressed="false">看原局</button><button type="button" class="secondary" id="teacher-prev">上一步</button><button type="button" class="primary" id="teacher-next">下一步</button><button type="button" class="secondary" id="teacher-auto">自动演示</button></div>
         <div class="teacher-controls" id="guide-actions" hidden>
+          <button id="guide-order" type="button" class="primary" hidden>对比两种走法</button>
           <button id="guide-mode" type="button" class="secondary"></button>
           <button id="guide-retry" type="button" class="primary">自己重做</button>
         </div>

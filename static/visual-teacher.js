@@ -189,6 +189,80 @@ globalThis.VisualTeacher = (() => {
     return replay;
   }
 
+  // Turn two verified lines into one playback, restarting from the same board
+  // at the change of order. Never use an example for a different first move.
+  function orderLesson(source, moves) {
+    const played = moves?.[0];
+    if (!played || played.pass || source?.steps?.length !== 3 || source.continuation?.length !== 2) return null;
+    const line = source.order_examples?.find(item => item.split === false &&
+      item.steps.length === 3 && item.steps[0].move.color === played.color && same(item.steps[0].move,played));
+    if (!line || !globalThis.MoveTactics) return null;
+    const initial = line.initial_board, size = initial.length;
+    const place = move => coord(move,size);
+    const own = colorName(played.color), enemy = colorName(3-played.color);
+    function explain(frames) {
+      let before = initial, previous;
+      const seen = new Set();
+      const steps = [];
+      for (const frame of frames) {
+        const {board,move} = frame;
+        const tactic = MoveTactics.describe(before,board,move,seen,previous,false);
+        if (!tactic) return [];
+        steps.push({move,board,marks:tactic.marks,tactic:tactic.title,number:steps.length+1,
+          heading:colorName(move.color)+' '+place(move)+' · '+tactic.title});
+        seen.add(boardKey(before));
+        previous = {board:before,move};
+        before = board;
+      }
+      return steps;
+    }
+    const direct = explain(line.steps), sacrifice = explain([...source.steps,...source.continuation]);
+    const [early,answer,capture] = direct, [throwIn,take,attack,reply,finish] = sacrifice;
+    if (!capture || !finish || !throwIn.tactic.startsWith('扑') ||
+        !same(throwIn.move,answer.move) || !same(throwIn.move,finish.move)) return null;
+    const empty = line.steps[2].marks.filter(mark => mark.label === '空');
+    const marks = source.continuation[1].marks;
+    const eyes = marks.filter(mark => mark.label.startsWith('眼'));
+    if (!empty.length || !eyes.length || !empty.some(mark => same(mark,throwIn.move))) return null;
+
+    const start = place(played), pivot = place(throwIn.move), bait = place(take.move);
+    const connects = answer.tactic === '连接';
+    const counter = enemy+'能在 '+pivot+(connects?' 连起来':' 占住要点');
+    const takeAt = place(capture.move);
+    const split = eyes.length > 1 ? eyes.map(place).join('、')+' 各成一眼' :
+      place(eyes[0])+' 单独成眼，另外三个空点连在一起';
+    const otherReply = moves[1] && (moves[1].pass || !same(moves[1],answer.move));
+    const risk = otherReply ? '这次对手没下 '+pivot+'。如果'+enemy+'改在这里'+(connects?'连接':'落子')+'，' :
+      '先下 '+start+'，'+counter+'。';
+    const tip = risk+own+'在 '+takeAt+' 提子后，空点连成一片，还没分出两只眼。先在 '+pivot+
+      ' 扑，送一子引'+enemy+'到 '+bait+' 提，'+own+'最后就能占住 '+pivot+'，把眼位隔开。';
+    early.text = early.tactic === '双打吃' && connects ?
+      '两块'+enemy+'各剩一口气。仔细看，它们共用 '+pivot+'。对手下在哪里，能把两块棋连起来？' :
+      '先看这种次序。下完这一手，'+pivot+' 还空着，'+enemy+'可以怎么应？';
+    answer.text = '如果'+enemy+'在 '+pivot+(connects?' 把棋连起来':' 占住要点')+
+      '，'+own+'可以在 '+takeAt+' 提子。提完以后，空点会分开吗？';
+    capture.marks = empty;
+    capture.text = '提掉了 '+empty.length+' 颗子。'+empty.map(place).join('、')+
+      ' 连成一片，还没分出两只眼。回到原局，换个次序试试。';
+    throwIn.text = '回到原局。先在 '+pivot+' 扑，故意送一颗子，引'+enemy+'到 '+bait+' 提它。';
+    take.text = enemy+'提走了刚送的子。现在 '+bait+' 上是'+enemy+'，'+pivot+' 又空出来了。';
+    if (take.tactic === '提劫') take.text += '马上提回去会重复刚才的棋形，得先走别处。';
+    attack.marks = source.steps[2].marks;
+    attack.text = '现在再下 '+place(attack.move)+'。圈里的'+enemy+'都只剩 '+pivot+' 这一口气了。';
+    reply.marks = source.continuation[0].marks;
+    reply.text = '假如'+enemy+'接着下在 '+place(reply.move)+'，圈里的棋仍只有一口气。在哪儿提，能把眼位隔开？';
+    finish.marks = marks;
+    finish.text = own+'回到 '+pivot+' 提子。'+split+'。';
+    const first = '先下 '+start, second = '先扑 '+pivot;
+    const results = [{label:first+' · 空点相通',frame:capture},{label:second+' · 眼位分开',frame:finish}];
+    const summary = {results,heading:'看圈里的 '+pivot+' 有没有棋子',note:'右图以'+enemy+'续下 '+place(reply.move)+' 为例',
+      text:'先下 '+start+'，提完后 '+pivot+' 是空的，空点连在一起。先扑再提，'+pivot+' 上留下了一颗'+own+'，把眼位隔开了。'};
+    const sections = [{title:first,index:1},{title:second,index:direct.length+1},
+      {title:'对比结果',index:direct.length+sacrifice.length+1}];
+    return {title:'为什么要先在 '+pivot+' 扑？',size,initial_board:initial,auto:true,tip,sections,
+      steps:[...direct,...sacrifice,summary]};
+  }
+
   // Keep the authored line separate from hypothetical continuations and real play.
   function guide(source, state, follow) {
     const steps = [], player = state.initial_player || state.lesson.to_play || 1;
@@ -228,7 +302,7 @@ globalThis.VisualTeacher = (() => {
       steps.push(explained({...step,example:true},steps.at(-1).number+1));
     }
     return {title:follow && canFollow?'跟着老师下':'答案演示',size:source.size,initial_board:source.initial_board,
-      label:'参考走法',examples:source.order_examples||[],
+      label:'参考走法',examples:source.order_examples||[],orderSource:source.order_examples?.length?source:null,
       steps,guide:true,canFollow,follow:follow && canFollow,auto:!follow && canFollow,
       start:follow?start:1,total:line.length};
   }
@@ -254,5 +328,5 @@ globalThis.VisualTeacher = (() => {
       visual:mode,title:`小棋老师 · ${titles[mode]}`,source:mode==='try'?source:null};
   }
 
-  return {inspect,counting,practice,replay,candidateLine,guide,lesson,tacticReplay};
+  return {inspect,counting,practice,replay,candidateLine,guide,lesson,tacticReplay,orderLesson};
 })();

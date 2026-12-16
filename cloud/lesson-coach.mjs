@@ -1,5 +1,6 @@
 import {coord,group,key,neighbors,play} from './rules.mjs';
 import {teacherReplay} from './teacher-replay.mjs';
+import {lessonFamily} from './explain.mjs';
 import {bookLabels} from './study-path.mjs';
 
 const name=color=>color===1?'黑':'白';
@@ -133,6 +134,17 @@ function gateFinish(reference,explanation){
  return focus;
 }
 
+// A counterexample explains the first move. Keep it through the demonstrated
+// capture, but discard it as soon as the learner plays a different continuation.
+function orderEvidence(reference,moves){
+ if(!reference?.continuation?.length)return null;
+ const line=reference.order_examples?.find(example=>!example.split&&
+  sameMove(moves[0],example.steps[0].move)&&
+  (moves.length<=2||example.steps.every((frame,i)=>sameMove(moves[i],frame.move))));
+ if(!line)return null;
+ return {steps:reference.steps,continuation:reference.continuation,order_examples:[line]};
+}
+
 export function lessonCoach(state,explanation){
  const {lesson,moves,assessment,lesson_progress:progress}=state;
  if(state.mode!=='lesson'||!lesson||state.demo_active||!assessment||lesson.id==='custom')return null;
@@ -144,10 +156,14 @@ export function lessonCoach(state,explanation){
  if(progress?.status==='ended')return null;
  const index=moves.length-(moves.at(-1).color===state.initial_player?1:2);
  const move=moves[index],before=state.history?.[index]?.board;
- if(!before||!move||move.pass||move.color!==state.initial_player||state.history[index].lesson_attempted)return null;
+ if(!before||!move||move.pass||move.color!==state.initial_player)return null;
+ const continuing=state.history[index].lesson_attempted;
+ if(continuing&&(moves.length>4||lessonFamily(lesson)!=='live'))return null;
  const after=state.history[index+1]?.board||state.board;
  const gate=isGate(lesson);
  const reference=state.lesson_attempted?teacherReplay(state,explanation):null;
+ const order=assessment.correct===true?null:orderEvidence(reference,moves);
+ if(continuing)return order?{order}:null;
  const exact=reference&&moves.length===reference.steps.length&&moves.every((played,ply)=>sameMove(played,reference.steps[ply]?.move));
  const comparable=reference&&reference.source!=='history'&&moves.slice(0,index).every((played,ply)=>sameMove(played,reference.steps[ply]?.move));
  const expected=comparable?reference.steps[index]:null;
@@ -209,5 +225,5 @@ export function lessonCoach(state,explanation){
   }
   if(!gate)replay.examples.push(...(reference.examples||[]).slice(0,2));
  }
- return {text,marks:steps[index+1<moves.length?1:0]?.marks||[],replay};
+ return {text,marks:steps[index+1<moves.length?1:0]?.marks||[],replay,...(order?{order}:{})};
 }

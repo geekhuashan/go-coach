@@ -38,6 +38,13 @@ def reference_line(lesson, board):
     return walk(lesson['tree'], board, lesson.get('to_play', 1), [], [key(board)])
 
 
+def supports_eye_order(lesson):
+    return bool(lesson and lesson.get('tree') and lesson.get('concept') in (
+        '做完整眼', '三格眼位', '四格眼位', '五格六格眼位', '直四曲四',
+        '做眼综合运用', '胀死牛', '扩大眼位', '占据要点', '综合测试',
+    ))
+
+
 def teacher_replay(state):
     lesson = state.get('lesson') if state.get('mode') == 'lesson' else None
     initial = deepcopy(state['board'])
@@ -106,6 +113,13 @@ def teacher_replay(state):
         if '气' in labels:
             frame['legend'] = [{'label': '气', 'text': '棋块上下左右连着的空点。所有气都被占住，这块棋就会被提走。'}]
     replay = {'version': 2, 'title': title, 'source': source, 'size': len(initial), 'initial_board': initial, 'steps': steps}
+    if source == 'reference' and len(steps) == 3 and supports_eye_order(lesson):
+        owner = lesson.get('to_play', 1)
+        finish = eye_finish(replay, owner)
+        if finish:
+            replay['continuation'] = finish['steps']
+            replay['order_examples'] = order_examples(replay, owner, (state.get('moves') or [None])[0])
+            steps[-1].update(text=finish['text'], marks=finish['marks'], legend=[])
     return add_examples(replay, lesson)
 
 
@@ -158,6 +172,142 @@ def can_occupy(board, point, color):
     except ValueError:
         return False
     return True
+
+
+def walled_areas(board, owner, maximum=6):
+    seen, areas = set(), []
+    for y, row in enumerate(board):
+        for x, value in enumerate(row):
+            if value == owner or (x, y) in seen:
+                continue
+            area, pending = set(), [(x, y)]
+            while pending:
+                point = pending.pop()
+                if point in seen or board[point[1]][point[0]] == owner:
+                    continue
+                seen.add(point)
+                area.add(point)
+                pending.extend(neighbors(board, *point))
+            if len(area) <= maximum and any(not board[b][a] for a, b in area):
+                areas.append(area)
+    return areas
+
+
+def eye_finish(replay, owner):
+    first, reply, last = (frame['move'] for frame in replay['steps'])
+    if any(not move or move.get('pass') for move in (first, reply, last)):
+        return None
+    if [first['color'], reply['color'], last['color']] != [owner, 3-owner, owner]:
+        return None
+    # The reference first stone must actually have been sacrificed.
+    if replay['steps'][1]['board'][first['y']][first['x']] == owner:
+        return None
+    board = replay['steps'][-1]['board']
+    liberties = group(board, last['x'], last['y'])[1]
+    seen = [key(replay['initial_board'])] + [key(frame['board']) for frame in replay['steps']]
+    candidates = set(liberties)
+    for x, y in neighbors(board, last['x'], last['y']):
+        if board[y][x] == 3-owner:
+            enemy_liberties = group(board, x, y)[1]
+            if len(enemy_liberties) == 1:
+                candidates.update(enemy_liberties)
+    ours, theirs = ('黑', '白') if owner == 1 else ('白', '黑')
+    for take in sorted(candidates):
+        trapped = set()
+        for x, y in neighbors(board, *take):
+            if board[y][x] == 3-owner:
+                stones, enemy_liberties = group(board, x, y)
+                if enemy_liberties == {take}:
+                    trapped.update(stones)
+        if len(trapped) < 2:
+            continue
+        for attack in sorted(liberties-{take}):
+            try:
+                response, removed = play(board, *attack, 3-owner, seen)
+                result, captured = play(response, *take, owner, seen+[key(response)])
+            except ValueError:
+                continue
+            if removed or captured != len(trapped) or any(result[y][x] for x, y in trapped):
+                continue
+            spaces = [area for area in walled_areas(result, owner) if area & trapped]
+            eyes = []
+            for point in sorted(trapped):
+                x, y = point
+                diagonals = [(a, b) for a in (x-1, x+1) for b in (y-1, y+1)
+                             if 0 <= a < len(board) and 0 <= b < len(board)]
+                surrounded = not result[y][x] and all(result[b][a] == owner for a, b in neighbors(result, x, y))
+                bad_diagonals = sum(result[b][a] == 3-owner for a, b in diagonals)
+                if surrounded and bad_diagonals <= (1 if len(diagonals) == 4 else 0) and not can_occupy(result, point, 3-owner):
+                    eyes.append(point)
+            single_and_three = len(eyes) == 1 and len(spaces) == 2 and len(trapped) == 4 and sum(map(len, spaces)) == 4
+            if len(eyes) < 2 and not single_and_three:
+                continue
+            common = point_name(take, len(board))
+            marks = [{'x': x, 'y': y, 'label': '△'} for x, y in sorted(trapped)]
+            marks.append({'x': take[0], 'y': take[1], 'label': '气'})
+            if len(eyes) >= 2:
+                capture_marks = [{'x': x, 'y': y, 'label': '眼'+str(i+1)} for i, (x, y) in enumerate(eyes)]
+                conclusion = f'形成了{len(eyes)}只分开的眼。'
+            else:
+                capture_marks = [{'x': x, 'y': y, 'label': '眼' if (x, y) in eyes else '空'} for x, y in sorted(trapped)]
+                conclusion = f'{point_name(eyes[0], len(board))}单独成眼，另外三个空点连在一起。'
+            return {
+                'text': f'圈里的{len(trapped)}颗{theirs}子都只剩{common}这一口气。先留着它们，看看对方再紧一口气会怎样。',
+                'marks': marks,
+                'steps': [
+                    {'board': response, 'move': {'x': attack[0], 'y': attack[1], 'color': 3-owner},
+                     'text': f'如果{theirs}棋下在{point_name(attack, len(board))}，圈里的{theirs}子还是只有{common}一口气。{ours}棋下在哪里能一起提掉它们？',
+                     'marks': deepcopy(marks)},
+                    {'board': result, 'move': {'x': take[0], 'y': take[1], 'color': owner},
+                     'text': f'{ours}棋下在{common}，一次提掉{captured}颗{theirs}子。'+conclusion, 'marks': capture_marks},
+                ],
+            }
+    return None
+
+
+def order_examples(replay, owner, played=None):
+    first, reply, last = (frame['move'] for frame in replay['steps'])
+    chose_reply = played and (played.get('x'), played.get('y')) == (reply['x'], reply['y'])
+    alternate, remaining = (reply, last) if chose_reply else (last, reply)
+    initial = replay['initial_board']
+    start_move = {**alternate, 'color': owner}
+    start = verified_frames(initial, [start_move])
+    if not start:
+        return []
+    board = start[0]['board']
+    points = {(first['x'], first['y']), (remaining['x'], remaining['y'])}
+    area = next((area for area in walled_areas(board, owner, 5)
+                 if len(area) >= 4 and sum(not board[y][x] for x, y in area) == 2
+                 and points <= area and all(not board[y][x] for x, y in points)), None)
+    if area is None:
+        return []
+    ours, theirs = ('黑', '白') if owner == 1 else ('白', '黑')
+    examples = []
+    for response, take in ((first, remaining), (remaining, first)):
+        frames = verified_frames(initial, [start_move, {**response, 'color': 3-owner}, {**take, 'color': owner}])
+        if not frames:
+            return []
+        second, end = frames[1:]
+        if any(value == owner and second['board'][y][x] != owner for y, row in enumerate(board) for x, value in enumerate(row)):
+            return []
+        captured = {(x, y) for y, row in enumerate(second['board']) for x, value in enumerate(row) if value == 3-owner and end['board'][y][x] != 3-owner}
+        spaces = [space for space in walled_areas(end['board'], owner) if space & area]
+        if len(captured) != len(area)-1 or set().union(*spaces) != captured:
+            return []
+        split = len(spaces) >= 2
+        start_point = point_name((alternate['x'], alternate['y']), len(board))
+        response_point = point_name((response['x'], response['y']), len(board))
+        take_point = point_name((take['x'], take['y']), len(board))
+        frames[0]['text'] = f'试试先下{start_point}。看{theirs}棋选哪个点，会怎样影响提子后的空位？'
+        second['text'] += f'现在{ours}棋可以下在{take_point}提子。'
+        end['text'] += f'分成了{len(spaces)}处眼位。' if split else '提子后的空点连成一片，还没有分成两只眼。'
+        end['marks'] = [{'x': x, 'y': y, 'label': '甲乙丙丁'[i] if split else '空'}
+                        for i, space in enumerate(spaces) for x, y in sorted(space)]
+        examples.append({'title': f'{ours} {start_point} → {theirs} {response_point}',
+                         'initial_board': deepcopy(initial), 'split': split, 'steps': frames})
+    if examples[0]['split'] != examples[1]['split']:
+        return examples
+    return examples[:1] if chose_reply and not examples[0]['split'] else []
 
 
 def single_remaining_space(initial, board, area, owner):

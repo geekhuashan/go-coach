@@ -349,6 +349,11 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 #board-teacher .teacher-actions button{font-weight:600;padding:6px 2px}
 #board-teacher .teacher-actions .lead{background:#265b49;color:white;border-color:#265b49}
 #move-lessons{display:grid;gap:6px;margin:3px 0 9px}
+#order-tip{font-size:15px;line-height:1.6;margin:2px 0 9px}
+#board-teacher #teacher-order{width:100%;font-size:15px;font-weight:650;color:white;border-color:var(--green);background:var(--green);margin:0 0 5px}
+#order-lesson:not([hidden])+#move-lessons{grid-template-columns:repeat(auto-fit,minmax(136px,1fr))}
+#order-lesson:not([hidden])+#move-lessons .move-detail{display:none}
+#order-lesson:not([hidden])+#move-lessons .move-name{font-size:14px;gap:5px}
 #board-teacher #move-lessons button{
  display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;
  padding:8px 11px;text-align:left;line-height:1.45;white-space:normal;min-width:0;
@@ -396,6 +401,20 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 }
 #teacher-dialog{width:min(880px,96vw);max-width:96vw;height:fit-content;max-height:94vh;max-height:94dvh;inset:0;margin:auto;padding:0 20px 20px;border-radius:18px;overflow:auto}
 .teacher-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(200px,.8fr);gap:22px;align-items:start}
+.teacher-layout:has(#order-results:not([hidden])){grid-template-columns:1fr;gap:8px}
+#order-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,2vw,18px);width:min(100%,86dvh);margin:auto}
+#order-results figure{margin:0;min-width:0}
+#order-results figcaption{text-align:center;font-size:clamp(13px,2vw,16px);font-weight:650;margin-bottom:7px}
+#order-results figure:first-child figcaption{color:#88461e}
+#order-results figure:last-child figcaption{color:#1a6043}
+#order-results svg{display:block;width:100%;height:auto;border:1px solid #b39764;background:#e6c78e;border-radius:10px}
+#order-results .intersection{pointer-events:none}
+#order-results .coord{font-size:24px}
+#order-results .board-mark{stroke-width:3}
+#order-results .intersection text{font-size:28px}
+#order-results figure:last-child .board-mark{stroke:#1c6242;fill:#edffdd}
+#order-results figure:last-child .intersection text{fill:#1c6242}
+#order-results:not([hidden])~.teacher-notes #teacher-move{margin-top:0}
 .teacher-board{border:1px solid #b39764;background:#e6c78e;border-radius:12px;overflow:hidden}
 #teacher-board{display:block;width:100%;height:auto;touch-action:manipulation}
 #teacher-board [role=button]{cursor:pointer}
@@ -424,6 +443,16 @@ html[data-native-game] .drawer-heading>button{flex-shrink:0}
 }
 @media(max-height:520px) and (orientation:landscape){
  .teacher-board{max-width:70vh}
+ #teacher-dialog[data-order=true]{padding:0 10px 8px}
+ #teacher-dialog[data-order=true] .drawer-heading{margin:0 0 5px;padding:0}
+ #teacher-dialog[data-order=true] #teacher-variations{margin-bottom:5px;gap:5px}
+ #teacher-dialog[data-order=true] .teacher-board{width:min(100%,calc(94dvh - 110px));margin:auto}
+ #teacher-dialog[data-order=true] .teacher-notes{gap:5px}
+ #teacher-dialog[data-order=true] :is(#teacher-reason,#teacher-move){font-size:14px;line-height:1.5;margin:0 0 4px}
+ #teacher-dialog[data-order=true] #guide-actions{padding-top:4px}
+ #teacher-dialog[data-order=true] .teacher-controls button{padding:6px}
+ .teacher-layout:has(#order-results:not([hidden])){grid-template-columns:minmax(0,1.2fr) minmax(230px,1fr);gap:12px}
+ #order-results{width:min(100%,calc(188dvh - 280px))}
 }
 
 .teacher-variations{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 15px}

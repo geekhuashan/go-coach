@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261216-tactics-3",
-  "sha256": "9631aa5959822b62be7f49ce1aa5f3d4b0f964efc515546a039732edb4e7beb5"
+  "v": "20261216-order-1",
+  "sha256": "e9a0ca8f64cfe5aed3be160042296bcbe594c8d4b2f9e6105861c1b6dec7e130"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -48,15 +48,15 @@
   "sha256": "cdd56b6498c93fb6826daefa1bef70ae431b72447a7c9fbd9a3cee80446f8c5f"
  },
  "/style.css": {
-  "v": "20261216-tactics-1",
-  "sha256": "ae407e47bb481282ef022640be8c006941bf336edfbcf247553ffd7853cc08d6"
+  "v": "20261216-order-1",
+  "sha256": "cfb97400434a14fa8227610a5bf17558ad16ca46ed01fc6c6dfda8ac20de053b"
  },
  "/teacher-voice.js": {
   "v": "20261216-voice-1",
   "sha256": "05fe46579a0907baaeaedc527e865490cb635eb9aaf3b11f4014ceaf89326123"
  },
  "/visual-teacher.js": {
-  "v": "20261216-tactics-1",
-  "sha256": "5c7cff227e125d42406d5660d6399cb5042ad11e5b3abe9b7745091821fd28ed"
+  "v": "20261216-order-1",
+  "sha256": "3c89b6207fad7fe14a0b09e470372afa8da30e3db41e876adbc17363ee910a62"
  }
 }

@@ -212,7 +212,11 @@ function schedulePoll(){
 }
 function setState(next,{inspectionAck=false,growthAction=null}={}){
  const previousGrowthState=state;
- if(typeof stopTeacherVoice==='function'&&(state?.revision!==next.revision||state?.profile?.id!==next.profile?.id))stopTeacherVoice();
+ // Keep the comparison running when the reply to the same move arrives.
+ const orderReply=state?.lesson_coach?.order&&next.lesson_coach?.order&&state.computer_turn&&
+  state.profile?.id===next.profile?.id&&state.lesson.id===next.lesson.id&&
+  next.moves.length===state.moves.length+1&&JSON.stringify(next.history.at(-1)?.board)===JSON.stringify(state.board);
+ if(!orderReply&&typeof stopTeacherVoice==='function'&&(state?.revision!==next.revision||state?.profile?.id!==next.profile?.id))stopTeacherVoice();
  observeMatchGrowth(state,next,growthAction);
  if(typeof playResultSound==='function')playResultSound(state,next,growthAction);
  if(typeof sandbox!=='undefined'&&sandbox&&(next.profile?.id!==sandbox.profileId||next.lesson?.id!==sandbox.lessonId||next.mode!==sandbox.mode)){if(typeof cancelSandboxAi==='function')cancelSandboxAi();sandbox=null;}
@@ -227,7 +231,14 @@ function setState(next,{inspectionAck=false,growthAction=null}={}){
  if(switched){if(typeof stopTeacherVoice==='function')stopTeacherVoice();patternReviewEpoch++;patternWorker?.terminate();patternWorker=null;patternReturn=null;window.GoMatchPatterns?.close();}
  const reset=switched||state?.match?.id!==next.match?.id||state?.lesson?.id!==next.lesson?.id||(state?.lesson_attempted&&!next.lesson_attempted)||(state?.move_number>0&&next.move_number===0);
  if(!state||reset||next.lesson_attempted){inspection=null;selectedPoints=[];selectedAnswer=null;}
- if(!state||switched||state?.match?.id!==next.match?.id||state?.mode!==next.mode){selectedMode=next.match?.mode||'lesson';selectionPending=false;}if(switched||reset){$('llm-question').value='';llmError=null;}state=next;if(llmRequest&&(llmRequest.key!==explanationContext()||llmRequest.revision!==state.revision))cancelExplanation();render();globalThis.GoGrowth?.observe(next,{previous:previousGrowthState,actionType:growthAction});scheduleComputer();
+ if(!state||switched||state?.match?.id!==next.match?.id||state?.mode!==next.mode){selectedMode=next.match?.mode||'lesson';selectionPending=false;}if(switched||reset){$('llm-question').value='';llmError=null;}
+ state=next;
+ if(orderReply&&teacherPlayback?.replay.sections){
+  teacherPlayback.revision=next.revision;
+  teacherPlayback.key=explanationContext();
+ }
+ if(llmRequest&&(llmRequest.key!==explanationContext()||llmRequest.revision!==state.revision))cancelExplanation();
+ render();globalThis.GoGrowth?.observe(next,{previous:previousGrowthState,actionType:growthAction});scheduleComputer();
 }
 function canNavigatePractice(){return !busy||['ai_move','review_move'].includes(busyAction)||busyAction==='play'&&actionRequest?.reply;}
 function navigationAction(type){return ['lesson','next_lesson','practice_mode','retry','new','resume_match','switch_profile'].includes(type);}
@@ -291,7 +302,8 @@ async function act(type,extra={}){
  if(['lesson','next_lesson','resume_match','new','solution','retry'].includes(type))showView('board',{focus:true});
  if(typeof speakBoardTeacher==='function'&&['play','ai_move','submit_selection','submit_answer','lesson','retry','next_lesson'].includes(type)){
   const waiting=next.computer_turn&&computerAvailable()&&!next.ai_error;
-  if(!waiting)speakBoardTeacher(type==='play'?previousLength:0);
+  const explainingOrder=next.lesson_coach?.order&&$('order-lesson')?.hidden===false;
+  if(explainingOrder?type==='play':!waiting)speakBoardTeacher(type==='play'?previousLength:0);
  }
  if(next.mode==='free'&&next.ended&&['count_score','pass','ai_move','resume_match','confirm_score','confirm_result','resign'].includes(type)){
   const target=next.match?.result?$('inline-assessment'):$('score-heading');
@@ -716,7 +728,7 @@ function renderBoard(preview=null){
   }
  }
  const root=preview?.root||(preview?$('teacher-board'):$('board')),size=view.size||9;
- const prefix=preview?.root?'drill-':preview?'teacher-':'';
+ const prefix=preview?.prefix||(preview?.root?'drill-':preview?'teacher-':'');
  const score=!preview&&!(typeof sandbox!=='undefined'&&sandbox)&&view.mode==='free'?(view.match?.result?.score||view.match?.score_proposal):null;
  let focused=false,bounds=null,optimisticMove=null;
  if(preview){
@@ -737,15 +749,16 @@ function renderBoard(preview=null){
   bounds=focused?proposed:null;
  }
  const {minX,maxX,minY,maxY}=bounds||{minX:0,maxX:size-1,minY:0,maxY:size-1};
- const width=maxX-minX,height=maxY-minY,step=432/Math.max(width,height);
+ const width=maxX-minX,height=maxY-minY,step=(preview?.result?384:432)/Math.max(width,height);
+ const coordOffset=preview?.result?58:30;
  const startX=54+(432-width*step)/2,startY=54+(432-height*step)/2;
  const atX=x=>startX+(x-minX)*step,atY=y=>startY+(y-minY)*step;
  root.setAttribute('aria-label',`${size} 路围棋棋盘`);root.dataset.focused=String(focused);root.dataset.visibleBounds=[minX,minY,maxX,maxY].join(',');if(focused&&!preview)root.setAttribute('aria-describedby','board-focus-note');else root.removeAttribute('aria-describedby');
  root.replaceChildren();const defs=svg('defs');
  for(const [id,c1,c2]of[['blackStone','#48504a','#151c19'],['whiteStone','#fffefa','#d7d8cc']]){const g=svg('radialGradient',{id:prefix+id,cx:'33%',cy:'26%',r:'75%'});g.append(svg('stop',{offset:'0%','stop-color':c1}),svg('stop',{offset:'100%','stop-color':c2}));defs.append(g)}root.append(defs);
  const left=atX(minX)-(minX>0?step*.3:0),right=atX(maxX)+(maxX<size-1?step*.3:0),top=atY(minY)-(minY>0?step*.3:0),bottom=atY(maxY)+(maxY<size-1?step*.3:0);
- for(let y=minY;y<=maxY;y++){root.append(svg('line',{x1:left,y1:atY(y),x2:right,y2:atY(y),class:'board-line'+(y===0||y===size-1?' board-real-edge':'')}));for(const x of [atX(minX)-30,atX(maxX)+30])root.append(svg('text',{x,y:atY(y),class:'coord'},String(size-y)));}
- for(let x=minX;x<=maxX;x++){root.append(svg('line',{x1:atX(x),y1:top,x2:atX(x),y2:bottom,class:'board-line'+(x===0||x===size-1?' board-real-edge':'')}));for(const y of [atY(minY)-30,atY(maxY)+30])root.append(svg('text',{x:atX(x),y,class:'coord'},cols[x]));}
+ for(let y=minY;y<=maxY;y++){root.append(svg('line',{x1:left,y1:atY(y),x2:right,y2:atY(y),class:'board-line'+(y===0||y===size-1?' board-real-edge':'')}));for(const x of [atX(minX)-coordOffset,atX(maxX)+coordOffset])root.append(svg('text',{x,y:atY(y),class:'coord'},String(size-y)));}
+ for(let x=minX;x<=maxX;x++){root.append(svg('line',{x1:atX(x),y1:top,x2:atX(x),y2:bottom,class:'board-line'+(x===0||x===size-1?' board-real-edge':'')}));for(const y of [atY(minY)-coordOffset,atY(maxY)+coordOffset])root.append(svg('text',{x:atX(x),y,class:'coord'},cols[x]));}
  if(focused){for(const [show,x1,y1,x2,y2]of[[minX>0,left,top,left,bottom],[maxX<size-1,right,top,right,bottom],[minY>0,left,top,right,top],[maxY<size-1,left,bottom,right,bottom]])if(show)root.append(svg('line',{x1,y1,x2,y2,class:'board-crop-boundary'}));}
  for(const [x,y]of(size===19?[3,9,15].flatMap(x=>[3,9,15].map(y=>[x,y])):[[2,2],[6,2],[4,4],[2,6],[6,6]]))if(x>=minX&&x<=maxX&&y>=minY&&y<=maxY)root.append(svg('circle',{cx:atX(x),cy:atY(y),r:Math.min(3.1,step*.09),fill:'#6c583c'}));
  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
@@ -770,13 +783,17 @@ function renderBoard(preview=null){
    if(view.lesson&&selectedPoints.some(p=>p[0]===x&&p[1]===y))g.append(svg('path',{d:`M ${cx} ${cy-step*.27} L ${cx-step*.25} ${cy+step*.22} L ${cx+step*.25} ${cy+step*.22} Z`,fill:'none',stroke:'#bd6f26','stroke-width':Math.max(2,step*.07),'stroke-linejoin':'round'}));
   }
   const mark=!score&&view.marks?.find(m=>m.x===x&&m.y===y);
+  if(preview?.pivot?.x===x&&preview.pivot.y===y){
+   g.append(svg('circle',{cx,cy,r:step*.48,fill:'none',stroke:'#a64317','stroke-width':step*.065}));
+  }
   if(mark&&!(preview?.move?.x===x&&preview.move.y===y)&&!(mark.label==='气'&&inspection&&!preview)){
    if(mark.label==='△'&&color&&(preview||view.lesson_coach||view.teaching)){
     const stroke=mark.danger===undefined?(color===1?'#ffcc6d':'#b35225'):mark.danger?'#dd392a':'#26926e';
     g.append(svg('circle',{cx,cy,r:step*.33,fill:'none',stroke,'stroke-width':step*.065,class:'teacher-ring'}));
    }else{
     const liberty=mark.label==='气'&&!color;
-    g.append(svg('circle',{cx,cy,r:Math.min(16,step*.32),fill:liberty?'#17624f':color?'#b7853cd9':'#f4eee0e8',stroke:liberty?'#eaffc4':'#a17635','stroke-width':2,class:liberty?'teacher-liberty':'board-mark'}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color||liberty?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));
+    const radius=preview?.result?step*.36:Math.min(16,step*.32);
+    g.append(svg('circle',{cx,cy,r:radius,fill:liberty?'#17624f':color?'#b7853cd9':'#f4eee0e8',stroke:liberty?'#eaffc4':'#a17635','stroke-width':2,class:liberty?'teacher-liberty':'board-mark'}),svg('text',{x:cx,y:cy+1,'text-anchor':'middle','dominant-baseline':'middle',fill:color||liberty?'#fff':'#735224','font-size':Math.min(14,step*.4),'font-weight':700},mark.label||'·'));
    }
   }
   if(preview){
@@ -1385,6 +1402,7 @@ function clearTeacherReplay(){
  const dialog=$('teacher-dialog');
  if(dialog.open)dialog.close();
  $('teacher-board').replaceChildren();
+ $('order-results')?.replaceChildren();
  $('teacher-variations').replaceChildren();
  $('teacher-legend').replaceChildren();
  for(const id of ['teacher-answer','teacher-progress','teacher-move','teacher-reason','teacher-outcome'])$(id).textContent='';
@@ -1394,16 +1412,17 @@ function openTeacherReplay(result){
  if(!replay?.steps?.length||!state)return;
  if(typeof resetTeacherQuestion==='function')resetTeacherQuestion();
  teacherPlayback={replay,question:!!result.question||!!result.text,example:0,index:1,playing:false,key:explanationContext(),revision:state.revision};
+ $('teacher-dialog').setAttribute('data-order',String(!!replay.sections));
  $('teacher-title').textContent=replay.title||'棋盘讲解';
  $('teacher-answer').textContent=result.text||'';
  $('teacher-summary').hidden=!result.text;
  $('teacher-summary').open=false;
- const variations=[{title:replay.label||'这样下'},...(replay.examples||[])];
+ const variations=replay.sections||[{title:replay.label||'这样下'},...(replay.examples||[])];
  $('teacher-variations').hidden=variations.length<2;
  $('teacher-variations').replaceChildren(...variations.map((variation,index)=>{
   const button=textEl('button',variation.title,'secondary');
   button.type='button';
-  button.onclick=()=>selectTeacherExample(index);
+  button.onclick=replay.sections?()=>teacherStepBy(variation.index-teacherPlayback.index):()=>selectTeacherExample(index);
   return button;
  }));
  if(!$('teacher-dialog').open)$('teacher-dialog').showModal();
@@ -1473,6 +1492,17 @@ function guidePoint(x,y){
  const seen=new Set(teacherLine().steps.slice(0,session.index).map(frame=>GoBoardRules.boardKey(frame.board)));
  const move={x,y,color:step.expected.color};
  const trial=GoBoardRules.play(step.board,move,move.color,seen);
+ const comparison=trial.board&&step.number===1&&VisualTeacher.orderLesson?.(session.replay.orderSource,[move]);
+ const button=$('guide-order');
+ if(button){
+  button.hidden=!comparison;
+  button.onclick=comparison?()=>openTeacherReplay({replay:comparison}):null;
+ }
+ if(comparison&&button){
+  $('teacher-reason').textContent=comparison.tip;
+  speakTeacher(comparison.tip);
+  return;
+ }
  const tactic=trial.board&&globalThis.MoveTactics?.describe(step.board,trial.board,move,seen);
  let hint='这次先跟参考走法练。';
  if(tactic)hint=tactic.title+'。'+tactic.text;
@@ -1514,6 +1544,45 @@ function renderGuideStep(step,last){
  renderBoard({view:{size:replay.size,board:step.board,marks:boardMarks},bounds:session.bounds,move,index:number,
   inspect:!!move,pick});
 }
+function renderOrderResults(results,size){
+ const points=results.flatMap(({frame})=>[frame.move,...frame.marks]);
+ // Both diagrams use the same window, including a row of surrounding stones.
+ function range(axis){
+  const values=points.map(point=>point[axis]);
+  const min=Math.min(...values),max=Math.max(...values);
+  const width=Math.min(size,Math.max(5,max-min+3));
+  const start=Math.max(0,Math.min(size-width,Math.floor((min+max-width+1)/2)));
+  return [start,start+width-1];
+ }
+ const [minX,maxX]=range('x'),[minY,maxY]=range('y');
+ $('order-results').replaceChildren(...results.map(({label,frame},index)=>{
+  const figure=document.createElement('figure');
+  const root=svg('svg',{viewBox:'0 0 540 540',role:'img'});
+  const view={board:frame.board,marks:frame.marks,last_move:frame.move,size};
+  renderBoard({root,prefix:'order-'+index+'-',result:true,pivot:results[1].frame.move,view,bounds:{minX,maxX,minY,maxY}});
+  root.setAttribute('aria-label',label+'。'+frame.text);
+  figure.append(textEl('figcaption',label),root);
+  return figure;
+ }));
+}
+function renderOrderStep(step,last){
+ const {replay,index}=teacherPlayback;
+ const section=last?2:index<replay.sections[1].index?0:1;
+ Array.from($('teacher-variations').children).forEach((button,i)=>{
+  button.setAttribute('aria-pressed',String(section===i));
+ });
+ const nextSection=replay.sections[section+1];
+ const label=section===0?'一种应法':step.number>3?'后续举例':'参考走法';
+ $('teacher-progress').textContent=last?step.note:label+' · 第 '+step.number+' / '+(nextSection.index-replay.sections[section].index)+' 手';
+ $('teacher-original').hidden=true;
+ $('teacher-next').hidden=last;
+ if(nextSection?.index===index+1)$('teacher-next').textContent=section===0?'接着看先扑':'对比结果';
+ $('guide-actions').hidden=!last;
+ $('guide-mode').hidden=false;
+ $('guide-mode').textContent='跟着老师下';
+ $('guide-retry').hidden=false;
+ if(last)renderOrderResults(step.results,replay.size);
+}
 function renderTeacherStep(){
  clearTimeout(teacherTimer);
  if(!teacherPlayback)return;
@@ -1521,6 +1590,14 @@ function renderTeacherStep(){
  const line=teacherLine(),{replay,bounds,index,original}=teacherPlayback;
  const showOriginal=original||index===0;
  const step=showOriginal?null:line.steps[index-1],move=step?.move,last=index===line.steps.length;
+ if($('order-results')){
+  $('order-results').hidden=!step?.results;
+  $('teacher-position').hidden=!!step?.results;
+ }
+ if($('guide-order')){
+  $('guide-order').hidden=true;
+  $('guide-order').onclick=null;
+ }
  const color=move?.color===1?'黑':'白',single=line.steps.length===1;
  const position=move?(move.pass?'停一手':cols[move.x]+(replay.size-move.y)):'';
  $('teacher-outcome').textContent=line.outcome||'';
@@ -1551,10 +1628,11 @@ function renderTeacherStep(){
  if(interactive)$('teacher-progress').textContent=replay.visual==='try'?'试下 · 不计入原局':'点棋子数气 · 点空位试下';
  if(replay.counter)$('teacher-progress').textContent='点空点数气 · 点棋子换一块';
  if(step?.phase)$('teacher-progress').textContent=`${step.phase} · ${index} / ${line.steps.length}${move?' · '+color+' '+position:''}`;
- renderTeacherLegend(replay.guide&&!step.legend?.length?null:replay.visual?{...step,marks:step?.marks?.filter(mark=>!['↓','×','气','△'].includes(mark.label))}:step);
+ renderTeacherLegend(replay.sections||replay.guide&&!step.legend?.length?null:replay.visual?{...step,marks:step?.marks?.filter(mark=>!['↓','×','气','△'].includes(mark.label))}:step);
  const view={size:replay.size,board:step?.board||line.initial_board,marks:step?.marks||[]};
+ if(replay.sections)renderOrderStep(step,last);
  if(replay.guide&&line===replay)renderGuideStep(step,last);
- else renderBoard({view,bounds,move,index:step?.number||index,tactics:replay.tactics,inspect:!!replay.visual,pick:replay.visual?pickTeacherPoint:null});
+ else if(!step?.results)renderBoard({view,bounds,move,index:step?.number||index,tactics:replay.tactics,inspect:!!replay.visual,pick:replay.visual?pickTeacherPoint:null});
  if(typeof speakTeacher==='function')readTeacherStep();
 }
 function readTeacherStep(){
@@ -1618,6 +1696,11 @@ $('teacher-next').onclick=()=>{
 };
 $('guide-mode').onclick=()=>{
  const replay=teacherPlayback?.replay;
+ if(replay?.sections){
+  clearTeacherReplay();
+  act('hint',{guide:true,follow:true});
+  return;
+ }
  if(!replay?.guide)return;
  replay.follow=!replay.follow;
  replay.auto=!replay.follow;
@@ -1626,7 +1709,7 @@ $('guide-mode').onclick=()=>{
  openTeacherReplay({replay});
 };
 $('guide-retry').onclick=()=>{
- if(!teacherPlayback?.replay.guide)return;
+ if(!teacherPlayback?.replay.guide&&!teacherPlayback?.replay.sections)return;
  clearTeacherReplay();
  if(state.lesson_attempted||state.moves?.length)act('retry');
  else{
@@ -2219,6 +2302,10 @@ function moveLabel(step){
 }
 function speakBoardTeacher(after=0){
  if(!teacherVoiceOn||activeView!=='board'||$('board-teacher').hidden||teacherPlayback)return;
+ if($('order-lesson')?.hidden===false){
+  speakTeacher($('order-tip').textContent);
+  return;
+ }
  const sentences=moveLessons().filter(step=>step.number>after).map(step=>moveLabel(step)+'。'+step.text);
  const tip=$('board-teacher-tip');
  if(!tip.hidden)sentences.push(tip.textContent);
@@ -2236,8 +2323,9 @@ function renderMoveLessons(notes){
   button.type='button';
   button.setAttribute('aria-haspopup','dialog');
   button.append(textEl('span',moveLabel(note),'move-name'+(note.move.color===2?' white':'')),
-   textEl('span','看变化 ›','move-replay'),textEl('span',note.text,'move-detail'));
+   textEl('span',$('order-lesson')?.hidden===false?'›':'看变化 ›','move-replay'),textEl('span',note.text,'move-detail'));
   button.disabled=!!note.move.pass;
+  if(!note.move.pass)button.setAttribute('aria-label',moveLabel(note)+'，看变化');
   if(note.move.pass)button.querySelector('.move-replay').hidden=true;
   button.onclick=()=>{
    const examples=!!sandbox||state.mode==='lesson'&&(state.lesson_attempted||state.assisted)||
@@ -2250,6 +2338,17 @@ function renderMoveLessons(notes){
 function renderBoardTeacher(chapter,clip){
  const box=$('board-teacher'),lesson=state?.lesson,coach=state?.lesson_coach;
  const notes=moveLessons(),practice=!!lesson&&state.mode==='lesson'&&!sandbox&&!state.demo_active;
+ const orderBox=$('order-lesson');
+ if(orderBox){
+  const source=practice&&coach?.order;
+  if(source!==orderBox.source){
+   orderBox.source=source;
+   const order=source&&globalThis.VisualTeacher?.orderLesson?.(source,state.moves);
+   orderBox.hidden=!order;
+   $('order-tip').textContent=order?.tip||'';
+   $('teacher-order').onclick=order?()=>openTeacherReplay({replay:order}):null;
+  }
+ }
  renderMoveLessons(notes);
  box.classList.toggle('moves-only',!practice);
  box.hidden=!practice&&!notes.length;
@@ -2311,12 +2410,12 @@ function renderBoardTeacher(chapter,clip){
  $('teacher-guide').textContent=state.moves?.length?'带我接着下':'带我一步步下';
  $('teacher-solution').textContent=busyAction==='hint'?'正在准备…':lesson.interaction?'看参考答案':'看答案演示';
  $('teacher-guide').classList.toggle('lead',canFollow&&!answered);
- $('teacher-solution').classList.toggle('lead',answered||!canFollow);
+ $('teacher-solution').classList.toggle('lead',(answered||!canFollow)&&orderBox?.hidden!==false);
  $('teacher-guide').disabled=busy;
  $('teacher-solution').disabled=busy&&!(playingOut&&busyAction==='ai_move');
  $('teacher-retry').disabled=!canNavigatePractice();
  $('board-teacher-name').textContent='小棋老师'+(verdict?' · '+verdict:'');
- tipNode.hidden=notes.length>0&&!computer&&!state.ended&&(playingOut||!answered||result===true&&!state.assessment?.why&&!state.assessment?.proof);
+ tipNode.hidden=!computer&&(orderBox?.hidden===false||notes.length>0&&!state.ended&&(playingOut||!answered||result===true&&!state.assessment?.why&&!state.assessment?.proof));
  tipNode.textContent=tip||'先点一颗棋子，看看它和谁连在一起，还有几口气。';
  $('teacher-shape').hidden=!gate;
  $('teacher-shape').onclick=gate?()=>openTeacherReplay({replay:gateSample(shape)}):null;

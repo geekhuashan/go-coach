@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs
 from go_rules import group, key, play
 import curriculum
 from free_play import scoring_requested, score_position, score_with_dead, verify_score, free_play_for
-from teacher_replay import refresh_teacher_record, teacher_replay
+from teacher_replay import refresh_teacher_record, supports_eye_order, teacher_replay
 from study_path import book_labels, study_path, study_progress
 
 ROOT = Path(__file__).resolve().parent
@@ -483,6 +483,7 @@ def engine_info():
 
 def public(s):
     out=copy.deepcopy(s)
+    out.pop('lesson_coach',None)
     if s.get('lesson'): out['lesson']=lesson_public(s['lesson'])
     out.pop('_demo_backup',None)
     out.pop('_demo_moves',None)
@@ -493,6 +494,21 @@ def public(s):
         elif isinstance(value,list):
             for item in value: redact(item)
     redact(out)
+    moves=s.get('moves') or []
+    if (s.get('mode')=='lesson' and s.get('lesson_attempted')
+            and (s.get('assessment') or {}).get('correct') is not True
+            and not s.get('demo_active') and 1<=len(moves)<=4
+            and supports_eye_order(s.get('lesson'))):
+        replay=teacher_replay(s)
+        examples=(replay or {}).get('order_examples',[])
+        def matches(actual,expected):
+            return not actual.get('pass') and all(actual.get(field)==expected.get(field) for field in ('x','y','color'))
+        prefix=moves[:1] if len(moves)<=2 else moves[:3]
+        if replay and replay.get('continuation') and any(
+                example.get('split') is False
+                and all(matches(actual,frame['move']) for actual,frame in zip(prefix,example['steps']))
+                for example in examples):
+            out['lesson_coach']={'order':{name:replay[name] for name in ('steps','continuation','order_examples')}}
     out['engine']=engine_info()
     return out
 
