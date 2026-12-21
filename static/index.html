@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261217-board-5">
+<link rel="stylesheet" href="/style.css?v=20261221-board-ui-2">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
@@ -12,7 +12,7 @@
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
 <script defer src="/practice-room.js?v=20261216-drills-menu-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
-<script defer src="/app.js?v=20261221-playout-4"></script>
+<script defer src="/app.js?v=20261221-board-ui-2"></script>
 <script defer src="/native-toolbar.js?v=20261221-playout-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
@@ -92,6 +92,25 @@
 <p id="board-prompt" class="board-prompt"></p><section id="ai-opponent" class="ai-opponent" aria-label="双方棋力和本局对战分" hidden></section><section id="score-map-note" class="score-map-note" aria-label="数子图例" hidden></section></div>
     <div class="board-shell"><svg id="board" viewBox="0 0 540 540" aria-label="9 路围棋棋盘"></svg></div>
     <div class="board-controls">
+    <section id="inline-teacher-replay" class="inline-teacher-replay" aria-label="棋盘内答案演示" aria-live="polite" hidden>
+     <div class="inline-teacher-heading"><span class="eyebrow">跟着答案走</span><span id="inline-teacher-progress"></span></div>
+     <h3 id="inline-teacher-move"></h3>
+     <p id="inline-teacher-reason"></p>
+     <div id="inline-teacher-variations" class="inline-teacher-variations" role="group" aria-label="选择演示变化" hidden></div>
+     <div class="inline-teacher-controls">
+      <button id="inline-teacher-prev" type="button" class="secondary">上一步</button>
+      <button id="inline-teacher-next" type="button" class="primary">下一步</button>
+      <button id="inline-teacher-auto" type="button" class="secondary">自动演示</button>
+      <button id="inline-teacher-mode" type="button" class="secondary" hidden></button>
+      <button id="inline-teacher-exit" type="button" class="secondary">返回原局面</button>
+     </div>
+    </section>
+    <section id="next-action-card" class="next-action-card" aria-label="下一步操作" aria-live="polite" hidden>
+     <div class="next-action-heading"><span class="eyebrow">下一步</span><span id="next-action-badge" class="next-action-badge"></span></div>
+     <strong id="next-action-title"></strong>
+     <p id="next-action-help"></p>
+     <button id="next-action-primary" class="primary" type="button" hidden></button>
+    </section>
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
      <div id="order-lesson" hidden>
@@ -103,8 +122,8 @@
      <div class="teacher-actions">
       <button id="teacher-reply" type="button" hidden>重试应手</button>
       <button id="teacher-back" type="button" hidden>退回这一步</button>
-      <button id="teacher-guide" type="button" aria-haspopup="dialog">带我一步步下</button>
-      <button id="teacher-solution" type="button" aria-haspopup="dialog">看答案演示</button>
+      <button id="teacher-guide" type="button">带我一步步下</button>
+      <button id="teacher-solution" type="button">看答案演示</button>
       <button id="teacher-retry" type="button" hidden>自己重做</button>
      </div>
      <small id="teacher-help-note" hidden>答题前跟练、看答案或用提示，计作辅助练习。</small>

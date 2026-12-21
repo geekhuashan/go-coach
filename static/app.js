@@ -412,6 +412,65 @@ function renderActionStatus(){
  if(thinking&&state.mode!=='lesson'){$('ai-move').hidden=false;$('ai-move').disabled=true;$('ai-move').textContent=thinkingText;}
  $('review-move').disabled=busy;$('review-move').textContent=reviewing&&busyAction==='review_move'?'正在复核…':'重新复核';
  if(reviewing){$('inline-assessment').hidden=true;$('turn-pill').querySelector('span').textContent='正在复核…';}
+ if(typeof renderNextAction==='function')renderNextAction();
+}
+function renderNextAction(){
+ const card=$('next-action-card');
+ if(!card||!state)return;
+ const badge=$('next-action-badge'),title=$('next-action-title'),help=$('next-action-help'),primary=$('next-action-primary');
+ const set=(badgeText,titleText,helpText,buttonText,action)=>{
+  card.hidden=false;badge.textContent=badgeText;title.textContent=titleText;help.textContent=helpText;
+  primary.hidden=!buttonText;primary.textContent=buttonText||'';primary.onclick=action||null;
+ };
+ const hide=()=>{card.hidden=true;primary.hidden=true;primary.onclick=null;};
+ if(state.demo_active||teacherPlayback?.inline){hide();return;}
+ const playout=state.mode==='lesson'&&state.lesson_playout;
+ const humanAi=state.match?.mode==='human_ai';
+ if((playout||humanAi)&&state.computer_turn){
+  if(busyAction==='ai_move'){
+   set('电脑回合','KataGo 正在本机计算','计算完成后会自动回到你。请稍等。','','');
+  }else if(computerAvailable()){
+   const local=state.match?.local_first===true;
+   set('电脑回合','让 KataGo 应手',local?'KataGo 会在当前设备计算，不上传这盘试下。':'电脑会根据当前局面准备下一手。','让 KataGo 应手',()=>act('ai_move'));
+  }else{
+   set('需要手动继续','轮到对手','电脑陪练暂时不可用，直接点击棋盘代替对手落子。','','');
+  }
+  return;
+ }
+ if(playout){
+  set(state.lesson_result?.correct===true?'题目完成':'继续练习','轮到你继续下','点击棋盘空位落子。你可以随时停一手或悔棋。','','');
+  return;
+ }
+ if(state.mode==='lesson'){
+  if(state.lesson?.interaction==='choose_answer'){
+   set('先想一想','选择你的判断','先观察棋形，再在答案区选择最合适的一项。','','');
+   return;
+  }
+  if(state.lesson?.interaction==='select_stones'){
+   set('先想一想','标出符合题意的棋子','点击要标出的白子，再提交选择。','','');
+   return;
+  }
+  if(state.lesson_attempted){
+   const correct=state.assessment?.correct===true;
+   set(correct?'答对了':'再试一次',correct?'可以继续下一题':'这次落点没有完成目标','你可以重练这一题，或者回看老师给出的变化。',correct?'继续下一题':'再试一次',correct?()=>act('next_lesson'):()=>act('retry'));
+   return;
+  }
+  set('题目进行中','找到你的下一手','点击棋盘上你认为正确的落点。需要时可以先点棋子查看气。','','');
+  return;
+ }
+ if(humanAi){
+  set('你的回合','轮到你下','点击空位落子，KataGo 会在你落子后准备应手。','','');
+  return;
+ }
+ if(state.match?.mode==='two_player'){
+  set('轮流落子',`轮到${state.to_play===1?'黑':'白'}棋`,'点击空位落子，双方按黑白顺序继续。','','');
+  return;
+ }
+ if(state.mode==='free'){
+  set('自由下棋','轮到你下','点击空位落子，也可以先摆棋再观察变化。','','');
+  return;
+ }
+ hide();
 }
 function lessonPath(lesson){
  if(lesson?.study_path)return lesson.study_path;
@@ -739,8 +798,8 @@ function renderBoard(preview=null){
    view={...view,marks:[...eyes,...marks,...(view.marks||[])],teaching:true};
   }
  }
- const root=preview?.root||(preview?$('teacher-board'):$('board')),size=view.size||9;
- const prefix=preview?.prefix||(preview?.root?'drill-':preview?'teacher-':'');
+ const root=preview?.root||(preview?.inline?$('board'):preview?$('teacher-board'):$('board')),size=view.size||9;
+ const prefix=preview?.prefix||(preview?.root?'drill-':preview?.inline?'inline-teacher-':preview?'teacher-':'');
  const score=!preview&&!(typeof sandbox!=='undefined'&&sandbox)&&view.mode==='free'?(view.match?.result?.score||view.match?.score_proposal):null;
  let focused=false,bounds=null,optimisticMove=null;
  if(preview){
@@ -1423,37 +1482,51 @@ function resetTeacherQuestion(){
 }
 function clearTeacherReplay(){
  if(teacherPlayback?.replay.guide&&state?.computer_turn)scheduleComputer();
+ const wasInline=!!teacherPlayback?.inline;
  resetTeacherQuestion();
  stopTeacherVoice();
  clearTimeout(teacherTimer);
  teacherPlayback=null;
+ document.body?.classList?.remove('inline-teacher-playing');
  const dialog=$('teacher-dialog');
  if(dialog.open)dialog.close();
  $('teacher-board').replaceChildren();
  $('order-results')?.replaceChildren();
  $('teacher-variations').replaceChildren();
+ $('inline-teacher-variations')?.replaceChildren();
  $('teacher-legend').replaceChildren();
+ $('inline-teacher-replay').hidden=true;
  for(const id of ['teacher-answer','teacher-progress','teacher-move','teacher-reason','teacher-outcome'])$(id).textContent='';
+ for(const id of ['inline-teacher-progress','inline-teacher-move','inline-teacher-reason'])if($(id))$(id).textContent='';
+ if(wasInline&&state)render();
 }
 function openTeacherReplay(result){
  const replay=result?.replay;
  if(!replay?.steps?.length||!state)return;
  if(typeof resetTeacherQuestion==='function')resetTeacherQuestion();
- teacherPlayback={replay,question:!!result.question||!!result.text,example:0,index:1,playing:false,key:explanationContext(),revision:state.revision};
+ const inline=!!replay.guide;
+ teacherPlayback={replay,inline,question:!!result.question||!!result.text,example:0,index:1,playing:false,key:explanationContext(),revision:state.revision};
+ document.body?.classList?.toggle('inline-teacher-playing',inline);
  $('teacher-dialog').setAttribute('data-order',String(!!replay.sections));
  $('teacher-title').textContent=replay.title||'棋盘讲解';
  $('teacher-answer').textContent=result.text||'';
  $('teacher-summary').hidden=!result.text;
  $('teacher-summary').open=false;
  const variations=replay.sections||[{title:replay.label||'这样下'},...(replay.examples||[])];
- $('teacher-variations').hidden=variations.length<2;
- $('teacher-variations').replaceChildren(...variations.map((variation,index)=>{
+ const variationsNode=inline?$('inline-teacher-variations'):$('teacher-variations');
+ variationsNode.hidden=variations.length<2;
+ variationsNode.replaceChildren(...variations.map((variation,index)=>{
   const button=textEl('button',variation.title,'secondary');
   button.type='button';
   button.onclick=replay.sections?()=>teacherStepBy(variation.index-teacherPlayback.index):()=>selectTeacherExample(index);
   return button;
  }));
- if(!$('teacher-dialog').open)$('teacher-dialog').showModal();
+ if(inline){
+  $('inline-teacher-replay').hidden=false;
+  $('next-action-card').hidden=true;
+  $('board-teacher').hidden=true;
+  document.querySelector('.board-actions').hidden=true;
+ }else if(!$('teacher-dialog').open)$('teacher-dialog').showModal();
  selectTeacherExample(0);
  if(replay.visual==='ask')renderLLM();
 }
@@ -1473,7 +1546,8 @@ function selectTeacherExample(example){
  const points=line.steps.flatMap(step=>[...(step.marks||[]),...(step.move?[step.move]:[])]);
  teacherPlayback.bounds=lessonBoardBounds({...state,lesson:teacherPlayback.replay.sample?{}:state.lesson,initial_board:line.initial_board,board:line.initial_board,
   size,moves:[],marks:points});
- Array.from($('teacher-variations').children).forEach((button,index)=>{
+ const variations=teacherPlayback?.inline?$('inline-teacher-variations'):$('teacher-variations');
+ Array.from(variations?.children||[]).forEach((button,index)=>{
   button.setAttribute('aria-pressed',String(index===example));
  });
  renderTeacherStep();
@@ -1521,13 +1595,13 @@ function guidePoint(x,y){
  const move={x,y,color:step.expected.color};
  const trial=GoBoardRules.play(step.board,move,move.color,seen);
  const comparison=trial.board&&step.number===1&&VisualTeacher.orderLesson?.(session.replay.orderSource,[move]);
- const button=$('guide-order');
+ const button=session.inline?$('inline-teacher-order'):$('guide-order');
  if(button){
   button.hidden=!comparison;
   button.onclick=comparison?()=>openTeacherReplay({replay:comparison}):null;
  }
  if(comparison&&button){
-  $('teacher-reason').textContent=comparison.tip;
+  (session.inline?$('inline-teacher-reason'):$('teacher-reason')).textContent=comparison.tip;
   speakTeacher(comparison.tip);
   return;
  }
@@ -1536,8 +1610,42 @@ function guidePoint(x,y){
  if(tactic)hint=tactic.title+'。'+tactic.text;
  else if(trial.reason==='suicide')hint='这里下完没气，也提不走对方。';
  else if(trial.reason==='repetition')hint='这里会重复之前的棋形。';
- $('teacher-reason').textContent='如果下在 '+where+'，'+hint+'回到这一步，'+step.text;
- speakTeacher($('teacher-reason').textContent);
+ const reason=session.inline?$('inline-teacher-reason'):$('teacher-reason');
+ reason.textContent='如果下在 '+where+'，'+hint+'回到这一步，'+step.text;
+ speakTeacher(reason.textContent);
+}
+function renderInlineGuideStep(step,last){
+ const session=teacherPlayback,{replay,index}=session;
+ const {move,number,expected}=step,following=replay.follow;
+ const waiting=following&&!!expected,reveal=expected&&(!following||session.revealed===index);
+ const next=replay.steps[index],point=expected||move,yourTurn=following&&next?.expected;
+ const label=point&&!point.pass?(point.color===1?'黑':'白')+' '+cols[point.x]+(replay.size-point.y):'';
+ const marks=reveal?[{...expected,label:'↓'},...step.marks]:step.marks;
+ $('inline-teacher-progress').textContent=step.example?`后续举例 · 第 ${number-replay.total} / 2 手`:replay.canFollow?`参考走法 · 第 ${number} / ${replay.total} 手`:'参考答案';
+ $('inline-teacher-move').textContent=expected?(reveal?'看箭头 · '+label:step.heading):step.example?'假如这样走 · '+label:label||'看棋盘上的标记';
+ $('inline-teacher-reason').textContent=reveal&&following?'点箭头处的 '+label.slice(2)+'，看看棋形怎么变。':step.text;
+ if(yourTurn){
+  $('inline-teacher-move').textContent=label+' · 轮到你了';
+  $('inline-teacher-reason').textContent=step.text+' '+next.text;
+ }
+ if(step.tactic)$('inline-teacher-move').textContent=label+' · '+step.tactic+(yourTurn?' · 轮到你了':'');
+ $('inline-teacher-prev').hidden=index<=1;
+ $('inline-teacher-prev').disabled=index<=1;
+ $('inline-teacher-next').hidden=last;
+ $('inline-teacher-next').disabled=false;
+ if(waiting)$('inline-teacher-next').textContent=reveal?'帮我下':'提示落点';
+ else if(next?.example&&!step.example)$('inline-teacher-next').textContent='看后续举例';
+ else if(yourTurn)$('inline-teacher-next').textContent='提示落点';
+ else if(next?.move&&next.move.color!==state.initial_player)$('inline-teacher-next').textContent='看对手应手';
+ else $('inline-teacher-next').textContent='下一步';
+ $('inline-teacher-auto').hidden=following||replay.steps.length===1;
+ $('inline-teacher-auto').textContent=session.playing?'Ⅱ 暂停':last?'↻ 再看一次':'▶ 自动演示';
+ $('inline-teacher-auto').setAttribute('aria-pressed',String(session.playing));
+ $('inline-teacher-mode').hidden=!replay.canFollow;
+ $('inline-teacher-mode').textContent=following?'看答案演示':'我来跟着下';
+ const boardMarks=yourTurn?[...next.marks,...marks]:marks;
+ const pick=yourTurn?(x,y)=>{teacherStepBy(1);guidePoint(x,y);}:waiting?guidePoint:null;
+ renderBoard({inline:true,view:{size:replay.size,board:step.board,marks:boardMarks},bounds:session.bounds,move,index:number,inspect:!!move,pick});
 }
 function renderGuideStep(step,last){
  const session=teacherPlayback,{replay,index}=session;
@@ -1659,21 +1767,25 @@ function renderTeacherStep(){
  renderTeacherLegend(replay.sections||replay.guide&&!step.legend?.length?null:replay.visual?{...step,marks:step?.marks?.filter(mark=>!['↓','×','气','△'].includes(mark.label))}:step);
  const view={size:replay.size,board:step?.board||line.initial_board,marks:step?.marks||[]};
  if(replay.sections)renderOrderStep(step,last);
- if(replay.guide&&line===replay)renderGuideStep(step,last);
+ if(replay.guide&&line===replay){
+  if(teacherPlayback.inline)renderInlineGuideStep(step,last);
+  else renderGuideStep(step,last);
+ }
  else if(!step?.results)renderBoard({view,bounds,move,index:step?.number||index,tactics:replay.tactics,inspect:!!replay.visual,pick:replay.visual?pickTeacherPoint:null});
  if(typeof speakTeacher==='function')readTeacherStep();
 }
 function readTeacherStep(){
  const session=teacherPlayback;
  const silent=session.question||session.replay.visual==='ask';
+ const reason=session.inline?$('inline-teacher-reason'):$('teacher-reason');
  updateTeacherVoice();
  stopTeacherVoice();
  const current=teacherLine().steps[session.index-1];
  const introduction=current?.tactic&&!session.original?moveLabel(current)+'，':'';
- session.narration=silent?null:speakTeacher(introduction+$('teacher-reason').textContent);
+ session.narration=silent?null:speakTeacher(introduction+reason.textContent);
  if(session.playing){
   const step=teacherLine().steps[session.index-1];
-  const delay=step?.phase==='落子前'?3400:Math.max(4500,Math.min(16000,($('teacher-reason').textContent.length+8)*235));
+  const delay=step?.phase==='落子前'?3400:Math.max(4500,Math.min(16000,(reason.textContent.length+8)*235));
   scheduleTeacherStep(session,delay);
  }else if(session.replyAt===session.index)scheduleTeacherStep(session,3200);
 }
@@ -1683,7 +1795,7 @@ function scheduleTeacherStep(session,delay){
  function schedule(ms){
   if(teacherPlayback!==session||session.index!==index||session.narration!==voice)return;
   teacherTimer=setTimeout(()=>{
-   if(teacherPlayback!==session||session.index!==index||!$('teacher-dialog').open||document.hidden)return;
+   if(teacherPlayback!==session||session.index!==index||(!session.inline&&!$('teacher-dialog').open)||document.hidden)return;
    if(session.playing){
     session.index++;
     renderTeacherStep();
@@ -1764,6 +1876,50 @@ $('teacher-auto').onclick=()=>{
  else if(teacherPlayback.playing)teacherPlayback.index++;
  renderTeacherStep();
 };
+function toggleTeacherGuideMode(){
+ const replay=teacherPlayback?.replay;
+ if(replay?.sections){
+  clearTeacherReplay();
+  act('hint',{guide:true,follow:true});
+  return;
+ }
+ if(!replay?.guide)return;
+ replay.follow=!replay.follow;
+ replay.auto=!replay.follow;
+ replay.start=1;
+ replay.title=replay.follow?'跟着老师下':'答案演示';
+ openTeacherReplay({replay});
+}
+$('inline-teacher-prev').onclick=()=>teacherStepBy(-1);
+$('inline-teacher-next').onclick=()=>{
+ const session=teacherPlayback;
+ if(session?.replay.follow&&teacherLine().steps[session.index]?.expected){
+  session.revealed=session.index+1;
+  teacherStepBy(1);
+ }else if(session?.replay.follow&&teacherLine().steps[session.index-1]?.expected&&session.revealed!==session.index){
+  session.revealed=session.index;
+  renderTeacherStep();
+ }else teacherStepBy(1);
+};
+$('inline-teacher-auto').onclick=()=>{
+ if(!teacherPlayback)return;
+ const restart=teacherPlayback.index===teacherLine().steps.length;
+ if(teacherPlayback.playing){
+  teacherPlayback.playing=false;
+  teacherPlayback.narration=null;
+  clearTimeout(teacherTimer);
+  stopTeacherVoice();
+  renderTeacherStep();
+  return;
+ }
+ teacherPlayback.playing=true;
+ teacherPlayback.original=false;
+ if(restart)teacherPlayback.index=1;
+ else teacherPlayback.index++;
+ renderTeacherStep();
+};
+$('inline-teacher-mode').onclick=toggleTeacherGuideMode;
+$('inline-teacher-exit').onclick=clearTeacherReplay;
 $('teacher-dialog').addEventListener('cancel',resetTeacherQuestion);
 document.querySelector('[data-close-dialog="teacher-dialog"]').onclick=clearTeacherReplay;
 $('teacher-dialog').addEventListener('close',()=>{if(!$('teacher-dialog').open)clearTeacherReplay();});
@@ -2818,7 +2974,9 @@ function renderBoardChrome(){
  $('inspection').hidden=!$('inspection').textContent;
  $('board-options').querySelector('summary').textContent=state.mode==='free'?'对局信息':'本题信息';
  $('pass').hidden=state.mode==='free'&&state.ended||state.mode==='lesson'&&!state.lesson_playout;
- const actions=document.querySelector('.board-actions');actions.hidden=[...actions.children].every(b=>b.hidden);
+ const actions=document.querySelector('.board-actions');actions.hidden=!!teacherPlayback?.inline||[...actions.children].every(b=>b.hidden);
+ $('inline-teacher-replay').hidden=!teacherPlayback?.inline;
+ if(teacherPlayback?.inline)$('board-teacher').hidden=true;
  renderSandboxChrome();
  tidyLessonFeedback();
  renderAccountAccess();
