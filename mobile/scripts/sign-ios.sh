@@ -21,7 +21,8 @@ const project = require('xcode').project('ios/app.xcodeproj/project.pbxproj');
 project.parseSync();
 const bundle = require('./app.json').expo.ios.bundleIdentifier;
 const targets = Object.values(project.pbxXCBuildConfigurationSection())
-  .map(config=>config.buildSettings).filter(settings=>settings?.PRODUCT_BUNDLE_IDENTIFIER===bundle);
+  .map(config=>config.buildSettings)
+  .filter(settings=>settings?.PRODUCT_BUNDLE_IDENTIFIER?.replace(/^"|"$/g,'')===bundle);
 if(!targets.length)throw new Error('未找到主应用。');
 for(const settings of targets){
   settings.DEVELOPMENT_TEAM=process.env.DEVELOPMENT_TEAM;

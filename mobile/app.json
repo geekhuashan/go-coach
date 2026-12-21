@@ -10,7 +10,7 @@
     "ios": {
       "bundleIdentifier": "app.huashan.gocoach",
       "supportsTablet": true,
-      "buildNumber": "2",
+      "buildNumber": "3",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
