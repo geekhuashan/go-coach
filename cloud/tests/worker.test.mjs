@@ -126,21 +126,28 @@ test('a sleeping Cloudflare engine hands the move to the VPS and records the act
  const calls=[];t.mock.method(globalThis,'fetch',async url=>{calls.push(String(url));return new Response(JSON.stringify({x:15,y:3}));});
  const response=await request('/api/action','POST',{type:'ai_move',revision:s.revision});assert.equal(response.status,200);s=response.body;assert.equal(s.move_number,1);assert.equal(s.engine_backend,'vps');assert.equal(s.engine.last_backend,'vps');assert.match(s.engine.status,/最近一次/);assert.equal(engine.calls.length,1);assert.equal(engine.calls[0].headers.get('x-engine-warm-only'),'1');assert.deepEqual(calls,['https://vps.example/move']);assert.equal(s.moves.length,1);
 });
+test('worker prioritizes a local capture or atari over a remote KataGo request',async t=>{
+ const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});let s=(await request('/api/state')).body;let calls=0;
+ t.mock.method(globalThis,'fetch',async()=>{calls+=1;throw new Error('局部应手不应调用远端引擎');});
+ s=(await request('/api/action','POST',{type:'play',x:0,y:0,revision:s.revision})).body;
+ const reply=await request('/api/action','POST',{type:'ai_move',revision:s.revision});
+ assert.equal(reply.status,200,JSON.stringify(reply.body));assert.equal(calls,0);assert.equal(reply.body.moves.length,2);assert.match(reply.body.message,/危险棋/);assert.equal(reply.body.computer_turn,false);t.mock.restoreAll();
+});
 test('a wrong practice answer drives repeated KataGo moves without duplicate attempts',async t=>{
  const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});let s=(await request('/api/state')).body;
  const payloads=[],replies=[{x:1,y:0},{x:3,y:0}];t.mock.method(globalThis,'fetch',async(url,init)=>{assert.equal(String(url),'https://engine.example/move');const payload=JSON.parse(init.body).state;payloads.push(payload);return new Response(JSON.stringify(replies.shift()));});
- s=(await request('/api/action','POST',{type:'play',x:0,y:0,revision:s.revision})).body;assert.equal(s.lesson_playout,true);assert.equal(s.computer_turn,true);assert.equal(s.recent_attempts.length,1);assert.equal(s.recent_attempts[0].correct,false);
+ s=(await request('/api/action','POST',{type:'play',x:4,y:4,revision:s.revision})).body;assert.equal(s.lesson_playout,true);assert.equal(s.computer_turn,true);assert.equal(s.recent_attempts.length,1);assert.equal(s.recent_attempts[0].correct,false);
  let r=await request('/api/action','POST',{type:'ai_move',revision:s.revision});assert.equal(r.status,200,JSON.stringify(r.body));s=r.body;assert.equal(s.move_number,2);assert.equal(s.computer_turn,false);assert.equal(s.lesson_progress.status,'exploring');
- s=(await request('/api/action','POST',{type:'play',x:2,y:0,revision:s.revision})).body;assert.equal(s.computer_turn,true);assert.equal(s.recent_attempts.length,1);
+ s=(await request('/api/action','POST',{type:'play',x:4,y:3,revision:s.revision})).body;assert.equal(s.computer_turn,true);assert.equal(s.recent_attempts.length,1);
  r=await request('/api/action','POST',{type:'ai_move',revision:s.revision});assert.equal(r.status,200,JSON.stringify(r.body));s=r.body;assert.equal(s.move_number,4);assert.equal(s.computer_turn,false);assert.equal(s.recent_attempts.length,1);assert.deepEqual(payloads.map(p=>p.moves.length),[1,3]);
 });
 test('an off-answer sequence replies first and only reviews on explicit request',async t=>{
  const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});let s=(await request('/api/state')).body;
  s=(await request('/api/action','POST',{type:'lesson',id:'ggg-easy-01',revision:s.revision})).body;const calls=[];
  t.mock.method(globalThis,'fetch',async(url,init)=>{const path=new URL(url).pathname,payload=JSON.parse(init.body).state;calls.push(path);if(path==='/move')return new Response(JSON.stringify(legalPoint(payload)));const coords='ABCDEFGHJKLMNOPQRSTUVWXYZ',item=point=>{const move=coords[point.x]+(payload.size-point.y);return {move,rootInfo:{scoreLead:1,visits:64},moves:[{move,pv:[move]}],ownership:Array(payload.size*payload.size).fill(0)};};return new Response(JSON.stringify({revision:payload.revision,perspective:'black',candidate:item(payload.review.candidate),reference:item(payload.review.reference)}));});
- s=(await request('/api/action','POST',{type:'play',x:0,y:0,revision:s.revision})).body;assert.deepEqual(calls,[]);assert.equal(s.assessment.review.source,'deferred');assert.equal(s.assessment.correct,null);assert.equal(s.recent_attempts.length,0);assert.equal(s.rating.practice_xp,0);assert.equal(s.lesson_playout,true);assert.equal(s.computer_turn,true);
+ s=(await request('/api/action','POST',{type:'play',x:4,y:4,revision:s.revision})).body;assert.deepEqual(calls,[]);assert.equal(s.assessment.review.source,'deferred');assert.equal(s.assessment.correct,null);assert.equal(s.recent_attempts.length,0);assert.equal(s.rating.practice_xp,0);assert.equal(s.lesson_playout,true);assert.equal(s.computer_turn,true);
  s=(await request('/api/action','POST',{type:'ai_move',revision:s.revision})).body;assert.deepEqual(calls,['/move']);assert.equal(s.computer_turn,false);
- s=(await request('/api/action','POST',{type:'play',...legalPoint(s),revision:s.revision})).body;assert.deepEqual(calls,['/move']);assert.equal(s.computer_turn,true);
+ s=(await request('/api/action','POST',{type:'play',x:4,y:3,revision:s.revision})).body;assert.deepEqual(calls,['/move']);assert.equal(s.computer_turn,true);
  s=(await request('/api/action','POST',{type:'ai_move',revision:s.revision})).body;assert.deepEqual(calls,['/move','/move']);assert.equal(s.recent_attempts.length,0);
 });
 test('legacy answered state without a verdict is not guessed to be a playout',async()=>{
@@ -240,7 +247,7 @@ test('private book batch import is atomic, scoped and leaves current practice un
 
 test('moving to another lesson while AI is calculating wins; old AI cannot overwrite it',async t=>{
  const {request,env}=await session();env.ENGINE_URL='https://engine.example';env.ENGINE_TOKEN='unit-only';let s=(await request('/api/state')).body;
- s=(await request('/api/action','POST',{type:'play',x:0,y:0,revision:s.revision})).body;
+ s=(await request('/api/action','POST',{type:'play',x:4,y:4,revision:s.revision})).body;
  let reply;const started=new Promise(resolve=>t.mock.method(globalThis,'fetch',()=>new Promise(r=>{reply=r;resolve();})));
  const ai=request('/api/action','POST',{type:'ai_move',revision:s.revision});await started;
  const next=await request('/api/action','POST',{type:'lesson',id:'capture-1-1',revision:s.revision});assert.equal(next.status,200);
@@ -277,7 +284,7 @@ test('choice-answer import, redaction, exact grading, retries and first-attempt 
  result=await action('submit_answer',{answer:'0'});assert.equal(result.status,200);assert.equal(result.body.assessment.correct,true);assert.equal(result.body.rating.practice_xp,initialXp+10);assert.deepEqual(result.body.board,board);assert.equal(result.body.move_number,0);assert.equal(count(),1);
  result=await action('submit_answer',{answer:'0'});assert.equal(result.status,400);assert.equal(count(),1);
  await action('retry');result=await action('submit_answer',{answer:'0'});assert.equal(result.body.rating.practice_xp,initialXp+10);assert.equal(count(),2);
- await action('lesson',{id:'choice-retry'});result=await action('submit_answer',{answer:'3'});assert.equal(result.body.assessment.correct,false);assert.equal(result.body.demo_answer,undefined);assert.equal(result.body.lesson.objective,undefined);assert.equal(result.body.lesson_playout,false);
+ await action('lesson',{id:'choice-retry'});result=await action('submit_answer',{answer:'3'});assert.equal(result.body.assessment.correct,false);assert.equal(result.body.demo_answer,undefined);assert.equal(result.body.lesson.objective,undefined);assert.equal(result.body.lesson_playout,true);assert.equal(result.body.lesson_result.correct,false);
  await action('retry');result=await action('submit_answer',{answer:'0'});assert.equal(result.body.rating.practice_xp,initialXp+10);
  await action('lesson',{id:'choice-assisted'});result=await action('solution');assert.equal(result.body.demo_answer.label,'0');assert.equal(result.body.assisted,true);assert.equal(result.body.move_number,0);
  await action('restore_demo');result=await action('submit_answer',{answer:'0'});assert.equal(result.body.rating.practice_xp,initialXp+10);assert.equal(result.body.assessment.correct,true);assert.equal(result.body.assisted,true);
@@ -345,8 +352,8 @@ test('reply true skips the engine for two-player games and author-supplied seque
 });
 test('merged unlisted play defers review before replying and never records a guessed answer',async t=>{
  const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});let s=(await request('/api/state')).body;s=(await request('/api/action','POST',{type:'lesson',id:'ggg-easy-01',revision:s.revision})).body;const calls=[];
- t.mock.method(globalThis,'fetch',async(url,init)=>{calls.push(new URL(url).pathname);const p=JSON.parse(init.body).state;assert.equal(p.board[0][0],1);assert.equal(p.moves.length,1);assert.equal(p.to_play,2);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,0);return new Response(JSON.stringify(legalPoint(p)));});
- const result=await request('/api/action','POST',{type:'play',x:0,y:0,reply:true,revision:s.revision});assert.equal(result.status,200,JSON.stringify(result.body));s=result.body;assert.deepEqual(calls,['/move']);assert.equal(s.assessment.review.source,'deferred');assert.equal(s.assessment.correct,null);assert.equal(s.lesson_progress.status,'exploring');assert.equal(s.lesson_progress.ply,2);assert.match(s.message,/KataGo 已应手/);assert.equal(s.lesson_playout,true);assert.equal(s.computer_turn,false);assert.equal(s.assisted,true);assert.equal(s.recent_attempts.length,0);assert.equal(s.rating.practice_xp,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM evidence').get().n,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM helped_lessons').get().n,1);assert.equal(s.history[1].assessment.review.source,'deferred');
+ t.mock.method(globalThis,'fetch',async(url,init)=>{calls.push(new URL(url).pathname);const p=JSON.parse(init.body).state;assert.equal(p.board[4][4],1);assert.equal(p.moves.length,1);assert.equal(p.to_play,2);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,0);return new Response(JSON.stringify(legalPoint(p)));});
+ const result=await request('/api/action','POST',{type:'play',x:4,y:4,reply:true,revision:s.revision});assert.equal(result.status,200,JSON.stringify(result.body));s=result.body;assert.deepEqual(calls,['/move']);assert.equal(s.assessment.review.source,'deferred');assert.equal(s.assessment.correct,null);assert.equal(s.lesson_progress.status,'exploring');assert.equal(s.lesson_progress.ply,2);assert.match(s.message,/KataGo 已应手/);assert.equal(s.lesson_playout,true);assert.equal(s.computer_turn,false);assert.equal(s.assisted,true);assert.equal(s.recent_attempts.length,0);assert.equal(s.rating.practice_xp,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM evidence').get().n,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM helped_lessons').get().n,1);assert.equal(s.history[1].assessment.review.source,'deferred');
 });
 test('merged graded mistakes preserve one attempt and evidence through further playout replies',async t=>{
  for(const authored of [false,true]){
@@ -369,7 +376,7 @@ test('undo after a merged reply returns free play and lesson playout to the huma
 test('a lesson change during a merged reply wins CAS without saving the old move or answer',async t=>{
  const {request,env}=await session();Object.assign(env,{ENGINE_URL:'https://engine.example',ENGINE_TOKEN:'unit-only'});const before=(await request('/api/state')).body;
  let reply;const started=new Promise(resolve=>t.mock.method(globalThis,'fetch',()=>new Promise(r=>{reply=r;resolve();})));
- const pending=request('/api/action','POST',{type:'play',x:0,y:0,reply:true,revision:before.revision});await started;
+ const pending=request('/api/action','POST',{type:'play',x:4,y:4,reply:true,revision:before.revision});await started;
  const next=await request('/api/action','POST',{type:'lesson',id:'capture-1-1',revision:before.revision});assert.equal(next.status,200);reply(new Response(JSON.stringify({x:1,y:0})));
  const lost=await pending;assert.equal(lost.status,409);assert.equal(lost.body.state.lesson.id,'capture-1-1');const latest=(await request('/api/state')).body;assert.equal(latest.revision,before.revision+1);assert.equal(latest.lesson.id,'capture-1-1');assert.equal(latest.move_number,0);assert.equal(latest.engine_backend,undefined);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,0);assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM evidence').get().n,0);
 });

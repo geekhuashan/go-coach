@@ -104,7 +104,7 @@ test('未收录落点保留棋盘、暂停而不判错或完成，非法落子�
   assert.equal(state.lesson_progress.status,'unlisted');
   assert.equal(state.board[8][8],1);
   assert.match(turnText(state),/暂不判对错/);
-  assert.throws(()=>answer(state,{type:'play',x:8,y:7}),/已结束/);
+  assert.throws(()=>answer(state,{type:'play',x:8,y:7}),/现在轮到电脑/);
   assert.deepEqual(initial,before);
  }
  assert.throws(()=>answer(startLesson(3),{type:'play',x:4,y:4}),/已经有棋子/);

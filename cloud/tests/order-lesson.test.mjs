@@ -60,10 +60,10 @@ test('a reversed pair only completes a problem after the reply and the actual re
     assert.equal(completed.state.assessment.proof.kind,'transposition');
     assert.equal(completed.event.correct,true);
     assert.equal(completed.event.assisted,true);
-    assert.equal(completed.state.lesson_playout,false);
+    assert.equal(completed.state.lesson_playout,true);
     assert.deepEqual(completed.state.board,play(play(initial,5,4),3,4).board);
     assert.deepEqual(lessonCoach(completed.state).replay.steps.map(step=>step.move),completed.state.moves);
-    assert.throws(()=>play(completed.state,8,8),/本轮练习已结束/);
+    assert.doesNotThrow(()=>play(completed.state,8,8));
     const ignored = respond(swapped,8,8);
     assert.equal(play(ignored,5,4).assessment.proof.kind,'forced_capture');
     assert.equal(play(ignored,0,1).assessment.correct,null);
@@ -79,7 +79,7 @@ test('the same attack points do not prove a trap if the last liberty is an exit'
   const lost = respond(escaped,0,0);
   const capture = play(lost,4,2);
   assert.equal(capture.assessment.proof.kind,'capture');
-  assert.equal(capture.lesson_playout,false);
+  assert.equal(capture.lesson_playout,true);
   const ambiguous = gate(1);
   ambiguous.lesson.marks=[{x:6,y:4,label:'△'}];
   const other = play(ambiguous,3,4);

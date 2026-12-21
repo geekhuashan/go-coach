@@ -83,8 +83,9 @@ export function engineReview(before,result){
 }
 export function setReview(state,review){
  state.assessment={...state.assessment,correct:review.source==='rules'?true:review.source==='author'?false:null,summary:review.summary,explanation:review.explanation,review};
+ if(['rules','author'].includes(review.source)&&!state.lesson_result)state.lesson_result=clone(state.assessment);
  if(review.source==='rules'){
-  state.lesson_progress.status='solved';state.lesson_playout=false;
+  state.lesson_progress.status='solved';state.lesson_playout=true;
   if(review.proof)state.assessment.proof=review.proof;
  }
  if(review.source==='author')state.lesson_progress.status='failed';

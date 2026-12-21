@@ -65,8 +65,7 @@ class LessonOrderTests(unittest.TestCase):
         self.assertIs(state['assessment']['correct'], True)
         self.assertEqual(state['assessment']['proof']['kind'], kind)
         self.assertEqual(state['lesson_progress']['status'], 'solved')
-        self.assertFalse(state['lesson_playout'])
-        self.assertFalse(server.computer_turn(state))
+        self.assertTrue(state['lesson_playout'])
         self.assertTrue(state['assisted'])
         self.assertEqual(len(profile['attempts']), 1)
         self.assertTrue(profile['attempts'][0]['correct'])
@@ -185,10 +184,14 @@ class LessonOrderTests(unittest.TestCase):
         action(store, (1, 1))
         action(store, (4, 0), ai=True)
         action(store, (3, 1))
-        for request in ({'type': 'play', 'x': 8, 'y': 8}, {'type': 'ai_move'}, {'type': 'review_move'}):
+        server.apply_store(store, {'type': 'play', 'x': 8, 'y': 8})
+        state = server.active_state(store)
+        self.assertEqual(len(store['profiles']['parent']['attempts']), 1)
+        self.assertTrue(state['lesson_result']['correct'])
+        self.assertEqual(state['lesson_progress']['status'], 'exploring')
+        for request in ({'type': 'ai_move'}, {'type': 'review_move'}):
             with self.subTest(request=request), self.assertRaises(ValueError):
                 server.apply_store(store, request)
-        self.assert_completed(store, 'transposition')
 
     def test_only_single_capture_free_explicitly_correct_three_ply_answers(self):
         state, _ = exercise()
@@ -434,21 +437,20 @@ class LessonOrderHTTPTests(unittest.TestCase):
         solved = self.action('play', x=3, y=1)
         self.assertEqual(solved['assessment']['proof']['kind'], 'transposition')
         self.assertEqual(solved['lesson_coach']['order']['result'], solved['assessment']['proof']['explanation'])
-        self.assertFalse(solved['lesson_playout'])
-        self.assertFalse(solved['computer_turn'])
+        self.assertTrue(solved['lesson_playout'])
         self.assertEqual(len(solved['recent_attempts']), 1)
         self.assertTrue(solved['recent_attempts'][0]['assisted'])
         self.assertEqual(solved['learning']['independent_correct'], 0)
         code, _ = self.request('POST', '/api/action', dict(type='play', x=3, y=1, revision=replied['revision']))
         self.assertEqual(code, 409)
-        code, _ = self.request('POST', '/api/action', dict(type='play', x=8, y=8, revision=solved['revision']))
-        self.assertEqual(code, 400)
+        code, continued = self.request('POST', '/api/action', dict(type='play', x=8, y=8, revision=solved['revision']))
+        self.assertEqual(code, 200)
         server.STORE = server.load_store()
         server.STATE = server.active_state(server.STORE)
         restored = self.state()
-        self.assertEqual(restored['board'], solved['board'])
-        self.assertEqual(restored['recent_attempts'], solved['recent_attempts'])
-        self.assertEqual(restored['lesson_coach']['order'], solved['lesson_coach']['order'])
+        self.assertEqual(restored['board'], continued['board'])
+        self.assertEqual(restored['recent_attempts'], continued['recent_attempts'])
+        self.assertEqual(restored['lesson_coach']['order'], continued['lesson_coach']['order'])
 
 
 if __name__ == '__main__':

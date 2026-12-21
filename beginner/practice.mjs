@@ -26,12 +26,13 @@ export function startLesson(index){
 
 export function answer(state,action){
  if(!['play','submit_answer'].includes(action.type))throw new Error('入门版只支持落子或选答案。');
- if(state.lesson_attempted)throw new Error('本次练习已结束，请重练或选择下一题。');
+ if(state.lesson_attempted&&action.type!=='play')throw new Error('本次练习已结束，请重练或选择下一题。');
  return applyAction(state,action,{explanation:foundationExplanation(state.lesson)}).state;
 }
 
 export function turnText(state){
  if(state.lesson_attempted){
+ if(state.lesson_playout)return state.lesson_result?.correct?'本题完成，可以继续在棋盘上手动走棋。':state.lesson_progress?.status==='unlisted'?'这手未收录，暂不判对错。可以继续在棋盘上手动走棋，也可以重练本题。':'可以继续在棋盘上手动走棋，也可以重练本题。';
   if(state.assessment?.correct)return '本题完成！可以重练、选题或继续下一题。';
   return state.lesson_progress?.status==='unlisted'
    ?'这手未收录，暂不判对错。请重练，再试另一条路。'

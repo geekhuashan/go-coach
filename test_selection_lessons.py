@@ -56,7 +56,7 @@ class SelectionLessonTests(unittest.TestCase):
             server.apply(state, {'type': 'play', 'x': 0, 'y': 0})
         server.apply(state, {'type': 'submit_selection', 'points': [[3, 1]]})
         self.assertFalse(state['assessment']['correct'])
-        self.assertFalse(server.lesson_playout_active(state))
+        self.assertTrue(server.lesson_playout_active(state))
         self.assertEqual(state['board'], before)
         self.assertEqual(state['marks'], [{'x': 1, 'y': 1, 'label': '▲'}, {'x': 3, 'y': 1, 'label': '已选'}])
         state, _ = self.state()

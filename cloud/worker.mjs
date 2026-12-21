@@ -7,7 +7,7 @@ import {growthFor} from './growth.mjs';
 import {freePlayFor,countArea,scoringRequested,scorePosition,scoreWithDead,verifyScore} from './free-play.mjs';
 import {clone,play,key,coord} from './rules.mjs';
 import {learning,recommend,publicLesson,validateLesson,practice,availableLesson} from './curriculum.mjs';
-import {lessonState,applyAction,localMatchMove,navigationLessonId,computerTurn,normalizeLessonPlayout,lessonPlayoutActive,publicState,sgf} from './game.mjs';
+import {lessonState,applyAction,localMatchMove,navigationLessonId,computerTurn,normalizeLessonPlayout,normalizeLessonResult,lessonPlayoutActive,lessonTacticalReply,publicState,sgf} from './game.mjs';
 import {lessonRegion,SANDBOX_MARGIN,inRegion,localFallbackMove,validateSandboxPosition,frameOutsideRegion,sandboxCandidates,sandboxEnginePosition,sandboxComparison} from './local-reply.mjs';
 import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
@@ -19,7 +19,7 @@ const enc=new TextEncoder(),MAX_STATE_BYTES=1500000;
 const now=()=>new Date().toISOString();
 const household=env=>env.HOUSEHOLD_ID||'home';
 const parse=(text,fallback=null)=>text?JSON.parse(text):fallback;
-function normalizeStatePlayout(state){normalizeLessonPlayout(state);for(const history of state.history||[]){const snapshot={mode:state.mode,lesson:state.lesson,...history};normalizeLessonPlayout(snapshot);history.lesson_playout=snapshot.lesson_playout;}return state;}
+function normalizeStatePlayout(state){normalizeLessonResult(state);normalizeLessonPlayout(state);for(const history of state.history||[]){const snapshot={mode:state.mode,lesson:state.lesson,...history};normalizeLessonResult(snapshot);normalizeLessonPlayout(snapshot);history.lesson_playout=snapshot.lesson_playout;if(snapshot.lesson_result!==undefined)history.lesson_result=snapshot.lesson_result;}return state;}
 const rows=async stmt=>(await stmt.all()).results||[];
 function jsonText(text,status=200,extra={}){return new Response(text,{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...extra}});}
 function json(value,status=200,extra={}){return jsonText(JSON.stringify(value),status,extra);}
@@ -341,7 +341,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
    ctx.aiBackend='device';
   }else{
    if(!computerTurn(ctx.state))fail('当前没有轮到电脑。');
-   ctx.aiMove=await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;
+   ctx.aiMove=lessonTacticalReply(ctx.state)||await bridge(env,'move',ctx.state);ctx.aiBackend=ctx.aiMove.engine_backend;
   }
  }
  if(a.type==='resume_match'){const row=await env.DB.prepare('SELECT state_json FROM matches WHERE household_id=? AND id=? AND (black_profile_id=? OR white_profile_id=?)').bind(ctx.hh,a.match_id,ctx.profileId,ctx.profileId).first();ctx.resumeState=parse(row?.state_json);}
@@ -360,7 +360,7 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   if(ctx.state.lesson_attempted||ctx.state.assisted)return json({...await publicContext(env,ctx),guide});
  }
  if(['play','submit_answer','submit_selection','solution'].includes(a.type))ctx.explanation=await lessonExplanation(env,ctx.hh,ctx.state);
- let changed;try{changed=a.type==='review_move'?{state:clone(ctx.state),helped:[...ctx.helped],runs:clone(ctx.runs),event:null,note:null}:applyAction(ctx.state,a,ctx)}catch(e){fail(e.message)}let state=changed.state,aiError=null;if(a.type==='ai_move')state.engine_backend=ctx.aiBackend;
+ let changed;try{changed=a.type==='review_move'?{state:clone(ctx.state),helped:[...ctx.helped],runs:clone(ctx.runs),event:null,note:null}:applyAction(ctx.state,a,ctx)}catch(e){fail(e.message)}let state=changed.state,aiError=null;if(a.type==='ai_move'&&ctx.aiBackend)state.engine_backend=ctx.aiBackend;
  if(a.type==='new'&&state.match?.mode==='human_ai'){
   const completed=await completedMatchStates(env,ctx);
   const pairing=aiPairing(aiRatings(completed,ctx.profileId)[state.size]);
@@ -381,8 +381,8 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   setReview(state,review);state.assisted=true;if(!changed.helped.includes(state.lesson.id))changed.helped.push(state.lesson.id);
   if(['rules','author'].includes(review.source))changed.event={lesson_id:state.lesson.id,title:state.lesson.title,skill:state.lesson.skill,difficulty:state.lesson.difficulty,correct:review.source==='rules',assisted:true,move:clone(state.moves.at(-1)),summary:review.summary,created_at:now(),profile_id:ctx.profileId};
  }
- if(a.type==='play'&&a.reply===true&&!state.match?.local_first&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
-  try{const aiMove=await bridge(env,'move',state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;state.engine_backend=aiMove.engine_backend;}
+ if(a.type==='play'&&a.reply===true&&state.lesson_progress?.status!=='solved'&&!state.match?.local_first&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
+  try{const aiMove=lessonTacticalReply(state)||await bridge(env,'move',state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;if(aiMove.engine_backend)state.engine_backend=aiMove.engine_backend;}
   catch(e){aiError='落子已保存。'+(e?.status&&e.message?e.message:'计算服务暂时未完成应手，请稍后重试。');}
  }
  let event=changed.event;if(event){const count=await env.DB.prepare('SELECT COUNT(*) AS count FROM attempts WHERE household_id=? AND profile_id=? AND lesson_id=?').bind(ctx.hh,ctx.profileId,event.lesson_id).first();event.attempt_no=count.count+1;}
@@ -538,8 +538,8 @@ function validateMigratedArea(state,result) {
  if(result.score?.winner!==result.winner)fail('迁移数子结果与棋盘不一致。');
  return migratedScore(board,result.score);
 }
-function migrationState(raw,catalog,profileIds){if(!raw||typeof raw!=='object')fail('迁移棋局格式无效。');if(raw.demo_active&&raw._demo_backup)raw=raw._demo_backup;const size=raw.size||9;if(![9,19].includes(size))fail('迁移仅支持9路与19路棋盘。');const s={};for(const k of ['size','to_play','initial_player','move_number','captures','last_move','mode','marks','message','ended','passes','lesson_attempted','lesson_playout','assisted','assessment','last_human_assessment','lesson_progress','_branch_seed'])if(raw[k]!==undefined)s[k]=clone(raw[k]);s.size=size;s.board=validateBoard(raw.board,size);s.initial_board=validateBoard(raw.initial_board||raw.board,size);s.to_play=raw.to_play||1;s.initial_player=raw.initial_player||1;if(![1,2].includes(s.to_play)||![1,2].includes(s.initial_player))fail('迁移执棋方无效。');if(!Array.isArray(raw.moves)||raw.moves.length>1000)fail('迁移落子记录无效或超过1000手。');s.moves=raw.moves.map(m=>{if(![1,2].includes(m.color))fail('迁移落子颜色无效。');if(m.pass)return {color:m.color,pass:true};if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||m.x<0||m.y<0||m.x>=size||m.y>=size)fail('迁移落点越界。');return {color:m.color,x:m.x,y:m.y,pass:false}});s.move_number=s.moves.length;s.captures||={black:0,white:0};s.marks||=[];s.passes||=0;s.message=String(s.message||'').slice(0,8000);s.ended=!!s.ended;s.assisted=!!s.assisted;s.lesson_attempted=!!s.lesson_attempted;if(s.lesson_playout!==undefined)s.lesson_playout=!!s.lesson_playout;s.feedback=[];s.demo_active=false;s.demo_step=0;s.demo_total=0;s.assessment||=null;s.last_human_assessment||=null;
- s.history=(raw.history||[]).slice(-1000).map(h=>{const snap={};for(const k of ['to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','last_human_assessment'])if(h[k]!==undefined)snap[k]=clone(h[k]);snap.lesson_playout=!!snap.lesson_playout;snap.board=validateBoard(h.board,size);return snap;});
+function migrationState(raw,catalog,profileIds){if(!raw||typeof raw!=='object')fail('迁移棋局格式无效。');if(raw.demo_active&&raw._demo_backup)raw=raw._demo_backup;const size=raw.size||9;if(![9,19].includes(size))fail('迁移仅支持9路与19路棋盘。');const s={};for(const k of ['size','to_play','initial_player','move_number','captures','last_move','mode','marks','message','ended','passes','lesson_attempted','lesson_playout','assisted','assessment','lesson_result','last_human_assessment','lesson_progress','_branch_seed'])if(raw[k]!==undefined)s[k]=clone(raw[k]);s.size=size;s.board=validateBoard(raw.board,size);s.initial_board=validateBoard(raw.initial_board||raw.board,size);s.to_play=raw.to_play||1;s.initial_player=raw.initial_player||1;if(![1,2].includes(s.to_play)||![1,2].includes(s.initial_player))fail('迁移执棋方无效。');if(!Array.isArray(raw.moves)||raw.moves.length>1000)fail('迁移落子记录无效或超过1000手。');s.moves=raw.moves.map(m=>{if(![1,2].includes(m.color))fail('迁移落子颜色无效。');if(m.pass)return {color:m.color,pass:true};if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||m.x<0||m.y<0||m.x>=size||m.y>=size)fail('迁移落点越界。');return {color:m.color,x:m.x,y:m.y,pass:false}});s.move_number=s.moves.length;s.captures||={black:0,white:0};s.marks||=[];s.passes||=0;s.message=String(s.message||'').slice(0,8000);s.ended=!!s.ended;s.assisted=!!s.assisted;s.lesson_attempted=!!s.lesson_attempted;if(s.lesson_playout!==undefined)s.lesson_playout=!!s.lesson_playout;s.feedback=[];s.demo_active=false;s.demo_step=0;s.demo_total=0;s.assessment||=null;s.lesson_result||=null;s.last_human_assessment||=null;
+ s.history=(raw.history||[]).slice(-1000).map(h=>{const snap={};for(const k of ['to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','lesson_result','last_human_assessment'])if(h[k]!==undefined)snap[k]=clone(h[k]);snap.lesson_playout=!!snap.lesson_playout;snap.board=validateBoard(h.board,size);return snap;});
  s.lesson=null;if(raw.lesson){const canonical=catalog.find(l=>l.id===raw.lesson.id);if(canonical)s.lesson=clone(canonical);else if(raw.lesson.id==='custom')s.lesson={id:'custom',size,title:String(raw.lesson.title||'老师的练习题').slice(0,200),prompt:String(raw.lesson.prompt||'请观察局面。').slice(0,2000),hint:'先数整块棋的气。',stones:s.initial_board.flatMap((row,y)=>row.flatMap((color,x)=>color?[{x,y,color}]:[]))};else fail('迁移棋局引用未导入的题目：'+String(raw.lesson.id).slice(0,80));}normalizeStatePlayout(s);
  if(raw.match){const m=raw.match;if(!['human_ai','two_player'].includes(m.mode)||typeof m.id!=='string'||m.id.length>100)fail('迁移对局格式无效。');s.match={id:m.id,mode:m.mode};for(const side of ['black','white']){const p=m[side];if(p?.type==='ai')s.match[side]={type:'ai',name:'KataGo'};else{if(!profileIds.has(p?.profile_id))fail('迁移对局引用未知学习者。');s.match[side]={type:'human',profile_id:p.profile_id,name:String(p.name||p.profile_id).slice(0,30)};}}
  if(m.mode==='human_ai'){s.match.human_color=m.human_color;if(![1,2].includes(m.human_color))fail('迁移人机颜色无效。');}

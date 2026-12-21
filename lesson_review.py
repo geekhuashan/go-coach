@@ -332,6 +332,8 @@ def engine_review(before,result):
 
 def set_review(state,review):
     state['assessment']={**(state.get('assessment') or {}),'correct':True if review['source']=='rules' else False if review['source']=='author' else None,'summary':review['summary'],'explanation':review['explanation'],'review':review}
-    if review['source']=='rules':state['lesson_progress']['status']='solved'
+    if review['source'] in ('rules','author') and not state.get('lesson_result'):
+        state['lesson_result']=deepcopy(state['assessment'])
+    if review['source']=='rules':state['lesson_progress']['status']='solved';state['lesson_playout']=True
     if review['source']=='author':state['lesson_progress']['status']='failed'
     state['lesson_progress']['message']=review['summary'];state['message']=review['summary']+' '+review['explanation']

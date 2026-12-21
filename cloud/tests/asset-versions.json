@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261216-board-1",
-  "sha256": "13219d17cafe5aa61eeb272e146029f938a63b51291b3be1f453f4d98790ab88"
+  "v": "20261221-playout-4",
+  "sha256": "da5f3625c8f67c39a6c41823716fb632a19c1dc1f57db65858a7cac67d521e6e"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -36,7 +36,7 @@
   "sha256": "eb8f180e5e44522f4021d57c7ae0d046f861da905da2b346c29d09c586bc87d4"
  },
  "/native-toolbar.js": {
-  "v": "20261216-board-1",
+  "v": "20261221-playout-1",
   "sha256": "62502e7d16d0a6a6553af9ccfe46220e9e27e6fd6a68b33931a06a9ff07141fa"
  },
  "/pattern-worker.js": {
@@ -60,7 +60,7 @@
   "sha256": "05fe46579a0907baaeaedc527e865490cb635eb9aaf3b11f4014ceaf89326123"
  },
  "/visual-teacher.js": {
-  "v": "20261216-board-1",
+  "v": "20261221-playout-1",
   "sha256": "12cbcc0e722db24b8bd4143ff953c23a119421b5d234c3bf1f67ba3a8927851b"
  }
 }

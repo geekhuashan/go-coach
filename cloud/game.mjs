@@ -2,11 +2,40 @@ import {clone,group,play,key,coord,boardFor} from './rules.mjs';
 import {grade,publicLesson,recommend,practice} from './curriculum.mjs';
 import {goalProof,equivalentNode,reorderedProof} from './lesson-goals.mjs';
 import {scorePosition,scoreWithDead,verifyScore,scoringRequested} from './free-play.mjs';
-export function blank(size=9){if(![9,19].includes(size))throw new Error('请选择9路或19路棋盘。');const board=Array.from({length:size},()=>Array(size).fill(0));return {size,board,initial_board:clone(board),to_play:1,initial_player:1,move_number:0,moves:[],captures:{black:0,white:0},last_move:null,mode:'free',lesson:null,marks:[],message:'黑棋先行。',history:[],ended:false,passes:0,feedback:[],demo_active:false,demo_step:0,demo_total:0,lesson_attempted:false,lesson_playout:false,assisted:false,assessment:null,last_human_assessment:null};}
+export function blank(size=9){if(![9,19].includes(size))throw new Error('请选择9路或19路棋盘。');const board=Array.from({length:size},()=>Array(size).fill(0));return {size,board,initial_board:clone(board),to_play:1,initial_player:1,move_number:0,moves:[],captures:{black:0,white:0},last_move:null,mode:'free',lesson:null,marks:[],message:'黑棋先行。',history:[],ended:false,passes:0,feedback:[],demo_active:false,demo_step:0,demo_total:0,lesson_attempted:false,lesson_playout:false,assisted:false,assessment:null,lesson_result:null,last_human_assessment:null};}
 export function lessonState(lesson){const s=blank(lesson.size||9);s.mode='lesson';s.lesson=clone(lesson);s.board=boardFor(lesson);s.initial_board=clone(s.board);s.to_play=s.initial_player=lesson.to_play||1;s.message=lesson.prompt;s.marks=clone(lesson.marks||[]);if(lesson.sequence)s.lesson_progress={status:'playing',ply:0,message:'连续计算题：你落子后，对手会按收录变化自动应手。'};else if(lesson.objective?.kind==='choose_answer')s.lesson_progress={status:'choosing',ply:0,message:'选择一个答案，再提交判断。'};else if(lesson.objective?.kind==='select_stones')s.lesson_progress={status:'selecting',ply:0,message:'点选符合题意的白子，再提交答案。'};return s;}
-export function lessonPlayoutActive(s){const lesson=s.lesson||{};if(s.mode!=='lesson'||!s.lesson||!s.lesson_attempted||['select_stones','choose_answer'].includes(lesson.objective?.kind))return false;const status=s.lesson_progress?.status,valid=lesson.sequence?['unlisted','failed','exploring','ended'].includes(status):lesson.id==='custom'||s.assessment?.correct===false||['exploring','ended'].includes(status);return !!valid&&(s.lesson_playout===true||s.lesson_playout===undefined);}
+export function lessonPlayoutActive(s){
+ const lesson=s.lesson||{};
+ if(s.mode!=='lesson'||!s.lesson||!s.lesson_attempted)return false;
+ const status=s.lesson_progress?.status;
+ const valid=lesson.sequence
+  ? ['unlisted','failed','exploring','ended','solved'].includes(status)
+  : lesson.id==='custom'||['exploring','ended','solved'].includes(status)||typeof s.assessment?.correct==='boolean';
+ if(!valid)return false;
+ return s.lesson_playout===true||s.lesson_playout===undefined||status==='solved';
+}
 export function normalizeLessonPlayout(s){s.lesson_playout=lessonPlayoutActive(s);return s.lesson_playout;}
+export function normalizeLessonResult(s){
+ if(s.lesson_result===undefined&&s.lesson_attempted&&typeof s.assessment?.correct==='boolean')s.lesson_result=clone(s.assessment);
+ return s.lesson_result;
+}
 export function computerTurn(s){if(s.ended||s.demo_active)return false;if(lessonPlayoutActive(s))return s.to_play!==s.initial_player;return s.mode==='free'&&s.match?.[s.to_play===1?'black':'white']?.type==='ai';}
+export function lessonTacticalReply(s){
+ if(s.mode!=='lesson'||!lessonPlayoutActive(s)||s.lesson_result?.correct===true||s.ended)return null;
+ const last=s.moves?.at(-1),move=s.last_move;
+ if(!last||last.pass||!move||last.color!==3-s.to_play)return null;
+ const target=group(s.board,move.x,move.y);
+ if(!target.stones.length)return null;
+ const seen=[key(s.board),...(s.history||[]).map(h=>key(h.board))],candidates=[];
+ for(const [x,y] of target.liberties){
+  try{
+   const result=play(s.board,x,y,s.to_play,seen),removed=target.stones.filter(([a,b])=>result.board[b][a]===0);
+   if(removed.length)candidates.push({x,y,captured:result.captured,priority:removed.length*100+result.captured,reply_reason:'capture_last_group'});
+   else if(group(result.board,move.x,move.y).liberties.length===1)candidates.push({x,y,captured:0,priority:10,reply_reason:'atari_last_group'});
+  }catch{}
+ }
+ return candidates.sort((a,b)=>b.priority-a.priority||a.y-b.y||a.x-b.x)[0]||null;
+}
 export function localMatchMove(s,a,profileId){
  const match=s.match,human=match?.human_color===1?'black':match?.human_color===2?'white':null;
  if(s.mode!=='free'||match?.mode!=='human_ai'||s.demo_active||match.result)throw new Error('本机应手仅支持进行中的正式人机对局。');
@@ -21,11 +50,19 @@ export function localMatchMove(s,a,profileId){
  if(Object.keys(move).length!==2||!Object.hasOwn(move,'x')||!Object.hasOwn(move,'y')||!Number.isInteger(move.x)||!Number.isInteger(move.y))throw new Error('本机应手需为整数坐标或停一手。');
  return {x:move.x,y:move.y};
 }
-function snap(s){const out={};for(const name of ['board','to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','last_human_assessment'])if(s[name]!==undefined)out[name]=clone(s[name]);return out;}
+function snap(s){const out={};for(const name of ['board','to_play','move_number','captures','last_move','passes','ended','marks','message','lesson_attempted','lesson_playout','lesson_progress','assisted','assessment','lesson_result','last_human_assessment'])if(s[name]!==undefined)out[name]=clone(s[name]);return out;}
 export function ruleFeedback(before,after,x,y,color,captured){const g=group(after,x,y),colorName=color===1?'黑':'白',libs=g.liberties.length;return {correct:null,source:'rules',summary:`${colorName}棋落在${coord(x,y,after.length)}${captured?`，提走${captured}颗棋子`:''}。`,explanation:`落子后，这一整块${colorName}棋有${g.stones.length}颗棋子、${libs}口气。${libs===1?'只剩一口气，已经被打吃。':'气数是规则事实，不表示整盘优势或已经做活。'}`,marks:[]};}
 function move(s,x,y,color=s.to_play){if(s.ended)throw new Error('本局已结束，请重新开始。');if(s.moves.length>=1000)throw new Error('本局已达1000手保存上限，请导出棋谱后新开一局。');if(s.match){delete s.match.result_proposal;delete s.match.score_proposal;}const before=clone(s.board),result=play(s.board,x,y,color,[key(s.board),...s.history.map(h=>key(h.board))]);s.history.push(snap(s));s.board=result.board;s.to_play=3-color;s.move_number++;s.last_move={x,y};s.moves.push({color,x,y,pass:false});s.passes=0;s.marks=[];s.captures[color===1?'black':'white']+=result.captured;s.message=`${color===1?'黑':'白'}棋落在${coord(x,y,s.size)}。`;
  if(s.mode==='free'&&!s.demo_active)s.assessment=ruleFeedback(before,s.board,x,y,color,result.captured);
- if(s.mode==='lesson'&&!s.demo_active&&!s.lesson.sequence&&!s.lesson_playout){s.lesson_attempted=true;s.assessment=s.lesson.id==='custom'?null:grade(s.lesson,before,s.board,{x,y,color},result.captured);if(s.lesson.id==='custom'||s.assessment?.correct!==true){s.lesson_playout=true;s.lesson_progress={status:'exploring',ply:s.moves.length,message:'KataGo 会按当前局面应手，你可以继续下。'};}}
+ if(s.mode==='lesson'&&!s.demo_active&&!s.lesson.sequence&&!s.lesson_playout){
+  s.lesson_attempted=true;
+  s.assessment=s.lesson.id==='custom'?null:grade(s.lesson,before,s.board,{x,y,color},result.captured);
+  if(s.assessment&&typeof s.assessment.correct==='boolean')s.lesson_result=clone(s.assessment);
+  s.last_human_assessment=clone(s.assessment);
+  s.lesson_playout=true;
+  const solved=s.assessment?.correct===true;
+  s.lesson_progress={status:solved?'solved':'exploring',ply:s.moves.length,message:solved?'题目完成，可以继续下棋。':'这手还没完成题目，可以继续下棋或重练。'};
+ }
  if(s.assessment&&!s.demo_active){s.message=s.assessment.summary+' '+s.assessment.explanation;s.marks=clone(s.assessment.marks||[]);}return result;
 }
 export function sequenceNode(s){let node=s.lesson.tree;for(const m of s.moves){node=node.children?.find(c=>c.move[0]===m.x&&c.move[1]===m.y);if(!node)return equivalentNode(s);}return node;}
@@ -42,11 +79,11 @@ function sequencePlay(s,x,y,ex){const node=sequenceNode(s);if(!node)throw new Er
  else if(!child){s.lesson_attempted=true;s.lesson_playout=true;status='unlisted';summary='这手走出了参考变化，等待复核。';explanation='复核后 KataGo 会按当前局面应手，你仍可以继续下。';s.assisted=true;}
  else {explanation=authoredNote(child.explanation);if(child.children?.length){const replies=child.children,reply=replies[((s._branch_seed||0)+Math.floor(s.moves.length/2))%replies.length];move(s,...reply.move);explanation+=' '+authoredNote(reply.explanation);child=reply;}const solved=!child.children?.length;s.lesson_attempted=solved;correct=solved?true:null;status=solved?'solved':'playing';summary=solved?(s.lesson.objective?.kind==='authored_solution'?'做对了，走法和参考答案一致。':'这条吃子变化完成，目标已提掉。'):'对手已应手，请继续计算下一手。';}
  if(correct&&equivalent&&!captured&&!proof){summary='这条走法也正确。';explanation='把整盘棋旋转或翻转后，目标和走法与参考变化相同。';}
- s.assessment={correct,summary,explanation:explanation.trim(),marks:[],skill:s.lesson.skill,difficulty:s.lesson.difficulty};s.lesson_progress={status,ply:s.moves.length,message:summary};s.message=(summary+' '+s.assessment.explanation).trim();
+ s.assessment={correct,summary,explanation:explanation.trim(),marks:[],skill:s.lesson.skill,difficulty:s.lesson.difficulty};if(typeof correct==='boolean'&&!s.lesson_result)s.lesson_result=clone(s.assessment);s.lesson_playout=status==='solved'||s.lesson_playout===true;s.last_human_assessment=clone(s.assessment);s.lesson_progress={status,ply:s.moves.length,message:summary};s.message=(summary+' '+s.assessment.explanation).trim();
  if(proof)s.assessment.proof=proof;
  if(correct===true&&ex?.why&&!proof&&!equivalent){const line=ex.steps.filter(f=>f.move),own=s.moves.length===line.length&&s.moves.every((m,i)=>m.x===line[i].move.x&&m.y===line[i].move.y);s.assessment.why=ex.why;s.assessment.why_title=own?'为什么对':'书上正解的思路';}
 }
-function submitSelection(s,points,ex){if(s.mode!=='lesson'||s.lesson?.objective?.kind!=='select_stones'||s.demo_active)throw new Error('当前不是选择棋子题。');if(s.lesson_attempted)throw new Error('本题已作答，请重练或选择下一题。');if(!Array.isArray(points)||!points.length||points.length>s.size*s.size)throw new Error('请至少选择一颗棋子。');const selected=[];for(const p of points){if(!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isInteger(v)||v<0||v>=s.size))throw new Error('选择坐标无效。');selected.push([...p]);}const ids=selected.map(p=>p.join(','));if(new Set(ids).size!==ids.length)throw new Error('不能重复选择同一颗棋子。');const targets=s.lesson.objective.targets.map(p=>p.join(',')),correct=ids.length===targets.length&&ids.every(id=>targets.includes(id));const summary=correct?'选择正确，所有目标白子都找到了。':'这次有遗漏或选多了，再对照每块白棋的气。',explanation=correct?'':'本次只标出你已选择的位置；重练后可以重新判断。',answerMarks=selected.map(([x,y])=>({x,y,label:correct?'△':'已选'}));s.lesson_attempted=true;s.assessment={correct,summary,explanation,marks:answerMarks,skill:s.lesson.skill,difficulty:s.lesson.difficulty};s.marks=[...clone(s.lesson.marks||[]),...clone(answerMarks)];s.lesson_progress={status:correct?'solved':'failed',ply:0,message:summary};s.message=summary+' '+explanation;
+function submitSelection(s,points,ex){if(s.mode!=='lesson'||s.lesson?.objective?.kind!=='select_stones'||s.demo_active)throw new Error('当前不是选择棋子题。');if(s.lesson_attempted)throw new Error('本题已作答，请重练或选择下一题。');if(!Array.isArray(points)||!points.length||points.length>s.size*s.size)throw new Error('请至少选择一颗棋子。');const selected=[];for(const p of points){if(!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isInteger(v)||v<0||v>=s.size))throw new Error('选择坐标无效。');selected.push([...p]);}const ids=selected.map(p=>p.join(','));if(new Set(ids).size!==ids.length)throw new Error('不能重复选择同一颗棋子。');const targets=s.lesson.objective.targets.map(p=>p.join(',')),correct=ids.length===targets.length&&ids.every(id=>targets.includes(id));const summary=correct?'选择正确，所有目标白子都找到了。':'这次有遗漏或选多了，再对照每块白棋的气。',explanation=correct?'':'本次只标出你已选择的位置；重练后可以重新判断。',answerMarks=selected.map(([x,y])=>({x,y,label:correct?'△':'已选'}));s.lesson_attempted=true;s.assessment={correct,summary,explanation,marks:answerMarks,skill:s.lesson.skill,difficulty:s.lesson.difficulty};s.lesson_result=clone(s.assessment);s.last_human_assessment=clone(s.assessment);s.lesson_playout=true;s.marks=[...clone(s.lesson.marks||[]),...clone(answerMarks)];s.lesson_progress={status:correct?'solved':'failed',ply:0,message:summary};s.message=summary+' '+explanation;
  if(correct&&ex?.steps?.[0]?.text){s.assessment.why=ex.steps[0].text;s.assessment.why_title='为什么对';s.marks.push(...clone(ex.steps[0].marks.filter(m=>m.label==='气')));}}
 function submitAnswer(s,answer,ex){
  if(s.mode!=='lesson'||s.lesson?.objective?.kind!=='choose_answer'||s.demo_active)throw new Error('当前不是判断题。');
@@ -55,6 +92,7 @@ function submitAnswer(s,answer,ex){
  const correct=answer===s.lesson.objective.answer,summary=correct?'判断正确。':'这次判断还需再想想。';
  const explanation='';
  s.lesson_attempted=true;s.assessment={correct,summary,explanation,marks:[],selected_answer:answer,skill:s.lesson.skill,difficulty:s.lesson.difficulty};
+ s.lesson_result=clone(s.assessment);s.last_human_assessment=clone(s.assessment);s.lesson_playout=true;
  s.lesson_progress={status:correct?'solved':'failed',ply:0,message:summary};s.message=(summary+' '+explanation).trim();
  if(correct&&ex?.why){s.assessment.why=ex.why;s.assessment.why_title='为什么对';s.assessment.marks=clone(ex.steps[0]?.marks||[]);s.marks=clone(s.assessment.marks);}
  if(!correct&&s.lesson.concept==='liberties'&&ex?.why){
@@ -74,13 +112,14 @@ export function navigationLessonId(s,a,ctx){
  const mode=runs._practice_mode||'recommended';
  return a.type==='retry'?s.lesson?.id:a.type==='lesson'?a.id:mode==='recommended'?recommend(ctx.catalog,ctx.evidence,ctx.learning,ctx.recent,s.lesson?.id,ctx.completed)?.id:practice({...ctx,runs,helped:[...helped]},s.lesson?.id,mode,a.type==='next_lesson').next_id;
 }
-export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayout(s);const type=a.type,lessonId=s.lesson?.id,wasLessonPlayout=s.lesson_playout,helped=new Set(ctx.helped||[]),runs={...(ctx.runs||{})};let event=null,note=null;
+export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonResult(s);normalizeLessonPlayout(s);const type=a.type,lessonId=s.lesson?.id,wasLessonPlayout=s.lesson_playout,helped=new Set(ctx.helped||[]),runs={...(ctx.runs||{})};let event=null,note=null;
  if(lessonId&&helped.has(lessonId))s.assisted=true;
  if(['new','setup','resume_match','lesson','retry','next_lesson','practice_mode'].includes(type)&&s.lesson?.sequence&&s.moves.length&&!s.lesson_attempted)helped.add(lessonId);
- if(['play','pass'].includes(type)&&computerTurn(s))throw new Error('现在轮到电脑，请等待应手。');
+ const completedLesson = s.lesson_playout && (s.lesson_result?.correct===true || s.lesson_progress?.status==='solved');
+ if(['play','pass'].includes(type)&&computerTurn(s)&&!(s.lesson_playout&&(a.manual===true||completedLesson)))throw new Error('现在轮到电脑，请等待应手。');
  if(type==='play'||type==='ai_move'){
   if(s.demo_active)throw new Error('请先返回原局面。');if(s.mode==='lesson'&&s.lesson_attempted&&!s.lesson_playout)throw new Error('本轮练习已结束，请重试或下一题。');
-  if(type==='ai_move'){if(!computerTurn(s))throw new Error('当前没有轮到电脑。');if(ctx.aiMove?.pass)pass(s);else if(ctx.aiMove)move(s,ctx.aiMove.x,ctx.aiMove.y);else throw new Error('电脑没有返回落点。');if(s.lesson_playout){s.lesson_progress={status:s.ended?'ended':'exploring',ply:s.moves.length,message:s.ended?'双方已停一手，本次续弈结束。':'KataGo 已应手，请继续下一手。'};s.message=s.lesson_progress.message;}}
+  if(type==='ai_move'){if(!computerTurn(s))throw new Error('当前没有轮到电脑。');if(ctx.aiMove?.pass)pass(s);else if(ctx.aiMove)move(s,ctx.aiMove.x,ctx.aiMove.y);else throw new Error('电脑没有返回落点。');if(s.lesson_playout){const tactical=ctx.aiMove?.reply_reason==='capture_last_group'||ctx.aiMove?.reply_reason==='atari_last_group';s.lesson_progress={status:s.ended?'ended':'exploring',ply:s.moves.length,message:s.ended?'双方已停一手，本次续弈结束。':tactical?'对手先处理你刚才的危险棋，请继续观察这一块。':'KataGo 已应手，请继续下一手。'};s.message=s.lesson_progress.message;}}
   else if(s.lesson_playout){
    const before=clone(s.board),result=move(s,a.x,a.y);
    s.assessment=ruleFeedback(before,s.board,a.x,a.y,3-s.to_play,result.captured);
@@ -88,10 +127,11 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
    const pending=frame=>frame?.lesson_progress?.status==='unlisted'&&frame.assessment?.correct===null;
    const proof=pending(s.history[1])?reorderedProof(s,result.captured):null;
    if(proof||result.captured&&s.lesson.sequence&&captureGoalComplete(s)&&s.history.some(pending)){
-    s.assisted=true;s.lesson_playout=false;
+    s.assisted=true;s.lesson_playout=true;
     s.assessment=proof
      ?{...s.assessment,correct:true,summary:'这条走法也达到了目标。',explanation:proof.explanation,proof}
      :{...s.assessment,correct:true,summary:'续弈中提掉了目标棋，完成本题。',explanation:'这次按辅助完成记录。'};
+    if(!s.lesson_result)s.lesson_result=clone(s.assessment);
     s.lesson_progress={status:'solved',ply:s.moves.length,message:s.assessment.summary};
    }
    s.last_human_assessment=clone(s.assessment);s.marks=clone(s.assessment.marks||[]);s.message=s.assessment.summary+' '+s.assessment.explanation;
@@ -152,7 +192,7 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonPlayo
  if(ctx.explanation&&s.lesson&&s.lesson_attempted&&!s.demo_active&&!s.lesson_explain)s.lesson_explain={demos:ctx.explanation.demos.map(d=>d.title)};
  if(s.lesson_progress?.status==='unlisted'&&lessonId)helped.add(lessonId);
  if(s.lesson&&helped.has(s.lesson.id))s.assisted=true;
- if(['play','submit_selection','submit_answer'].includes(type)&&s.lesson&&s.lesson.id!=='custom'&&(!wasLessonPlayout||s.lesson_progress?.status==='solved')&&typeof s.assessment?.correct==='boolean')event={lesson_id:s.lesson.id,title:s.lesson.title,skill:s.lesson.skill,difficulty:s.lesson.difficulty,correct:s.assessment.correct,assisted:!!s.assisted,move:type==='play'?clone(s.moves.at(-1)):null,summary:s.assessment.summary,created_at:new Date().toISOString(),profile_id:ctx.profileId};
+ if(['play','submit_selection','submit_answer'].includes(type)&&s.lesson&&s.lesson.id!=='custom'&&(!wasLessonPlayout||s.lesson_progress?.status==='solved')&&typeof s.lesson_result?.correct==='boolean')event={lesson_id:s.lesson.id,title:s.lesson.title,skill:s.lesson.skill,difficulty:s.lesson.difficulty,correct:s.lesson_result.correct,assisted:!!s.assisted,move:type==='play'?clone(s.moves.at(-1)):null,summary:s.lesson_result.summary,created_at:new Date().toISOString(),profile_id:ctx.profileId};
  normalizeLessonPlayout(s);if(type!=='inspect')delete s.inspection;
  return {state:s,helped:[...helped],runs,event,note};
 }

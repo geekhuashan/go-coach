@@ -54,19 +54,19 @@ test('a wrong one-move answer is recorded once, then continues without regrading
  const l=catalog.find(l=>l.id==='escape-1-1');let s=lessonState(l),r=action(s,{type:'play',x:0,y:0});s=r.state;
  assert.equal(r.event?.correct,false);assert.equal(s.lesson_playout,true);assert.equal(computerTurn(s),true);
  s=action(s,{type:'ai_move'},ctx({aiMove:{x:1,y:0}})).state;r=action(s,{type:'play',x:2,y:0});s=r.state;assert.equal(r.event,null);assert.equal(s.assessment.correct,null);assert.equal(computerTurn(s),true);
- const correct=action(lessonState(l),{type:'play',x:2,y:4});assert.equal(correct.event.correct,true);assert.equal(correct.state.lesson_playout,false);assert.equal(correct.state.lesson_attempted,true);
+ const correct=action(lessonState(l),{type:'play',x:2,y:4});assert.equal(correct.event.correct,true);assert.equal(correct.state.lesson_playout,true);assert.equal(correct.state.lesson_result.correct,true);assert.equal(correct.state.lesson_attempted,true);
 });
 test('undo clears playout state from legacy history snapshots',()=>{
  const l=catalog.find(l=>l.id==='escape-1-1');let s=action(lessonState(l),{type:'play',x:0,y:0}).state;
  delete s.history[0].lesson_playout;
  s=action(s,{type:'undo'}).state;
  assert.equal(s.lesson_playout,false);assert.equal(s.lesson_attempted,false);assert.equal(s.lesson_progress,undefined);assert.equal(s.move_number,0);
- const retried=action(s,{type:'play',x:2,y:4});assert.equal(retried.event.correct,true);assert.equal(retried.state.lesson_playout,false);
+ const retried=action(s,{type:'play',x:2,y:4});assert.equal(retried.event.correct,true);assert.equal(retried.state.lesson_playout,true);assert.equal(retried.state.lesson_result.correct,true);
 });
 test('an invalid playout flag cannot bypass an unanswered or solved lesson',()=>{
  const l=catalog.find(l=>l.id==='escape-1-1');let s=lessonState(l);s.lesson_playout=true;
- assert.equal(computerTurn(s),false);let r=action(s,{type:'play',x:2,y:4});assert.equal(r.event.correct,true);assert.equal(r.state.lesson_playout,false);
- r.state.lesson_playout=true;assert.equal(computerTurn(r.state),false);assert.throws(()=>action(r.state,{type:'play',x:0,y:0}));
+ assert.equal(computerTurn(s),false);let r=action(s,{type:'play',x:2,y:4});assert.equal(r.event.correct,true);assert.equal(r.state.lesson_playout,true);assert.equal(r.state.lesson_result.correct,true);
+ r.state.lesson_playout=true;assert.equal(computerTurn(r.state),true);const continued=action(r.state,{type:'play',x:0,y:0});assert.equal(continued.event,null);assert.equal(continued.state.lesson_result.correct,true);
 });
 test('assisted first evidence cannot become independent by repeated correct attempts',()=>{
  const records=[1,2,3].map(i=>({lesson_id:`capture-1-${i}`,correct:true,assisted:true,attempt_no:1}));const stat=learning(catalog,records).skills.find(s=>s.id==='capture');assert.equal(stat.next_difficulty,1);assert.equal(stat.independent_attempts,0);
@@ -125,7 +125,7 @@ test('private book stone-selection problems hide targets and grade exact sets wi
  const value={id:'private-selection-test',title:'选择白子',prompt:'找出需要逃跑的白子。',hint:'先数气。',size:9,skill:'escape',sequence:false,difficulty:1,to_play:1,stones:[{x:1,y:1,color:1},{x:2,y:1,color:2},{x:3,y:1,color:2}],marks:[{x:1,y:1,label:'▲'}],objective:{kind:'select_stones',targets:[[2,1]]},source:{kind:'book',usage:'household_private',answer_verified:true,title:'手筋书',page:'71',problem:'385'}};
  const clean=validateLesson(value),visible=publicState(lessonState(clean));assert.equal(clean.sequence,false);assert.equal(clean.tree,undefined);assert.equal(visible.lesson.objective,undefined);assert.equal(visible.lesson.interaction,'select_stones');assert.equal(visible.lesson.selection_color,2);assert.deepEqual(visible.lesson.marks,[{x:1,y:1,label:'▲'}]);
  let initial=lessonState(clean);assert.throws(()=>action(initial,{type:'play',x:0,y:0},ctx({catalog:[clean]})),/点选白子/);assert.throws(()=>action(initial,{type:'submit_selection',points:[[2,1],[2,1]]},ctx({catalog:[clean]})),/重复/);
- let result=action(initial,{type:'submit_selection',points:[[3,1]]},ctx({catalog:[clean]}));assert.equal(result.event.correct,false);assert.equal(result.event.move,null);assert.equal(result.state.lesson_progress.status,'failed');assert.equal(result.state.lesson_playout,false);assert.deepEqual(result.state.marks,[{x:1,y:1,label:'▲'},{x:3,y:1,label:'已选'}]);
+ let result=action(initial,{type:'submit_selection',points:[[3,1]]},ctx({catalog:[clean]}));assert.equal(result.event.correct,false);assert.equal(result.event.move,null);assert.equal(result.state.lesson_progress.status,'failed');assert.equal(result.state.lesson_playout,true);assert.equal(result.state.lesson_result.correct,false);assert.deepEqual(result.state.marks,[{x:1,y:1,label:'▲'},{x:3,y:1,label:'已选'}]);
  result=action(result.state,{type:'retry'},ctx({catalog:[clean]}));assert.equal(result.state.lesson_attempted,false);assert.deepEqual(result.state.marks,[{x:1,y:1,label:'▲'}]);
  result=action(result.state,{type:'submit_selection',points:[[2,1]]},ctx({catalog:[clean]}));assert.equal(result.event.correct,true);assert.equal(result.state.lesson_progress.status,'solved');assert.deepEqual(result.state.marks,[{x:1,y:1,label:'▲'},{x:2,y:1,label:'△'}]);assert.equal(publicState(result.state).lesson.objective,undefined);
  for(const change of ['source','marks','tree']){const bad=structuredClone(value);if(change==='source')bad.source.answer_verified=false;else if(change==='marks')bad.marks=[{x:2,y:1,label:'△'}];else bad.tree={children:[]};assert.throws(()=>validateLesson(bad));}

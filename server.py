@@ -86,7 +86,7 @@ def practice_progress(profile,current_id=None,advance=False):
 
 def blank(revision=0, mode='free', size=9):
     if type(size) is not int or size not in (9,19): raise ValueError('棋盘尺寸须为 9 或 19 路。')
-    return dict(last_human_assessment=None,assessment=None,assisted=False,revision=revision,size=size,board=[[0]*size for _ in range(size)],to_play=1,move_number=0,captures={'black':0,'white':0},last_move=None,mode=mode,lesson=None,message='黑棋先行。可以落子，也可以选择一项练习。',marks=[],history=[],ended=False,engine={'available':False},feedback=[],passes=0,demo_active=False,lesson_attempted=False,lesson_playout=False,demo_step=0,demo_total=0,initial_board=[[0]*size for _ in range(size)],initial_player=1,moves=[])
+    return dict(last_human_assessment=None,assessment=None,lesson_result=None,assisted=False,revision=revision,size=size,board=[[0]*size for _ in range(size)],to_play=1,move_number=0,captures={'black':0,'white':0},last_move=None,mode=mode,lesson=None,message='黑棋先行。可以落子，也可以选择一项练习。',marks=[],history=[],ended=False,engine={'available':False},feedback=[],passes=0,demo_active=False,lesson_attempted=False,lesson_playout=False,demo_step=0,demo_total=0,initial_board=[[0]*size for _ in range(size)],initial_player=1,moves=[])
 
 
 def lesson_state(identity, revision):
@@ -143,6 +143,7 @@ def load_store():
     if FILE.exists():
         state=json.loads(FILE.read_text(encoding='utf-8'))
         state['assessment']=None
+        state['lesson_result']=None
         state.setdefault('assisted',False)
         # Upgrade a built-in lesson definition; do not infer historical scores.
         if state.get('lesson') and state['lesson'].get('id')!='custom':
@@ -154,16 +155,42 @@ def load_store():
 
 def lesson_playout_active(s):
     lesson=s.get('lesson') or {}
-    if s.get('mode')!='lesson' or not lesson or not s.get('lesson_attempted') or (lesson.get('objective') or {}).get('kind')=='select_stones':
+    if s.get('mode')!='lesson' or not lesson or not s.get('lesson_attempted'):
         return False
     status=(s.get('lesson_progress') or {}).get('status')
-    valid=status in ('unlisted','failed','exploring','ended') if lesson.get('sequence') else lesson.get('id')=='custom' or (s.get('assessment') or {}).get('correct') is False or status in ('exploring','ended')
-    return bool(valid and (s.get('lesson_playout') is True or 'lesson_playout' not in s))
+    valid=status in ('unlisted','failed','exploring','ended','solved') if lesson.get('sequence') else lesson.get('id')=='custom' or isinstance((s.get('assessment') or {}).get('correct'),bool) or status in ('exploring','ended','solved')
+    return bool(valid and (s.get('lesson_playout') is True or 'lesson_playout' not in s or status=='solved'))
 
 
 def normalize_lesson_playout(s):
     s['lesson_playout']=lesson_playout_active(s)
     return s['lesson_playout']
+
+
+def normalize_lesson_result(s):
+    if 'lesson_result' not in s and s.get('lesson_attempted') and isinstance((s.get('assessment') or {}).get('correct'),bool):
+        s['lesson_result']=copy.deepcopy(s['assessment'])
+    return s.get('lesson_result')
+
+
+def lesson_tactical_reply(s):
+    if s.get('mode')!='lesson' or not lesson_playout_active(s) or (s.get('lesson_result') or {}).get('correct') is True or s.get('ended'):
+        return None
+    moves=s.get('moves') or [];last=moves[-1] if moves else None;point=s.get('last_move')
+    if not last or last.get('pass') or not point or last.get('color')!=3-s.get('to_play'):
+        return None
+    stones,liberties=group(s['board'],point['x'],point['y'])
+    if not stones:return None
+    seen=[key(s['board'])]+[key(h['board']) for h in s.get('history',[])]
+    candidates=[]
+    for x,y in liberties:
+        try: after,captured=play(s['board'],x,y,s['to_play'],seen)
+        except Exception: continue
+        removed=sum(after[b][a]==0 for a,b in stones)
+        if removed:candidates.append(dict(x=x,y=y,captured=captured,priority=removed*100+captured,reply_reason='capture_last_group'))
+        elif len(group(after,point['x'],point['y'])[1])==1:
+            candidates.append(dict(x=x,y=y,captured=0,priority=10,reply_reason='atari_last_group'))
+    return sorted(candidates,key=lambda item:(-item['priority'],item['y'],item['x']))[0] if candidates else None
 
 
 def computer_turn(s):
@@ -317,6 +344,7 @@ def active_state(store):
     if record and not s.get('demo_active') and record['version']>s.get('_match_version',-1):
         s=copy.deepcopy(record['state']);profile['state']=s
         s['feedback']=copy.deepcopy(profile['notes'])
+    normalize_lesson_result(s)
     normalize_lesson_playout(s)
     s['revision']=store['revision']
     return s
@@ -423,11 +451,13 @@ def apply_store(store,action,ai_choice=None,reviewer=None,ownership=None):
             if s.get('lesson_playout'):
                 if ai_choice is None or ai_choice.get('pass'):apply(s,{'type':'pass'})
                 else:move(s,ai_choice['x'],ai_choice['y'])
-                s['lesson_progress']={'status':'ended' if s.get('ended') else 'exploring','ply':len(s['moves']),'message':'双方已停一手，本次续弈结束。' if s.get('ended') else 'KataGo 已应手，请继续下一手。'}
+                tactical=ai_choice.get('reply_reason') in ('capture_last_group','atari_last_group') if ai_choice else False
+                s['lesson_progress']={'status':'ended' if s.get('ended') else 'exploring','ply':len(s['moves']),'message':'双方已停一手，本次续弈结束。' if s.get('ended') else ('对手先处理你刚才的危险棋，请继续观察这一块。' if tactical else 'KataGo 已应手，请继续下一手。')}
                 s['message']=s['lesson_progress']['message']
             else:apply(s,{'type':'pass'} if ai_choice is None or ai_choice.get('pass') else {'type':'play','x':ai_choice['x'],'y':ai_choice['y']})
         else:
-            if kind in ('play','pass') and computer_turn(s):raise ValueError('现在轮到电脑，请等待电脑应手。')
+            completed_lesson=s.get('lesson_playout') and ((s.get('lesson_result') or {}).get('correct') is True or (s.get('lesson_progress') or {}).get('status')=='solved')
+            if kind in ('play','pass') and computer_turn(s) and not (s.get('lesson_playout') and (action.get('manual') is True or completed_lesson)):raise ValueError('现在轮到电脑，请等待电脑应手。')
             if kind=='undo' and (s.get('match') or {}).get('mode')=='human_ai':
                 human_color=s['match']['human_color']
                 if not any(m['color']==human_color for m in s.get('moves',[])):raise ValueError('你还没有落子，暂时没有可悔的决定。')
@@ -462,8 +492,8 @@ def apply_store(store,action,ai_choice=None,reviewer=None,ownership=None):
         profile['notes']=notes
         s['feedback']=copy.deepcopy(notes)
         playout_solved=was_lesson_playout and not s.get('lesson_playout') and (s.get('lesson_progress') or {}).get('status')=='solved'
-        if (kind in ('play','submit_selection') or (kind=='review_move' and did_review)) and (not was_lesson_playout or did_review or playout_solved) and s.get('assessment') and s.get('lesson') and s['lesson'].get('id')!='custom':
-            lesson=s['lesson'];assessment=s['assessment']
+        if (kind in ('play','submit_selection') or (kind=='review_move' and did_review)) and (not was_lesson_playout or did_review or playout_solved or (s.get('lesson_progress') or {}).get('status')=='solved') and s.get('lesson_result') and s.get('lesson') and s['lesson'].get('id')!='custom':
+            lesson=s['lesson'];assessment=s['lesson_result']
             if isinstance(assessment.get('correct'),bool):
                 count=sum(a['lesson_id']==lesson['id'] for a in profile['attempts'])+1
                 event=dict(created_at=now(),profile_id=profile['id'],lesson_id=lesson['id'],title=lesson['title'],skill=lesson['skill'],difficulty=lesson['difficulty'],correct=assessment['correct'],assisted=s.get('assisted',False),attempt_no=count,move=copy.deepcopy(s['moves'][-1]) if kind=='play' else None,summary=assessment.get('summary',''))
@@ -559,13 +589,15 @@ def move(s,x,y,color=None):
         else:
             assessment=curriculum.grade(s['lesson'],before,board,{'x':x,'y':y,'color':color},captured)
             s['assessment']=assessment
+            if isinstance(assessment.get('correct'),bool): s['lesson_result']=copy.deepcopy(assessment)
             s['marks']=copy.deepcopy(assessment.get('marks',[]))
             explanation=assessment.get('explanation','')
             if isinstance(explanation,list): explanation=' '.join(explanation)
             s['message']+=' '+assessment.get('summary','')+' '+explanation
-        if s['lesson']['id']=='custom' or (s.get('assessment') or {}).get('correct') is not True:
-            s['lesson_playout']=True
-            s['lesson_progress']={'status':'exploring','ply':len(s['moves']),'message':'KataGo 会按当前局面应手，你可以继续下。'}
+        s['lesson_playout']=True
+        solved=(s.get('assessment') or {}).get('correct') is True
+        s['lesson_progress']={'status':'solved' if solved else 'exploring','ply':len(s['moves']),'message':'题目完成，可以继续下棋。' if solved else '这手还没完成题目，可以继续下棋或重练。'}
+        s['last_human_assessment']=copy.deepcopy(s.get('assessment'))
 
 
 def sequence_node(s):
@@ -610,6 +642,9 @@ def sequence_play(s,x,y):
         status='solved' if solved else 'playing'
         summary=('已完成作者收录的正确变化。' if lesson.get('objective',{}).get('kind')=='authored_solution' else '这条吃子变化完成，目标已提掉。') if solved else '对手已应手，请继续计算下一手。'
     s['assessment']={'correct':correct,'summary':summary,'explanation':explanation.strip(),'marks':[], 'skill':lesson['skill'],'difficulty':lesson['difficulty']}
+    if isinstance(correct,bool) and not s.get('lesson_result'): s['lesson_result']=copy.deepcopy(s['assessment'])
+    s['lesson_playout']=status=='solved' or s.get('lesson_playout') is True
+    s['last_human_assessment']=copy.deepcopy(s['assessment'])
     s['lesson_progress']={'status':status,'ply':len(s['moves']),'message':summary}
     s['message']=summary+' '+explanation.strip()
 
@@ -628,8 +663,9 @@ def apply(s,a):
             proof=reordered_proof(s)
             if proof:
                 s['assisted']=True
-                s['lesson_playout']=False
+                s['lesson_playout']=True
                 s['assessment'].update(correct=True,summary='这条走法也达到了目标。',explanation=proof['explanation'],proof=proof)
+                if not s.get('lesson_result'): s['lesson_result']=copy.deepcopy(s['assessment'])
                 s['lesson_progress']={'status':'solved','ply':len(s['moves']),'message':s['assessment']['summary']}
                 s['last_human_assessment']=copy.deepcopy(s['assessment'])
             s['message']=s['assessment'].get('summary','')+' '+s['assessment'].get('explanation','')
@@ -665,7 +701,10 @@ def apply(s,a):
         s['lesson_attempted']=True
         answer_marks=[{'x':x,'y':y,'label':'△' if correct else '已选'} for x,y in selected]
         s['assessment']={'correct':correct,'summary':summary,'explanation':explanation,'marks':answer_marks,'skill':lesson['skill'],'difficulty':lesson['difficulty']}
+        s['lesson_result']=copy.deepcopy(s['assessment'])
+        s['last_human_assessment']=copy.deepcopy(s['assessment'])
         s['marks']=copy.deepcopy(lesson.get('marks',[]))+copy.deepcopy(answer_marks)
+        s['lesson_playout']=True
         s['lesson_progress']={'status':'solved' if correct else 'failed','ply':0,'message':summary}
         s['message']=summary+' '+explanation
     elif t=='ai_move':
@@ -985,12 +1024,14 @@ class Handler(SimpleHTTPRequestHandler):
             if action.get('type')=='ai_move':
                 if not computer_turn(candidate):
                     raise ValueError('当前没有轮到电脑。')
-                import engine
-                playout_candidate=copy.deepcopy(candidate)
-                if playout_candidate.get('lesson_playout'):
-                    reg=_local_region(playout_candidate,margin=2)
-                    if reg: playout_candidate['region']=reg
-                choice=engine.choose_move(playout_candidate)
+                choice=lesson_tactical_reply(candidate)
+                if choice is None:
+                    import engine
+                    playout_candidate=copy.deepcopy(candidate)
+                    if playout_candidate.get('lesson_playout'):
+                        reg=_local_region(playout_candidate,margin=2)
+                        if reg: playout_candidate['region']=reg
+                    choice=engine.choose_move(playout_candidate)
             if review_store is not None:
                 import engine
                 apply_store(review_store,action,reviewer=engine.review)

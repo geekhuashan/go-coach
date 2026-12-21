@@ -24,13 +24,13 @@ test('both directions solve a gate in either color and board size, replaying the
   for(const column of [1,3]){
    const {state,event,helped}=answer(initial,column,1);
    assert.equal(state.lesson_progress.status,'solved');
-   assert.equal(state.lesson_playout,false);
+   assert.equal(state.lesson_playout,true);
    assert.equal(event.correct,true);
    assert.equal(event.assisted,false);
    assert.deepEqual(helped,[]);
    assert.equal(publicState(state).lesson.tree,undefined);
    assert.equal(state.moves.length,1);
-   assert.throws(()=>answer(state,0,0),/已结束/);
+   assert.doesNotThrow(()=>answer(state,0,0));
    if(column===1)continue;
    const {replay,text}=lessonCoach(state);
    assert.match(text,/提子/);
@@ -154,7 +154,7 @@ test('old pending moves can be verified without engine calls, and playout comple
  const review=ruleReview(pending,reviewPosition(pending));
  assert.equal(review.source,'rules');
  setReview(pending,review);
- assert.equal(pending.lesson_playout,false);
+ assert.equal(pending.lesson_playout,true);
  assert.equal(pending.assessment.correct,true);
  const capture=gate();
  capture.objective={kind:'capture',targets:[[2,1]]};
@@ -165,8 +165,8 @@ test('old pending moves can be verified without engine calls, and playout comple
  const again=applyAction(attack.state,{type:'ai_move'},{aiMove:{pass:true}}).state;
  const done=answer(again,1,1);
  assert.equal(done.event.correct,true);assert.equal(done.event.assisted,true);
- assert.equal(done.state.lesson_playout,false);
- assert.throws(()=>answer(done.state,0,1));
+ assert.equal(done.state.lesson_playout,true);
+ assert.doesNotThrow(()=>answer(done.state,0,1));
 });
 
 test('only an actual failure plays the wrong-answer sound',()=>{

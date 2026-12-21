@@ -317,6 +317,8 @@ async function act(type,extra={}){
  }catch(error){if(actionRequest!==operation||error.cancelled)return;operation.move=null;render();if(type==='ai_move')aiFailedKey=computerKey();toast(error.message);if(error.transient){connected(false);writeRecovery={epoch:authEpoch,revision:state?.revision,profileId:operation.profileId};await reconcilePendingWrite();schedulePoll()}}finally{if(actionRequest===operation){actionRequest=null;busy=false;busyAction=null;document.body.removeAttribute('aria-busy');render();scheduleComputer()}}
 }
 function textEl(tag,text,className=''){const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node}
+const LESSON_DIFFICULTY_LABELS={1:'入门',2:'基础',3:'进阶',4:'挑战',5:'高级'};
+function lessonDifficultyLabel(lesson){return LESSON_DIFFICULTY_LABELS[lesson?.difficulty]||'练习'}
 function renderLearning(){
  globalThis.GoGrowth?.renderCollection(state);
  const profile=state.profile||{name:'我'}, learning=state.learning||{}, recommendation=learning.recommendation||state.recommendation;
@@ -335,7 +337,9 @@ function renderLearning(){
   return current?.title?.includes('闷吃')?{...attempt,title:current.title}:attempt;
  });
  $('attempts').replaceChildren(...(attempts.length?attempts.map(a=>{const li=textEl('li');const date=new Date(a.created_at);const when=Number.isNaN(date.getTime())?'':date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});li.append(textEl('strong',a.title),textEl('span',`${a.correct?'答对了':'再练一练'} · ${a.assisted?'提示后作答':a.attempt_no>1?'再次尝试':'独立作答'}`,a.correct?'history-success':'history-retry'),textEl('small',`${when} · 难度 ${a.difficulty}`));return li}):[textEl('li','第一道题完成后，记录会出现在这里。','empty-history')]));
- const a=state.match?.mode==='human_ai'||state.lesson_playout?(state.last_human_assessment||state.assessment):state.assessment, isResult=!!a&&!state.demo_active;
+ const lessonResult=state.mode==='lesson'?state.lesson_result:null;
+ const currentFeedback=state.last_human_assessment||state.assessment;
+ const a=lessonResult||(state.match?.mode==='human_ai'||state.lesson_playout?currentFeedback:state.assessment), isResult=!!a&&!state.demo_active;
  const lesson=state.mode==='lesson';
  $('assessment').hidden=!isResult||lesson&&!a?.review;$('inline-assessment').hidden=!isResult;
  $('assessment-summary').textContent=a?.summary||'';const explanation=a?.review?.explanation||a?.explanation,explanationText=Array.isArray(explanation)?explanation.join(' '):explanation||'';$('assessment-explanation').textContent=explanationText;
@@ -348,8 +352,16 @@ function renderLearning(){
  $('assessment').className='assessment '+(a?.correct===true?'success':a?.correct===false?'retry':'neutral');
  $('inline-assessment').className='inline-assessment '+(a?.correct===true?'success':a?.correct===false?'retry':'neutral');
  $('hint').hidden=!state.lesson||state.lesson_attempted||state.demo_active;
- $('coach-eyebrow').textContent=state.lesson?.interaction==='choose_answer'?'判断练习 · 提交后核对':state.lesson?.interaction==='select_stones'?'选择练习 · 提交后核对':state.lesson?.sequence?'多手练习 · 对手自动应手':isResult?'这一手 · 本地自动反馈':'这一题 · 落子后核对答案';
- const progress=state.lesson_progress,selection=['select_stones','choose_answer'].includes(state.lesson?.interaction);$('lesson-progress').hidden=!progress||state.mode!=='lesson'||state.demo_active;$('lesson-progress').textContent=progress?(selection?`${progress.status==='solved'?'✓ 选择正确':progress.status==='failed'?'本次选择需再想想':'正在选择'}${progress.message?' · '+progress.message:''}`:`${progress.status==='solved'?'✓ 变化完成':state.lesson_playout?(progress.status==='ended'?'续弈已结束':'KataGo 续弈中'):progress.status==='failed'?'本次变化结束':progress.status==='unlisted'?(a?.review?.source==='katago'?'已复核 · 尚未通关':'变化待复核'):'继续计算'} · 已走 ${progress.ply||0} 手${progress.total_min?' / 至少 '+progress.total_min+' 手':''}${progress.message?' · '+progress.message:''}`):'';
+ $('coach-eyebrow').textContent=state.lesson?.interaction==='choose_answer'?'判断练习 · 提交后核对':state.lesson?.interaction==='select_stones'?'选择练习 · 提交后核对':state.lesson?.sequence?'多手练习 · 对手自动应手':lessonResult?'题目结果 · 继续观察':isResult?'这一手 · 本地自动反馈':'这一题 · 落子后核对答案';
+ const progress=state.lesson_progress,selection=['select_stones','choose_answer'].includes(state.lesson?.interaction),completed=state.lesson_result?.correct===true;
+ $('lesson-progress').hidden=!progress||state.mode!=='lesson'||state.demo_active;
+ $('lesson-progress').textContent=progress?(
+  state.lesson_playout
+   ? `${completed?'✓ 题目完成':'继续练习'} · ${state.computer_turn?(computerAvailable()?'等待电脑应手':'可手动继续'):(progress.status==='ended'?'续弈已结束':'可以继续下棋')}${progress.ply?' · 已走 '+progress.ply+' 手':''}`
+   : selection
+    ? `${progress.status==='solved'?'✓ 选择正确':progress.status==='failed'?'本次选择需再想想':'正在选择'}${progress.message?' · '+progress.message:''}`
+    : `${progress.status==='solved'?'✓ 变化完成':progress.status==='failed'?'本次变化结束':progress.status==='unlisted'?(a?.review?.source==='katago'?'已复核 · 尚未通关':'变化待复核'):'继续计算'} · 已走 ${progress.ply||0} 手${progress.total_min?' / 至少 '+progress.total_min+' 手':''}${progress.message?' · '+progress.message:''}`
+ ) : '';
  renderMoveReview(a);
  renderExplanation(a);
  renderPractice();
@@ -823,13 +835,19 @@ function renderBoard(preview=null){
     return;
    }
    if(typeof sandbox!=='undefined'&&sandbox){if(color)inspectLocal(x,y);else if(sandbox.busy)toast('电脑正在算杀招，请稍候…');else sandboxPlay(x,y);return;}
-   if(view.lesson?.interaction==='choose_answer')return;
-   if(view.lesson?.interaction==='select_stones'){
-    if(busy)return;if(view.lesson_attempted||view.demo_active){toast('本题已作答，请重练或换题。');return;}if(color!==view.lesson.selection_color){toast('这道题只需选择白子。');return;}
+   if(view.lesson?.interaction==='choose_answer'&&!view.lesson_attempted)return;
+   if(view.lesson?.interaction==='select_stones'&&!view.lesson_attempted){
+    if(busy)return;if(view.demo_active){toast('本题已作答，请重练或换题。');return;}if(color!==view.lesson.selection_color){toast('这道题只需选择白子。');return;}
     const index=selectedPoints.findIndex(p=>p[0]===x&&p[1]===y);if(index>=0)selectedPoints.splice(index,1);else selectedPoints.push([x,y]);inspection=null;pendingMove=null;render();return;
    }
    if(color){inspectLocal(x,y);return;}if(busy)return;
    if(view.computer_turn){
+    if(view.lesson_playout&&!computerAvailable()){
+     clearInspection();
+     if($('confirm-enabled').checked){pendingMove={x,y,revision:view.revision,profile:view.profile?.id,manual:true};render();$('pending-move').scrollIntoView({block:'nearest'});return;}
+     act('play',{x,y,manual:true});
+     return;
+    }
     toast(view.lesson_playout?$('board-teacher-tip').textContent:'现在轮到电脑，请等它落子。');
     return;
    }
@@ -841,7 +859,7 @@ function renderBoard(preview=null){
   g.addEventListener('click',onClick);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onClick()}});root.append(g);
  }
 }
-function render(){if(!state)return;renderPending();renderSelection();renderAnswer();const choosing=state.lesson?.interaction==='choose_answer',selecting=state.lesson?.interaction==='select_stones'&&!state.lesson_attempted;$('board-zoom').textContent=boardZoom?'缩回棋盘':'放大棋盘';$('board-zoom').setAttribute('aria-pressed',String(boardZoom));$('board-prompt').textContent=state.lesson?.prompt||'';$('board-prompt').hidden=!state.lesson;renderBoard();$('board-title').textContent=state.demo_active?(choosing?'查看参考答案':'看一看这段变化'):state.lesson?.title||'自在落子，慢慢看清';$('board-eyebrow').textContent=`${state.size||9} 路 · ${state.mode==='lesson'?`练习 · 难度 ${state.lesson?.difficulty||1}`:'自由对弈'}`;$('turn-pill').className='turn-pill'+(selecting||choosing?' selecting':state.to_play===2?' white':'');$('turn-pill').querySelector('span').textContent=state.ended?'本局已结束':choosing?(state.demo_active?'参考答案':state.lesson_attempted?'判断已提交':'请选择答案'):selecting?'请选择白子':`轮到${state.to_play===1?'黑':'白'}棋`;$('move-count').textContent=choosing?'观察棋形，选择答案':selecting?`已选 ${selectedPoints.length} 颗`:`第 ${state.move_number||0} 手`;$('captures').textContent=`黑提 ${state.captures?.black||0} 子 · 白提 ${state.captures?.white||0} 子`;$('prompt-title').textContent=state.lesson?.title||'每一手，都可以停下来想';$('prompt').textContent=state.lesson?.prompt||'黑白交替落子，试着观察棋子的气。需要对手时，点击“请陪练下一手”；想讨论时，把你的想法写下来。';$('message').textContent=state.message||'';$('message').hidden=!state.message||state.message===state.lesson?.prompt;$('hint').hidden=!state.lesson;$('ai-move').hidden=state.mode!=='free'||state.demo_active;$('ai-move').disabled=!state.engine?.available||state.ended;$('pass').disabled=state.ended||state.demo_active||state.mode==='lesson';$('undo').disabled=!state.history?.length||state.demo_active;$('restart').textContent=state.mode==='lesson'?'重练':'新开一局';document.querySelector('.confirm-setting').hidden=selecting||choosing;renderInspectionText();$('engine-note').textContent=state.engine?.available?`KataGo · ${state.engine.status||'已配置'}。${state.engine.note||'点击按钮才会下下一手。'}${state.engine.error?' 引擎提示：'+state.engine.error:''}`:'陪练引擎尚未配置 · 仍可做题、数气、黑白交替下棋。';document.querySelectorAll('.lesson-option').forEach(b=>b.classList.toggle('selected',b.dataset.id===state.lesson?.id));$('saved').textContent=cloudMode?'已保存到家庭账号':'已保存到本机';renderLearning();renderMatch();renderLLM();renderRating();renderBoardChrome();renderActionStatus();}
+function render(){if(!state)return;renderPending();renderSelection();renderAnswer();const choosing=state.lesson?.interaction==='choose_answer',selecting=state.lesson?.interaction==='select_stones'&&!state.lesson_attempted;$('board-zoom').textContent=boardZoom?'缩回棋盘':'放大棋盘';$('board-zoom').setAttribute('aria-pressed',String(boardZoom));$('board-prompt').textContent=state.lesson?.prompt||'';$('board-prompt').hidden=!state.lesson;renderBoard();$('board-title').textContent=state.demo_active?(choosing?'查看参考答案':'看一看这段变化'):state.lesson?.title||'自在落子，慢慢看清';$('board-eyebrow').textContent=`${state.size||9} 路 · ${state.mode==='lesson'?`练习 · ${lessonDifficultyLabel(state.lesson)}`:'自由对弈'}`;$('turn-pill').className='turn-pill'+(selecting||choosing?' selecting':state.to_play===2?' white':'');$('turn-pill').querySelector('span').textContent=state.ended?'本局已结束':choosing?(state.demo_active?'参考答案':state.lesson_attempted?'判断已提交':'请选择答案'):selecting?'请选择白子':`轮到${state.to_play===1?'黑':'白'}棋`;$('move-count').textContent=choosing?'观察棋形，选择答案':selecting?`已选 ${selectedPoints.length} 颗`:`第 ${state.move_number||0} 手`;$('captures').textContent=`黑提 ${state.captures?.black||0} 子 · 白提 ${state.captures?.white||0} 子`;$('prompt-title').textContent=state.lesson?.title||'每一手，都可以停下来想';$('prompt').textContent=state.lesson?.prompt||'黑白交替落子，试着观察棋子的气。需要对手时，点击“请陪练下一手”；想讨论时，把你的想法写下来。';$('message').textContent=state.message||'';$('message').hidden=!state.message||state.message===state.lesson?.prompt;$('hint').hidden=!state.lesson;$('ai-move').hidden=state.mode!=='free'||state.demo_active;$('ai-move').disabled=!state.engine?.available||state.ended;$('pass').disabled=state.ended||state.demo_active||state.mode==='lesson'&&!state.lesson_playout;$('undo').disabled=!state.history?.length||state.demo_active;$('restart').textContent=state.mode==='lesson'?'重练':'新开一局';document.querySelector('.confirm-setting').hidden=selecting||choosing;renderInspectionText();$('engine-note').textContent=state.engine?.available?`KataGo · ${state.engine.status||'已配置'}。${state.engine.note||'点击按钮才会下下一手。'}${state.engine.error?' 引擎提示：'+state.engine.error:''}`:'陪练引擎尚未配置 · 仍可做题、数气、黑白交替下棋。';document.querySelectorAll('.lesson-option').forEach(b=>b.classList.toggle('selected',b.dataset.id===state.lesson?.id));$('saved').textContent=cloudMode?'已保存到家庭账号':'已保存到本机';renderLearning();renderMatch();renderLLM();renderRating();renderBoardChrome();renderActionStatus();}
 const INSPECTION_HELP_STORAGE='go-coach-pending-inspection-help';
 function readPendingInspectionHelp(){
  try{const values=JSON.parse(sessionStorage.getItem('go-coach-pending-inspection-help')||'[]');return new Set(Array.isArray(values)?values.filter(v=>typeof v==='string'):[]);}catch{return new Set();}
@@ -939,6 +957,7 @@ $('lesson-import-form').onsubmit=async e=>{
 function computerKey(){return state?.computer_turn?`${state.profile?.id||'profile'}:${state.match?.id||state.match_id||state.lesson?.id||state.mode}:${state.revision}:${state.move_number}:${state.to_play}`:null}
 function computerAvailable(){
  if(typeof accountSession!=='undefined'&&accountSession&&!accountSession.private_library)return false;
+ if(state?.ai_error||state?.engine?.status==='暂不可用')return false;
  return state?.match?.local_first?!!globalThis.LocalKataGo?.supported():!!state?.engine?.available;
 }
 function scheduleComputer(){
@@ -1151,8 +1170,17 @@ function renderMatch(){
   $('ai-move').hidden=!playout||!state.computer_turn||state.demo_active||state.ended||!computerAvailable();
   $('ai-move').textContent=busy?'思考中…':aiFailedKey===computerKey()?'重试应手':'KataGo 准备落子…';
   $('ai-move').disabled=busy;
-  $('pass').disabled=!playout||state.ended||state.demo_active||state.computer_turn;
-  if(playout)$('coach-eyebrow').textContent='练习续弈';
+  $('pass').disabled=!playout||state.ended||state.demo_active||(state.computer_turn&&computerAvailable());
+  if(playout){
+   const completed=state.lesson_result?.correct===true;
+   if(state.computer_turn)$('turn-pill').querySelector('span').textContent=computerAvailable()?'等待电脑应手':'轮到另一方，可手动落子';
+   $('coach-eyebrow').textContent=completed?'题目完成 · 继续下棋':'练习续弈';
+   $('prompt-title').textContent=completed?'题目完成':'继续观察这一局';
+   $('prompt').textContent=state.computer_turn
+    ?(computerAvailable()?'电脑正在准备应手。等它落子后，你继续下一手。':'电脑陪练暂时不可用，可以直接点棋盘手动走另一方。')
+    :'可以继续落子、停一手或悔棋。想练下一题时，再点“接着练”。';
+   if(state.computer_turn&&!inspection)$('inspection').textContent=computerAvailable()?'现在轮到电脑，等应手完成后再下。':'没有可用的电脑陪练，可以点击棋盘手动走这一方。';
+  }
  }
  const backend=state.engine_backend||state.match?.engine_backend;
   $('engine-source').hidden=state.match?.mode!=='human_ai'||!['device','cloudflare','vps'].includes(backend);$('engine-source').textContent=backend==='device'?'最近一次 AI 落子：本机真人陪练':backend==='cloudflare'?'最近一次 AI 落子：Cloudflare 计算服务':backend==='vps'?'最近一次 AI 落子：VPS 后备通道':'';
@@ -2364,7 +2392,8 @@ function renderBoardTeacher(chapter,clip){
  const shape=chapterVideoConcepts[chapter]?.[0]||chapter||lesson?.skill,gate=['gate','smother','make_smother'].includes(shape);
  const match=lessonCourse(lesson);
  const prompt=match?.prompt||shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||shapePrompts[lesson?.skill];
- const result=state?.assessment?.correct;
+ const completed=state?.lesson_result?.correct===true;
+ const result=completed?true:state?.assessment?.correct;
  let tip=coach?.text||(state?.lesson_attempted?state.assessment?.why||state.assessment?.explanation:prompt);
  if(gate&&!state.demo_active&&/^[黑白]先，找出这道题的手筋。$/.test(lesson.prompt))$('board-prompt').hidden=true;
  const title=match?chapter:videoTopicNames[shape]||chapter;
@@ -2381,22 +2410,23 @@ function renderBoardTeacher(chapter,clip){
  $('teacher-back').disabled=busy&&busyAction!=='ai_move';
  $('teacher-reply').disabled=busy;
  if(computer){
-  if(!computerAvailable())tip='这手没有配套应手。可以退回换一手，或跟着答案再下。';
+  if(completed)tip=computerAvailable()?'题目完成。等待对手应手后，可以继续下棋。':'题目完成。电脑应手暂不可用，可以直接手动下另一方。';
+  else if(!computerAvailable())tip='这手没有配套应手。可以退回换一手，或跟着答案再下。';
   else if(failed)tip=`${opponent}棋应手失败。可以重试，也可以退回换一手。`;
   else if(state.lesson_progress?.status==='exploring')tip=`${opponent}棋正在应手。`;
   else tip=`这手走出了参考变化。${opponent}棋正在应手，接下来是试下。`;
  }else if(playingOut){
   const last=state.moves?.at(-1);
-  verdict=(result===null?'试下中 · 暂不计对错':`试下中 · 轮到你下${side}棋`);
+  verdict=completed?'✓ 答对了 · 继续下棋':result===null?'试下中 · 暂不计对错':`试下中 · 轮到你下${side}棋`;
   const reply=last?.pass?'停了一手':last?`下在 ${cols[last.x]}${state.size-last.y}`:'已应手';
   const response=coach?.replay?.steps?.at(-1);
   const detail=response?.move?.color===last?.color&&response?.move?.x===last?.x&&response?.move?.y===last?.y?
    response?.text:null;
   tip=`${opponent}棋${reply}。`+(detail||'可以接着试下，或退回上一手，跟着参考走法练。');
  }
- if(playingOut&&state.lesson_progress?.status==='exploring'&&computer)verdict='试下中';
+ if(playingOut&&state.lesson_progress?.status==='exploring'&&computer&&!completed)verdict='试下中';
 
- if(playingOut&&!computerAvailable()&&computer)verdict='可以换一手';
+ if(playingOut&&!computerAvailable()&&computer&&!completed)verdict='可以换一手';
  const canFollow=canGuide&&!lesson.interaction;
  const options=$('teacher-more');
  if(options.dataset.lesson!==lesson.id){
@@ -2797,7 +2827,7 @@ function renderBoardChrome(){
 // answer with its own "为什么对" card does not need a second success line above it.
 function tidyLessonFeedback(){
  const answered=state.mode==='lesson'&&state.lesson_attempted&&!state.lesson_playout&&!state.demo_active;
- $('turn-pill').hidden=(answered||state.lesson_playout&&state.computer_turn)&&!(typeof sandbox!=='undefined'&&sandbox);
+ $('turn-pill').hidden=(answered||state.lesson_playout&&state.computer_turn&&computerAvailable())&&!(typeof sandbox!=='undefined'&&sandbox);
  const retry=answered&&state.assessment?.correct===false;
  $('restart').className=retry?'primary':'secondary';$('restart').style.order=retry?'-2':'';
  if(retry)$('restart').textContent='再试一次';

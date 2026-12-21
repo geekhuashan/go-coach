@@ -142,7 +142,7 @@ function touch(horizontal,vertical){
   draw(block.liberties.map(([column,row])=>({x:column,y:row,label:'气'})));
   note(`这块棋有 ${block.stones.length} 颗子，共 ${block.liberties.length} 口气。相连的棋子共享气。`);
  }else if(lesson.choices)note('这题先数气，再点棋盘下方或右侧的选项。');
- else if(!state.lesson_attempted)submit({type:'play',x:horizontal,y:vertical});
+ else if(!state.lesson_attempted||state.lesson_playout)submit({type:'play',x:horizontal,y:vertical,manual:!!(state.lesson_playout&&state.to_play!==state.initial_player)});
  else note(turnText(state));
 }
 

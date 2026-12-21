@@ -56,7 +56,8 @@ class LessonPlayoutTest(unittest.TestCase):
         server.apply_store(store,{'type':'ai_move'},ai_choice=legal_point(state))
         state=server.active_state(store);server.apply_store(store,{'type':'play',**legal_point(state)})
         self.assertEqual(len(store['profiles']['parent']['attempts']),1);self.assertTrue(server.computer_turn(server.active_state(store)))
-        correct=store_for('escape-1-1');server.apply_store(correct,{'type':'play','x':2,'y':4});state=server.active_state(correct);self.assertFalse(state['lesson_playout']);self.assertTrue(state['lesson_attempted']);self.assertTrue(correct['profiles']['parent']['attempts'][0]['correct'])
+        correct=store_for('escape-1-1');server.apply_store(correct,{'type':'play','x':2,'y':4});state=server.active_state(correct);self.assertTrue(state['lesson_playout']);self.assertTrue(state['lesson_attempted']);self.assertTrue(state['lesson_result']['correct']);self.assertTrue(correct['profiles']['parent']['attempts'][0]['correct'])
+        server.apply_store(correct,{'type':'play',**legal_point(state),'manual':True});state=server.active_state(correct);self.assertEqual(len(state['moves']),2);self.assertTrue(state['lesson_result']['correct'])
 
     def test_custom_lesson_enters_unrated_playout(self):
         store=store_for('escape-1-1');server.apply_store(store,{'type':'setup','size':9,'stones':[],'to_play':2,'title':'自定义续弈'})
