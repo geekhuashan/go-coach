@@ -77,6 +77,7 @@ python3 scripts/build_lesson_insights.py --katago <katago> --config <analysis.cf
 
 ### 这部分的限制
 
+- 417 道 Go Game Guru 题中，352 道有“改下别处”或“不下”的对比。其余 65 道两个网络没有给出一致的死活变化，只有逐手说明和作者点评。
 - 对手的应手是 KataGo 推算的一种走法，不是全部变化。页面上会写明。
 - b28 每个局面只看几步，用来核对小网络的判断，不能当作死活证明。
 - 独立本地版（`server.py`）没有接入这部分讲解。
