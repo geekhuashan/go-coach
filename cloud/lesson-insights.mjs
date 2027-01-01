@@ -106,7 +106,8 @@ function outcome(lesson,board,fates){
  }
  return {saved,killed};
 }
-const stones=(points,color,size)=>points.length>5?`${place(points,size)}的${NAME[color]}棋`:`${place(points,size)}的${points.length}颗${NAME[color]}子`;
+const where=(points,size)=>place(points,size)+'的';
+const stones=(points,color,size,beside=[])=>(beside.length&&where(beside,size)===where(points,size)?'':where(points,size))+(points.length>5?`${NAME[color]}棋`:`${points.length}颗${NAME[color]}子`);
 // A handful of stones that change hands along the way is not what the problem is about.
 function focus({saved,killed}){
  if(killed.length>=6&&saved.length*2<killed.length)return {saved:[],killed};
@@ -117,7 +118,7 @@ function focus({saved,killed}){
 function failure(lesson,board,fates){
  const me=lesson.to_play||1,{saved,killed}=focus(outcome(lesson,board,fates)),size=board.length,parts=[];
  if(killed.length)parts.push(`${stones(killed,3-me,size)}就${killed.length>5?'杀':'吃'}不掉了`);
- if(saved.length)parts.push(`${stones(saved,me,size)}就保不住了`);
+ if(saved.length)parts.push(`${stones(saved,me,size,killed)}${killed.length?'也':'就'}保不住了`);
  return parts.join('，');
 }
 
@@ -135,7 +136,7 @@ export function lessonTheme(lesson){
  const {saved,killed}=focus(outcome(lesson,board,[...merged.values()])),goals=[];
  const enclosed=killed.length>=6;
  if(killed.length)goals.push(`${enclosed?'杀掉':'吃掉'}${stones(killed,3-me,size)}`);
- if(saved.length)goals.push(`${killed.length?'救出':'救活'}${stones(saved,me,size)}`);
+ if(saved.length)goals.push(`${killed.length?'救出':'救活'}${stones(saved,me,size,killed)}`);
  const ko=/打劫|紧劫|万年劫|的劫/.test(note)&&!/不用打劫|躲开打劫|避开打劫/.test(note),seki=/双活/.test(note)&&!/暂时双活/.test(note);
  const name=ko?'打劫':seki?'双活':killed.length&&saved.length?'对杀':enclosed?'杀棋':killed.length?'吃子':saved.length?'做活':'综合攻防';
  const theme={name,goal:goals.join('，'),ko,seki};
@@ -178,7 +179,13 @@ function contrast(lesson,board,item,{title,lead,start}){
   description:item.lesser?'原题作者画出的另一种走法。':`${item.author?'原题作者也画过这种走法。':''}后面的应手由 KataGo 推算，是其中一种走法。`,frames};
 }
 
+const insights=new WeakMap();
 export function lessonInsight(lesson){
+ if(!lesson||typeof lesson!=='object')return null;
+ if(!insights.has(lesson))insights.set(lesson,buildInsight(lesson));
+ return insights.get(lesson);
+}
+function buildInsight(lesson){
  const record=evidence.lessons[lesson?.id];
  if(!record||!lesson.tree)return null;
  const line=(referenceLine(lesson)||[]).map(({x,y})=>[x,y]);
