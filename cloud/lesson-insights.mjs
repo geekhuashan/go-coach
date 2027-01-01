@@ -10,6 +10,7 @@ import authorNotes from '../data/gogameguru/author-notes-zh.json' with {type:'js
 
 const NAME={1:'黑',2:'白'};
 const SETTLED=0.55;
+const EMPTY='下在空处，先占住位置';
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const pid=p=>p.join(',');
 
@@ -23,6 +24,17 @@ function place(points,size){
  const mean=i=>points.reduce((sum,p)=>sum+p[i],0)/points.length,low=size/3,high=size-1-size/3;
  const x=mean(0)<low?'左':mean(0)>high?'右':'',y=mean(1)<low?'上':mean(1)>high?'下':'';
  return x&&y?x+y+'角':x||y?(x||y)+'边':'中间';
+}
+
+// Names the shape when the stone touches nothing: diagonal, one-point jump, knight's move.
+function shape(board,[x,y],color){
+ const has=pairs=>pairs.some(([dx,dy])=>board[y+dy]?.[x+dx]===color);
+ const turn=(a,b)=>[[a,b],[a,-b],[-a,b],[-a,-b],[b,a],[b,-a],[-b,a],[-b,-a]];
+ const clear=[[2,0],[-2,0],[0,2],[0,-2]].filter(([dx,dy])=>board[y+dy/2]?.[x+dx/2]===0);
+ if(has(turn(1,1)))return `和旁边的${NAME[color]}棋斜着相连，这叫尖`;
+ if(has(clear))return `和${NAME[color]}棋隔一格，这叫跳`;
+ if(has(turn(2,1)))return `从${NAME[color]}棋旁边斜着伸出去，这叫飞`;
+ return EMPTY;
 }
 
 // What the stone itself does, as facts read off the two boards.
@@ -50,13 +62,13 @@ export function moveFacts(before,after,[x,y],color,captured){
   else if(!facts.length)facts.push(`守住${me}棋自己的眼位`);
  }
  if(!facts.length){
-  const tight=foes.filter(g=>g.liberties.length===2)[0];
+  const tight=foes.filter(g=>g.liberties.length===2&&g.stones.length>1)[0];
   if(tight)facts.push(`把${tight.stones.length}颗${foe}子收紧到两口气`);
   else if(friends.length===1&&own.liberties.length>friends[0].liberties.length)facts.push(`往外长，气从${friends[0].liberties.length}口变成${own.liberties.length}口`);
   else if(foes.length&&friends.length)facts.push(`挡住${foe}棋`);
   else if(foes.length)facts.push(`紧住${foe}棋一口气`);
   else if(friends.length)facts.push(`向外扩一步`);
-  else facts.push('先占住这个点');
+  else facts.push(shape(before,[x,y],color));
  }
  for(const g of atari)for(const [a,b] of g.liberties)marks.push({x:a,y:b,label:'气'});
  return {text:facts.slice(0,3).join('，'),marks,facts};
@@ -158,7 +170,7 @@ function contrast(lesson,board,item,{title,lead,start}){
  played.forEach((frame,index)=>{
   const fact=moveFacts(frame.before,frame.board,frame.move,frame.color,frame.captured),at=coord(...frame.move,size);
   const point=index===0&&same(frame.move,answer)?'，正好抢走了最要紧的点':'';
-  frames.push({move:{x:frame.move[0],y:frame.move[1],color:frame.color},text:`${NAME[frame.color]}棋${index?'':'就'}下在 ${at}${point}：${fact.text}。`,marks:fact.marks});
+  frames.push({move:{x:frame.move[0],y:frame.move[1],color:frame.color},text:`${NAME[frame.color]}棋${index?'':'就'}下在 ${at}${point}${fact.text===EMPTY?'':`：${fact.text}`}。`,marks:fact.marks});
  });
  const result=item.lesser?`这样走只能变成${item.lesser==='ko'?'打劫':'双活'}，原题还有更好的结果。`:`这样一来，${failure(lesson,board,item.fates)}。`;
  frames.at(-1).text+=result;
@@ -175,6 +187,12 @@ export function lessonInsight(lesson){
  const board=boardFor(lesson),me=lesson.to_play||1,size=board.length,theme=lessonTheme(lesson);
  const played=replay(board,line,me);if(played.length!==line.length)return null;
  const mine=NAME[me],foe=NAME[3-me],at=p=>coord(...p,size),first=line[0],demos=[];
+ // The point the opponent also takes after a wrong try is the one to remember.
+ const vital=(record.wrong||[]).find(item=>!item.lesser&&same(item.reply[0],first)),shared=vital||record.skip&&same(record.skip.reply[0],first);
+ // A try whose only cost is a stray stone says little about the problem itself.
+ const cost=item=>{const {saved,killed}=outcome(lesson,board,item.fates);return saved.length+killed.length;};
+ const stake=Math.max(0,...[record.skip,...(record.wrong||[])].filter(item=>item?.fates).map(cost));
+ const nearby=point=>local(lesson,board,[point],record.skip?.fates||[]).length>0;
  const skip=record.skip&&failure(lesson,board,record.skip.fates)&&local(lesson,board,record.skip.reply,record.skip.fates);
  const original=lesson.source?.kind==='original'&&!/^ggg-/.test(lesson.id);
  let node=lesson.tree;
@@ -183,14 +201,14 @@ export function lessonInsight(lesson){
   const siblings=(node.children||[]).map(c=>c.move).filter(p=>!same(p,frame.move));
   node=node.children.find(c=>same(c.move,frame.move));
   const authored=original&&node.explanation?node.explanation.replace(/。?$/,'。'):'';
-  let text=`${NAME[frame.color]}棋下在 ${here}，${fact.text}。`;
+  let text=fact.text===EMPTY&&index===0&&shared?`${NAME[frame.color]}棋下在 ${here}，抢先占住双方都要的点。`:`${NAME[frame.color]}棋下在 ${here}，${fact.text}。`;
   if(authored)text=`${NAME[frame.color]}棋下在 ${here}。${authored}`;
   if(index===0&&skip?.length){
    text+=same(skip[0],first)?`这里双方都想要。${mine}棋不下，${foe}棋就会抢在 ${here}，${failure(lesson,board,record.skip.fates)}。`:
-    `这手不能等。${mine}棋不下，${foe}棋就下 ${at(skip[0])}，${failure(lesson,board,record.skip.fates)}。`;
+    `这手不能等。${mine}棋不下，${foe}棋就下 ${at(skip[0])}，${failure(lesson,board,record.skip.fates)}。${vital?`${mine}棋要是改下 ${at(vital.move)}，${foe}棋也会来抢 ${here}。`:''}`;
   }else if(frame.color===me&&index&&record.steps?.[index]){
    const danger=record.steps[index][0];
-   text+=same(danger,frame.move)?`这里也是${foe}棋想抢的点，不能让给它。`:`这手不能省，不然${foe}棋会下在 ${at(danger)}。`;
+   text+=same(danger,frame.move)?`这里也是${foe}棋想抢的点，不能让给它。`:nearby(danger)?`这手不能省，不然${foe}棋会下在 ${at(danger)}。`:'这手也不能省。';
   }else if(frame.color!==me&&siblings.length)text+=`${foe}棋也可以改下 ${siblings.slice(0,2).map(at).join(' 或 ')}，${mine}棋要跟着换应法。`;
   if(last){
    const note=noteFor(lesson.id,line);
@@ -202,6 +220,7 @@ export function lessonInsight(lesson){
  });
  const seen=[key(board)];
  for(const item of record.wrong||[]){
+  if(!item.lesser&&cost(item)*3<stake)continue;
   const [trial]=replay(board,[item.move],me);if(!trial)continue;
   const fact=moveFacts(board,trial.board,item.move,me,trial.captured),here=at(item.move);
   const demo=contrast(lesson,board,item,{title:`改下 ${here} 呢？`,lead:`${mine}棋下在 ${here}，${foe}棋应在 ${at(item.reply[0])}。`,
@@ -215,12 +234,12 @@ export function lessonInsight(lesson){
  }
  const end=played.at(-1),turn=3-end.color,follow=local(lesson,board,record.follow||[],record.skip?.fates||record.wrong?.[0]?.fates||[]);
  const after=follow.length>1&&turn!==me&&!theme.ko?replay(end.board,follow,turn,[key(board),...played.map(f=>key(f.board))]):[];
- if(after.length>1&&!original){
+ if(after.length>1&&!original&&theme.goal){
   const frames=after.map((frame,index)=>{
    const fact=moveFacts(frame.before,frame.board,frame.move,frame.color,frame.captured);
    return {move:{x:frame.move[0],y:frame.move[1],color:frame.color},text:`${index?'':`假如${foe}棋还想试一试，`}${NAME[frame.color]}棋下在 ${at(frame.move)}：${fact.text}。`,marks:fact.marks};
   });
-  if(theme.goal)frames.at(-1).text+=`${mine}棋跟着应就行，还是能${theme.goal}。`;
+  frames.at(-1).text+=`${mine}棋跟着应就行，还是能${theme.goal}。`;
   demos.push({title:`${foe}棋再挣扎呢？`,from:'after',insight:true,description:'从正解最后一手接着看，后面的应手由 KataGo 推算。',outcome:'',frames});
  }
  return {version:1,family:'insight',insight:true,theme:theme.name,why:steps.length>1?steps[0].text+steps.at(-1).text:steps[0].text,steps,demos,summary:[]};
