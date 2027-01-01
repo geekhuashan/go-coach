@@ -344,12 +344,8 @@ body[data-board-mode="lesson"] .board-actions:has(#undo:not([hidden])):has(#pass
 .finished-match #inline-assessment{white-space:normal}.finished-match .inline-assessment-detail{display:block;margin-top:6px;font-size:12px;line-height:1.6}
 
 .next-action-card{padding:12px 13px;border:1px solid #a7cbb2;border-radius:14px;background:#eef7ee;color:#244a38;box-shadow:0 2px 0 #d7e8d8}
-.next-action-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-.next-action-heading .eyebrow{color:#4e765b;font-size:11px;letter-spacing:.08em}
-.next-action-badge{padding:3px 7px;border-radius:999px;background:#dceee0;color:#397052;font-size:11px;font-weight:650;white-space:nowrap}
 .next-action-card strong{display:block;font-size:17px;line-height:1.4}
 .next-action-card p{margin:4px 0 10px;color:#4c6758;font-size:13px;line-height:1.6}
-.next-action-card button{width:100%;min-height:46px;font-size:14px}
 .inline-teacher-replay{padding:13px 14px;border:2px solid #9fbd8e;border-radius:16px;background:#f3f8e9;color:#294f39;box-shadow:0 3px 0 #d9e8cf}
 .inline-teacher-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;color:#4d7356;font-size:12px}
 .inline-teacher-heading .eyebrow{letter-spacing:.08em}
@@ -1065,3 +1061,13 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
 .learning-road small{font-size:13px;color:#506250;line-height:1.4}
 .learning-road .road-count{flex:none;font-size:13px;color:#506250}
 .chapter-essence{margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:#eaf2e4;color:#28523d;font-size:15px;line-height:1.6}
+
+/* Menu: learning first, account last. Each entry says what is behind it. */
+#menu-drawer small{display:block;margin-top:2px;font-size:12px;font-weight:400;line-height:1.45;color:#5d7065}
+#menu-drawer .page-nav button>span{min-width:0}
+#practice-room button{text-align:left}
+#practice-room button:hover small{color:inherit}
+#practice-room{margin-bottom:18px}
+#menu-drawer #account-menu{border-top:1px solid var(--line);padding-top:16px}
+#teacher-retry.lead{order:-1}
+@media(min-width:741px){body[data-answer-pending] .board-controls{display:flex;flex-direction:column}body[data-answer-pending] #pending-answer{order:-2;flex:none}body[data-answer-pending] .board-controls>*{flex:none}}
