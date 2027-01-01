@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261221-board-ui-2",
-  "sha256": "c71956573fa7a9c688397618cdabb60c341808f537d182f82dcb30170776c6d3"
+  "v": "20270101-why-1",
+  "sha256": "d36b2bd8d6c1e1e10f33bbf4c7fd2637d4dba7b744d3992134b2dbeebb994416"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -52,15 +52,15 @@
   "sha256": "044e0e97b5d75d6b02c9068d975f5581707b7eee42e6c44d20d7f64cceff52fe"
  },
  "/style.css": {
-  "v": "20261221-board-ui-2",
-  "sha256": "0739a6e95615c13f3417fce8e88781e662c91cccbc686061c69ee89a24b1bc94"
+  "v": "20270101-road-1",
+  "sha256": "89ee1ceddb7e9a72deb1086c2e7c1000875f9d2dc2fcbe5ec9330017103e4ba2"
  },
  "/teacher-voice.js": {
   "v": "20261216-voice-1",
   "sha256": "05fe46579a0907baaeaedc527e865490cb635eb9aaf3b11f4014ceaf89326123"
  },
  "/visual-teacher.js": {
-  "v": "20261221-playout-1",
-  "sha256": "12cbcc0e722db24b8bd4143ff953c23a119421b5d234c3bf1f67ba3a8927851b"
+  "v": "20270101-why-1",
+  "sha256": "48742ebd428127169d5b2808e30e8ea09d00b81a62e9e3a6b7ace59e2a35bab9"
  }
 }

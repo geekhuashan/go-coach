@@ -562,10 +562,11 @@ function pickerPage(page){
  if(page==='books')panel.dataset.from=panel.dataset.page;
  panel.dataset.page=page;
  $('picker-back').hidden=page==='questions';
- $('picker-title').textContent={books:'选一本书',chapters:'选章节',questions:'选题号'}[page];
+ $('picker-title').textContent={books:'学习路线',chapters:'选章节',questions:'选题号'}[page];
  $('picker-book').hidden=page==='books'||chapterDirectory().books.length<2;
  $('picker-chapter').hidden=page!=='questions';
  $('chapter-book-tabs').hidden=page!=='books';
+ if($('learning-road')){$('learning-road').hidden=page!=='books';$('picker-books-label').hidden=page!=='books';}
  $('chapter-list').hidden=page!=='chapters';
  $('picker-intro').hidden=page!=='chapters'||!$('picker-intro').dataset.gap;
  $('picker-questions').hidden=page!=='questions';
@@ -582,6 +583,42 @@ function browseChapter(key,reveal=true){
  chapterPanelSignature=null;renderChapterNavigation();
 }
 function browseBook(id){const book=chapterDirectory().books.find(b=>b.id===id);if(book)browseChapter(defaultChapterKey(book,completedLessons()),false);}
+// 学习路线：从数气一直走到高难度死活。每一站由题库现有章节组成，不另存进度。
+const ROAD_LEVELS={基础:['死活入门','学做活、杀棋和对杀，一次算三到五手'],进阶:['死活进阶','变化更长，开始遇到打劫和双活'],挑战:['深度计算','先找对手最强的应手，再往下算']};
+const THEME_NOTES={
+ 吃子:'吃子先数气，再看出路。能跑的方向只剩一个时，就堵那一边。',
+ 做活:'两只分开的眼才能活。先把地方变大，再占住能分成两只眼的点。',
+ 杀棋:'先从外面缩小眼位，再点进要点。对方最想下的地方，常常就是你该下的地方。',
+ 对杀:'两块棋互相包围时，比谁的气多。先紧外面的气，共用的气最后再紧。有眼的一方常常占便宜。',
+ 双活:'两边都没有两只眼，可谁先动手谁吃亏，这样双方都算活。',
+ 打劫:'两边轮流提同一颗子，提完不能马上提回去，要先在别处走一手。净活净杀都不行时，再考虑打劫。',
+ 综合攻防:'先找两边都想下的点，再比较下完以后谁更舒服。',
+};
+const chapterTheme=name=>THEME_NOTES[String(name||'').split(' · ')[1]]||'';
+function learningStages(){
+ const books=chapterDirectory().books,stages=[];
+ const add=(name,goal,chapters)=>{if(chapters.length)stages.push({name,goal,chapters});};
+ const all=books.flatMap(book=>book.chapters);
+ add('入门','认识气，学会提子、连接、双打吃和征吃',all.filter(c=>c.foundation));
+ for(const book of books)if(book.id!=='gogameguru')add(bookShortTitle(book.title),'按教材原题顺序练',book.chapters.filter(c=>!c.foundation&&!c.supplement));
+ add('基本手筋','一手吃住对方：枷吃、倒扑、接不归',all.filter(c=>c.supplement));
+ const levels=books.find(book=>book.id==='gogameguru')?.chapters||[];
+ for(const [level,[name,goal]] of Object.entries(ROAD_LEVELS))add(name,goal,levels.filter(c=>c.name.split(' · ')[0]===level));
+ return stages;
+}
+function renderLearningRoad(currentKey,done,disabled){
+ $('learning-road').replaceChildren(...learningStages().map((stage,index)=>{
+  let count=0,total=0;for(const chapter of stage.chapters){const p=chapterProgress(chapter,done);count+=p.count;total+=p.total;}
+  const here=stage.chapters.some(c=>c.key===currentKey),item=document.createElement('li'),button=document.createElement('button'),body=document.createElement('span');
+  const target=here?currentKey:(stage.chapters.find(c=>c.items.some(l=>!done.has(l.id)))||stage.chapters[0]).key;
+  button.type='button';button.disabled=disabled;
+  if(here)button.setAttribute('aria-current','step');
+  button.style?.setProperty('--solved',`${total?100*count/total:0}%`);
+  body.className='road-body';body.append(textEl('b',stage.name),textEl('small',stage.goal));
+  button.append(textEl('i',count===total?'✓':String(index+1)),body,textEl('span',`${count}/${total}`,'road-count'));
+  button.onclick=()=>browseChapter(target);item.append(button);return item;
+ }));
+}
 function foundationPanel(book,{currentKey,done,disabled}){
  const stages=book.chapters.filter(chapter=>chapter.foundation);
  if(!stages.length)return [];
@@ -668,6 +705,7 @@ function renderChapterNavigation(){
  // 选书：只有一本书时不显示。
  const tabs=$('chapter-book-tabs');
  tabs.replaceChildren(...directory.books.map(b=>{const button=textEl('button',bookShortTitle(b.title));button.type='button';button.setAttribute('aria-pressed',String(b.id===book.id));button.onclick=()=>browseBook(b.id);return button;}));
+ if($('learning-road'))renderLearningRoad(key,done,disabled);
  // 选章节：每章一个按钮，带“做对几题 / 共几题”；正在练的章节有标记。
  const chips=$('chapter-list'),chip=chapter=>{const {count,total}=chapterProgress(chapter,done),button=document.createElement('button');button.type='button';button.className='chapter-chip';
   if(chapter.key===key)button.classList.add('is-current');if(total&&count===total)button.classList.add('is-done');
@@ -683,6 +721,7 @@ function renderChapterNavigation(){
  $('picker-book-name').textContent=bookShortTitle(book.title);
  $('picker-chapter-name').textContent=(browsing.foundation?'基础 · ':'')+chapterDisplayName(browsing);
  $('chapter-browse-title').textContent=`${chapterRange(browsing)} · 做对 ${count} / ${total}`;
+ if($('chapter-essence')){$('chapter-essence').textContent=chapterTheme(browsing.name);$('chapter-essence').hidden=!chapterTheme(browsing.name);}
  const first=browsing.items.findIndex(item=>!done.has(item.id)),next=first<0?0:first;
  $('picker-next').textContent=`${first<0?'再练':browsing.items[next].id===currentId?'继续练':'接着练'}第 ${questionNumber(browsing.items[next],next)} 题 →`;
  $('picker-next').onclick=()=>selectChapterQuestion(browsing.items[next].id);
@@ -696,15 +735,16 @@ function renderPractice(){
  renderChapterNavigation();renderLibrary();
  $('practice-mode').value=mode;$('practice-mode').disabled=!canNavigatePractice()||state.demo_active;
  const sequential=mode==='sequential',review=mode==='review',empty=(review&&p.review_count===0)||(sequential&&p.remaining===0)||(p.path_title==='三书主线'&&p.main_path_complete===true)||(!review&&p.study_path&&p.next_id===null);
- $('practice-progress').textContent=p.path_title==='基础闯关'?`基础闯关 · 做对 ${p.completed}/${p.total} 题`:sequential?`已通过 ${p.completed||0} / ${p.total||lessons.length} 关${p.current_index?' · 当前第 '+p.current_index+' 关':''}`:review?`待复习 ${p.review_count||0} 题`:'按教材主线和你的学习记录安排';
+ $('practice-progress').textContent=p.path_title==='基础闯关'?`基础闯关 · 做对 ${p.completed}/${p.total} 题`:p.path_title==='学习路线'&&!sequential&&!review?`学习路线 · ${p.chapter||''} · 做对 ${p.completed}/${p.total} 题`:sequential?`已通过 ${p.completed||0} / ${p.total||lessons.length} 关${p.current_index?' · 当前第 '+p.current_index+' 关':''}`:review?`待复习 ${p.review_count||0} 题`:'按教材主线和你的学习记录安排';
  const progress=$('practice-progress');
  const total=p.total||lessons.length;
- if(total&&(sequential||p.path_title==='基础闯关'))progress.style.setProperty('--solved',`${Math.min(100,100*(p.completed||0)/total)}%`);
+ if(total&&(sequential||p.path_title==='基础闯关'||p.path_title==='学习路线'))progress.style.setProperty('--solved',`${Math.min(100,100*(p.completed||0)/total)}%`);
  else progress.style.removeProperty('--solved');
  if($('next-practice-eyebrow'))$('next-practice-eyebrow').textContent=sequential?'顺序练习':review?'错题复习':'适合你的下一题';
  if($('recommendation-title')&&$('recommendation-reason')){
   if(sequential){$('recommendation-title').textContent=p.remaining===0?'这一轮已全部通过':`继续第 ${p.next_index||1} 关`;$('recommendation-reason').textContent=(p.book_title?[p.book_title,p.chapter].filter(Boolean).join(' · ')+(p.path_title==='自选拓展'?'。继续当前选做题集，不影响教材成绩。':'。按原书题号继续，完成后进入下一本教材。'):'按手筋入门到10级、手筋10级到5级、死活入门到10级的顺序练习。基础巩固和 Go Game Guru 可在题库选做。')+'看过解答再做对也能过关，但不增加独立答题积分。';}
   if(p.path_title==='基础闯关'){$('recommendation-title').textContent='基础闯关 · '+p.chapter;$('recommendation-reason').textContent='每关有 5 道原创题。做对后可以直接去下一关，跳过的题留着以后练。';}
+  if(p.path_title==='学习路线'){$('recommendation-title').textContent=p.next_id?'学习路线 · '+(p.next_chapter||p.chapter):'整条学习路线都做完了';$('recommendation-reason').textContent=p.next_id?(state.learning?.recommendation?.reason||'接着往下练。'):'可以从选题里重练，或切换到错题复习。';}
   if(p.path_title==='三书主线'&&p.main_path_complete&&mode!=='review'){$('recommendation-title').textContent='三本教材已完成';$('recommendation-reason').textContent='可以从题库自选配套巩固或最后的 Go Game Guru 拓展题。';}
   if(p.path_title==='自选拓展'&&p.next_id===null&&mode!=='review'){$('recommendation-title').textContent='这套拓展题已完成';$('recommendation-reason').textContent='可以回到题库选择教材或配套巩固。';}
   if(review){$('recommendation-title').textContent=empty?'暂时没有待复习题':'再练一次，弄懂它';$('recommendation-reason').textContent=empty?'可以切换智能推荐，或去题库挑题。':'重练还没做对的题；未收录的变化也留在这里，做对后移出。';}
@@ -2547,7 +2587,7 @@ function renderBoardTeacher(chapter,clip){
  }
  const shape=chapterVideoConcepts[chapter]?.[0]||chapter||lesson?.skill,gate=['gate','smother','make_smother'].includes(shape);
  const match=lessonCourse(lesson);
- const prompt=match?.prompt||shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||shapePrompts[lesson?.skill];
+ const prompt=match?.prompt||shapePrompts[shape]||chapterVideoConcepts[chapter]?.map(id=>shapePrompts[id]).find(Boolean)||chapterTheme(lesson?.study_path?.chapter)||shapePrompts[lesson?.skill];
  const completed=state?.lesson_result?.correct===true;
  const result=completed?true:state?.assessment?.correct;
  let tip=coach?.text||(state?.lesson_attempted?state.assessment?.why||state.assessment?.explanation:prompt);
@@ -2578,7 +2618,8 @@ function renderBoardTeacher(chapter,clip){
   const response=coach?.replay?.steps?.at(-1);
   const detail=response?.move?.color===last?.color&&response?.move?.x===last?.x&&response?.move?.y===last?.y?
    response?.text:null;
-  tip=`${opponent}棋${reply}。`+(detail||'可以接着试下，或退回上一手，跟着参考走法练。');
+  tip=coach?.mistake?coach.text:`${opponent}棋${reply}。`+(detail||'可以接着试下，或退回上一手，跟着参考走法练。');
+  if(coach?.mistake)verdict='这手还差一点';
  }
  if(playingOut&&state.lesson_progress?.status==='exploring'&&computer&&!completed)verdict='试下中';
 
@@ -2593,15 +2634,17 @@ function renderBoardTeacher(chapter,clip){
  $('teacher-solution').hidden=!canGuide;
  $('teacher-retry').hidden=!answered||!canGuide;
  $('teacher-compare').hidden=!coach?.replay;
+ const why=$('teacher-why'),explained=answered&&coach?.replay?.examples?.some(example=>example.insight);
+ if(why){why.hidden=!coach?.mistake&&!explained;why.textContent=coach?.mistake?'看看为什么不行':'为什么下这里';}
  $('teacher-guide').textContent=state.moves?.length?'带我接着下':'带我一步步下';
  $('teacher-solution').textContent=busyAction==='hint'?'正在准备…':lesson.interaction?'看参考答案':'看答案演示';
  $('teacher-guide').classList.toggle('lead',canFollow&&!answered);
- $('teacher-solution').classList.toggle('lead',(answered||!canFollow)&&orderBox?.hidden!==false);
+ $('teacher-solution').classList.toggle('lead',(answered||!canFollow)&&orderBox?.hidden!==false&&why?.hidden!==false);
  $('teacher-guide').disabled=busy;
  $('teacher-solution').disabled=busy&&!(playingOut&&busyAction==='ai_move');
  $('teacher-retry').disabled=!canNavigatePractice();
  $('board-teacher-name').textContent='小棋老师'+(verdict?' · '+verdict:'');
- tipNode.hidden=!computer&&(orderBox?.hidden===false||notes.length>0&&!state.ended&&(playingOut||!answered||result===true&&!state.assessment?.why&&!state.assessment?.proof));
+ tipNode.hidden=!computer&&!coach?.insight&&(orderBox?.hidden===false||notes.length>0&&!state.ended&&(playingOut||!answered||result===true&&!state.assessment?.why&&!state.assessment?.proof));
  tipNode.textContent=tip||'先点一颗棋子，看看它和谁连在一起，还有几口气。';
  $('teacher-shape').hidden=!gate;
  $('teacher-shape').onclick=gate?()=>openTeacherReplay({replay:gateSample(shape)}):null;
@@ -2616,6 +2659,7 @@ $('teacher-retry').onclick=()=>act('retry');
 $('teacher-back').onclick=()=>act('undo');
 $('teacher-reply').onclick=$('ai-move').onclick;
 $('teacher-compare').onclick=()=>openVisualTeacher('why');
+if($('teacher-why'))$('teacher-why').onclick=()=>openVisualTeacher('why');
 $('teacher-try').onclick=()=>openVisualTeacher('try');
 $('teacher-simple').onclick=()=>openVisualTeacher('simple');
 $('teacher-ask').onclick=()=>openVisualTeacher('ask');

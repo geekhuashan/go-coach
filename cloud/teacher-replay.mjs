@@ -42,7 +42,7 @@ export function teacherReplay(state,explanation=null){
    const result=play(board,move.x,move.y,move.color,seen);board=result.board;seen.push(key(board));
    const liberties=group(board,move.x,move.y).liberties;
    const text=`${move.color===1?'黑':'白'}棋下在${coord(move.x,move.y,board.length)}。${result.captured?`提掉对方${result.captured}子。`:''}这一块棋现在有${liberties.length}口气。`;
-   steps.push({board:clone(board),move:{x:move.x,y:move.y,color:move.color},text:notes[index]?.text||text,marks:clone(notes[index]?.marks||liberties.map(([x,y])=>({x,y,label:'气'})))});
+   steps.push({board:clone(board),move:{x:move.x,y:move.y,color:move.color},text:notes[index]?.text||text,...(notes[index]?.insight?{insight:true}:{}),marks:clone(notes[index]?.marks||liberties.map(([x,y])=>({x,y,label:'气'})))});
   }catch{return null;}
  }
  if(source==='history'&&key(board)!==key(state.board))return null;
@@ -83,7 +83,7 @@ export function teacherResponse(content,replay,question=''){
  if(replay&&Array.isArray(parsed?.steps)){
   for(const [index,step]of replay.steps.entries()){
    const item=parsed.steps.find(item=>item?.index===index+1);
-   if(!step.rule_text&&typeof item?.text==='string'&&item.text.trim())step.text=item.text.trim().slice(0,600);
+   if(!step.rule_text&&!step.insight&&typeof item?.text==='string'&&item.text.trim())step.text=item.text.trim().slice(0,600);
   }
  }
  return {text,...(replay?{replay}:{})};

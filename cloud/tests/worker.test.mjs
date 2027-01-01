@@ -150,6 +150,14 @@ test('an off-answer sequence replies first and only reviews on explicit request'
  s=(await request('/api/action','POST',{type:'play',x:4,y:3,revision:s.revision})).body;assert.deepEqual(calls,['/move']);assert.equal(s.computer_turn,true);
  s=(await request('/api/action','POST',{type:'ai_move',revision:s.revision})).body;assert.deepEqual(calls,['/move','/move']);assert.equal(s.recent_attempts.length,0);
 });
+test('a known wrong try is answered at once without an engine, a grade or XP',async t=>{
+ const {request}=await session();t.mock.method(globalThis,'fetch',async()=>{throw new Error('no engine call expected');});
+ const evidence=JSON.parse(readFileSync(new URL('../lesson-insights.json',import.meta.url))).lessons['ggg-easy-02'].wrong[0];
+ let s=(await request('/api/state')).body;s=(await request('/api/action','POST',{type:'lesson',id:'ggg-easy-02',revision:s.revision})).body;
+ const [x,y]=evidence.move,r=await request('/api/action','POST',{type:'play',x,y,revision:s.revision});assert.equal(r.status,200,JSON.stringify(r.body));s=r.body;
+ assert.equal(s.move_number,2);assert.equal(s.board[evidence.reply[0][1]][evidence.reply[0][0]],2);assert.equal(s.computer_turn,false);
+ assert.equal(s.assessment.correct,null);assert.equal(s.assessment.review.source,'insight');assert.equal(s.recent_attempts.length,0);assert.equal(s.rating.practice_xp,0);
+});
 test('legacy answered state without a verdict is not guessed to be a playout',async()=>{
  const {request,env}=await session();await request('/api/state');const legacy=lessonState(lessons.find(l=>l.id==='escape-1-1'));legacy.lesson_attempted=true;legacy.assessment=null;delete legacy.lesson_playout;
  env.DB.db.prepare("UPDATE profiles SET state_json=? WHERE household_id='test-home' AND id='parent'").run(JSON.stringify(legacy));

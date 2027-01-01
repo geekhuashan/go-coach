@@ -1,6 +1,6 @@
 import {aiPairing,aiRatings,aiSettlement,aiLevels} from './ai-rating.mjs';
 import {videoResponse} from './video.mjs';
-import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,unavailableReview,setReview} from './lesson-review.mjs';
+import {reviewPosition,ruleReview,authorReview,engineReview,deferredReview,insightReview,unavailableReview,setReview} from './lesson-review.mjs';
 import {builtinLessons,loadCatalog,snapshotVersion,fullLesson,publicCatalogText,lessonListItem,syncSnapshot,growthCatalog,formatVersion} from './catalog.mjs';
 import {bookLabels} from './study-path.mjs';
 import {growthFor} from './growth.mjs';
@@ -13,6 +13,7 @@ import {studyPath} from './study-path.mjs';
 import {EXPLAIN_VERSION} from './explain.mjs';
 import {teacherReplay,teacherResponse,TEACHER_REPLAY_PROMPT,repairLessonExplanation} from './teacher-replay.mjs';
 import {lessonCoach} from './lesson-coach.mjs';
+import {lessonInsight,wrongTry} from './lesson-insights.mjs';
 import {foundationExplanation} from './foundation.mjs';
 import {digest,equal,cookies,authenticated,makeSession,sessionCookie,profileCookie,encrypt,decrypt} from './auth.mjs';
 const enc=new TextEncoder(),MAX_STATE_BYTES=1500000;
@@ -317,7 +318,12 @@ async function resultChanges(env,ctx,state){if(unratedMatch(state)||!state.match
 async function lessonExplanation(env,hh,s){
  const id=s.mode==='lesson'&&s.lesson?.id;
  if(!id||id==='custom')return null;
- if(id.startsWith('foundation-')&&s.lesson.source?.title==='基础闯关')return foundationExplanation(s.lesson);
+ const insight=builtinLessons.some(l=>l.id===id)?lessonInsight(s.lesson):null;
+ if(id.startsWith('foundation-')&&s.lesson.source?.title==='基础闯关'){
+  const basic=foundationExplanation(s.lesson);
+  return basic&&insight?{...basic,demos:insight.demos}:basic;
+ }
+ if(insight)return insight;
  let saved=null;
  try{
   const row=await env.DB.prepare('SELECT explanation_json FROM lesson_explanations WHERE household_id=? AND lesson_id=? AND version=?')
@@ -377,9 +383,17 @@ async function actionRoute(env,request,a,ctx){if(a.type==='switch_profile'){if(!
   let before;try{before=reviewPosition(state);before.revision=ctx.revision;}catch(e){fail(e.message)}
   let review=ruleReview(state,a.type==='review_move'?before:null)||authorReview(state,builtinLessons.find(l=>l.id===state.lesson.id));
   if(!review&&a.type==='review_move'){try{review=engineReview(before,await bridge(env,'review',before));}catch{review=unavailableReview(before);}}
+  const punished=a.type==='play'&&!review?wrongTry(state.lesson,state.moves):null;
+  if(punished)review=insightReview(before,punished);
   if(!review)review=deferredReview(before);
   setReview(state,review);state.assisted=true;if(!changed.helped.includes(state.lesson.id))changed.helped.push(state.lesson.id);
   if(['rules','author'].includes(review.source))changed.event={lesson_id:state.lesson.id,title:state.lesson.title,skill:state.lesson.skill,difficulty:state.lesson.difficulty,correct:review.source==='rules',assisted:true,move:clone(state.moves.at(-1)),summary:review.summary,created_at:now(),profile_id:ctx.profileId};
+ }
+ // The reply is already on file: no engine, quota or device support needed.
+ const known=a.type==='play'&&state.assessment?.review?.source==='insight'&&computerTurn(state)?state.assessment.review.pv[0]:null;
+ if(known){
+  const reply=applyAction(state,{type:'ai_move'},{...ctx,aiMove:{x:known.x,y:known.y,reply_reason:'known_refutation'},helped:changed.helped,runs:changed.runs});
+  changed={...reply,event:changed.event,note:changed.note};state=changed.state;
  }
  if(a.type==='play'&&a.reply===true&&state.lesson_progress?.status!=='solved'&&!state.match?.local_first&&computerTurn(state)&&(isMatchedGame(state)||engineConfiguration(env,state).available)){
   try{const aiMove=lessonTacticalReply(state)||await bridge(env,'move',state),reply=applyAction(normalizeStatePlayout(clone(state)),{type:'ai_move'},{...ctx,aiMove,helped:changed.helped,runs:changed.runs});changed={...reply,event:changed.event,note:changed.note};state=changed.state;if(aiMove.engine_backend)state.engine_backend=aiMove.engine_backend;}

@@ -1054,3 +1054,14 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
  #drill-board{position:sticky;top:68px}
  .drill-body h3{font-size:16px;margin:6px 0}
 }
+
+.learning-road{list-style:none;margin:12px 0 16px;padding:0;display:grid;gap:8px}
+#chapter-question-panel .learning-road button{display:flex;width:100%;align-items:center;gap:12px;min-height:60px;padding:10px 12px;text-align:left;white-space:normal;color:#234b39;border:1px solid #d4e3d0;border-radius:14px;background:linear-gradient(#5f9a70,#5f9a70) left bottom/var(--solved,0%) 3px no-repeat,#fffef9}
+#chapter-question-panel .learning-road button[aria-current]{background-color:#e2f0e2;border-color:#397052}
+.learning-road i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e6eee1;font-style:normal;font-weight:700;font-size:14px}
+.learning-road [aria-current] i{background:#28594c;color:#fff}
+.learning-road .road-body{flex:1;min-width:0;display:grid;gap:2px}
+.learning-road b{font-size:16px}
+.learning-road small{font-size:13px;color:#506250;line-height:1.4}
+.learning-road .road-count{flex:none;font-size:13px;color:#506250}
+.chapter-essence{margin:8px 0 12px;padding:10px 12px;border-radius:12px;background:#eaf2e4;color:#28523d;font-size:15px;line-height:1.6}

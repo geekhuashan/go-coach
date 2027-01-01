@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261221-board-ui-2">
+<link rel="stylesheet" href="/style.css?v=20270101-road-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
 <script defer src="/move-coach.js?v=20261214-visual-3"></script>
 <script defer src="/ladder-drill.js?v=20261216-tactics-1"></script>
 <script defer src="/move-tactics.js?v=20261216-tactics-1"></script>
-<script defer src="/visual-teacher.js?v=20261221-playout-1"></script>
+<script defer src="/visual-teacher.js?v=20270101-why-1"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
 <script defer src="/practice-room.js?v=20261216-drills-menu-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
-<script defer src="/app.js?v=20261221-board-ui-2"></script>
+<script defer src="/app.js?v=20270101-why-1"></script>
 <script defer src="/native-toolbar.js?v=20261221-playout-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
@@ -123,7 +123,7 @@
       <button id="teacher-reply" type="button" hidden>重试应手</button>
       <button id="teacher-back" type="button" hidden>退回这一步</button>
       <button id="teacher-guide" type="button">带我一步步下</button>
-      <button id="teacher-solution" type="button">看答案演示</button>
+      <button type="button" id="teacher-why" class="lead" aria-haspopup="dialog" hidden>为什么下这里</button><button id="teacher-solution" type="button">看答案演示</button>
       <button id="teacher-retry" type="button" hidden>自己重做</button>
      </div>
      <small id="teacher-help-note" hidden>答题前跟练、看答案或用提示，计作辅助练习。</small>
@@ -164,9 +164,11 @@
   <dialog id="chapter-question-panel" class="app-drawer chapter-question-panel" aria-labelledby="picker-title" hidden>
    <div class="drawer-heading"><button type="button" id="picker-back" class="secondary" hidden>‹ 返回</button><h2 id="picker-title" tabindex="-1">选题</h2><button type="button" class="secondary" data-close-dialog="chapter-question-panel">关闭</button></div>
    <div class="picker-path">
-    <button type="button" id="picker-book"><span id="picker-book-name"></span> <b>换书</b></button>
+    <button type="button" id="picker-book"><span id="picker-book-name"></span> <b>看路线</b></button>
     <button type="button" id="picker-chapter"><span id="picker-chapter-name"></span> <b>换章节</b></button>
    </div>
+   <ol id="learning-road" class="learning-road" aria-label="学习路线" hidden></ol>
+   <p id="picker-books-label" class="chapter-list-label" hidden>按书挑题</p>
    <div id="chapter-book-tabs" class="chapter-book-tabs" role="group" aria-label="选书" hidden></div>
    <details id="picker-intro" hidden>
     <summary id="picker-intro-label">为什么从第 241 题开始？</summary>
@@ -177,6 +179,7 @@
    <section id="picker-questions">
     <button type="button" id="picker-foundation" hidden>基础闯关 · 从数气开始 ›</button>
     <p id="chapter-browse-title" class="chapter-browse-title"></p>
+    <p id="chapter-essence" class="chapter-essence" hidden></p>
     <button type="button" id="picker-next" class="primary"></button>
     <button type="button" id="picker-video" class="secondary" aria-haspopup="dialog" aria-controls="video-player-dialog" hidden></button>
     <div class="picker-legend"><span>● 正在练</span><span>✓ 已做对</span></div>

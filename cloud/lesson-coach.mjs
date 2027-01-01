@@ -2,6 +2,7 @@ import {coord,group,key,neighbors,play} from './rules.mjs';
 import {teacherReplay} from './teacher-replay.mjs';
 import {lessonFamily} from './explain.mjs';
 import {bookLabels} from './study-path.mjs';
+import {playedNotes,wrongTry} from './lesson-insights.mjs';
 
 const name=color=>color===1?'黑':'白';
 const sameMove=(left,right)=>left&&right&&left.color===right.color&&left.x===right.x&&left.y===right.y;
@@ -146,6 +147,22 @@ function orderEvidence(reference,moves){
  return {steps:reference.steps,continuation:reference.continuation,order_examples:[line]};
 }
 
+// The learner has just played a move whose refutation is on file.
+function wrongCoach(state,mistake,explanation){
+ const initial=state.initial_board,seen=[key(initial)],steps=[];
+ let board=initial;
+ for(const frame of mistake.frames){
+  board=play(board,frame.move.x,frame.move.y,frame.move.color,seen).board;
+  seen.push(key(board));
+  steps.push({board,move:frame.move,text:frame.text,marks:frame.marks});
+ }
+ const reference=teacherReplay(state,explanation);
+ const examples=reference?.source==='reference'?[{title:'参考走法',initial_board:reference.initial_board,steps:reference.steps},
+  ...reference.examples.filter(example=>example.insight&&example.title!==mistake.title)]:[];
+ return {text:`${mistake.outcome}退回去换一手，先想想对手最怕你下哪里。`,insight:true,mistake:true,marks:steps[1].marks,
+  replay:{title:'这手差在哪',label:'刚才的走法',initial_board:initial,size:initial.length,steps,examples}};
+}
+
 export function lessonCoach(state,explanation){
  const {lesson,moves,assessment,lesson_progress:progress}=state;
  if(state.mode!=='lesson'||!lesson||state.demo_active||!assessment||lesson.id==='custom')return null;
@@ -162,6 +179,8 @@ export function lessonCoach(state,explanation){
  const gate=isGate(lesson);
  if(continuing&&!assessment.proof&&(moves.length>4||(!gate&&lessonFamily(lesson)!=='live')))return null;
  const after=state.history[index+1]?.board||state.board;
+ const mistake=!continuing&&state.lesson_attempted&&assessment.correct===null?wrongTry(lesson,moves):null;
+ if(mistake)return wrongCoach(state,mistake,explanation);
  const reference=state.lesson_attempted?teacherReplay(state,explanation):null;
  const swap=reference?.gate_order&&sameMove(moves[0],reference.steps[2].move)&&
   (moves.length<=2||sameMove(moves[2],reference.steps[0].move)||assessment.proof);
@@ -191,6 +210,13 @@ export function lessonCoach(state,explanation){
   const reply=moves[index+1];
   if(!reply.pass)steps.push({board:state.board,move:reply,...describeMove(after,state.board,reply)});
   text=`${name(move.color)}棋刚下在${coord(move.x,move.y,before.length)}。${reply.pass?'对手停了一手。':steps[1].text}轮到你了。`;
+  // Only the two moves just played are explained, so nothing ahead is given away.
+  const notes=!state.lesson_attempted&&!lesson.id.startsWith('foundation-')?playedNotes(lesson,moves):null;
+  if(notes){
+   steps[0].text=notes[index].text;steps[1].text=notes[index+1].text;
+   return {text:`${steps[0].text}${steps[1].text}轮到你了。`,insight:true,marks:steps[1].marks,
+    replay:{title:'老师带你看这一手',label:'我下的',initial_board:before,size:before.length,steps,examples:[]}};
+  }
  }else if(different&&focus){
   const escape=escapeExample(after,focus,3-move.color,[...state.history.map(item=>key(item.board)),key(after)]);
   if(escape&&escape.count>1){
@@ -200,6 +226,12 @@ export function lessonCoach(state,explanation){
  }
  if(assessment.correct===false)text=assessment.review?.explanation||assessment.explanation||text;
  if(assessment.correct===true&&!gate&&assessment.why&&assessment.why_title!=='书上正解的思路')text=assessment.why;
+ const insight=assessment.correct===true&&!gate&&!exact&&!assessment.proof&&!lesson.id.startsWith('foundation-')?playedNotes(lesson,moves):null;
+ if(insight){
+  const same=reference&&sameMove(moves[0],reference.steps[0]?.move);
+  steps[0].text=insight[index].text;
+  text=(same&&index?insight[0].text:'')+insight[index].text;
+ }
  if(lesson.id?.startsWith('foundation-'))text=foundationFeedback(lesson,assessment,after,steps,index)||text;
  const replay={title:'老师带你看这一手',label:'我下的',initial_board:before,size:before.length,steps,examples:[]};
  if(assessment.correct===true&&assessment.proof){
@@ -237,7 +269,9 @@ export function lessonCoach(state,explanation){
     if(contrast)replay.examples.push(contrast);
    }
   }
-  if(!gate)replay.examples.push(...(reference.examples||[]).slice(0,2));
+  const known=(reference.examples||[]).filter(example=>example.insight);
+  if(known.length)replay.examples.push(...known);
+  else if(!gate)replay.examples.push(...(reference.examples||[]).slice(0,2));
  }
  return {text,marks:steps[index+1<moves.length?1:0]?.marks||[],replay,...(order?{order}:{})};
 }

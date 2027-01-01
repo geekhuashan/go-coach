@@ -330,7 +330,7 @@ globalThis.VisualTeacher = (() => {
       const keep = step.legend?.length || step.rule_text || step.example || /^(圈里的|先留着)|分开的眼/.test(step.text);
       const marks = keep ? step.marks : tactic.marks;
       const authored = state.lesson?.study_path?.role==='foundation' || state.lesson?.id?.startsWith('foundation-');
-      const text = (keep || authored) && step.text ? step.text : tactic.text;
+      const text = (keep || authored || step.insight) && step.text ? step.text : tactic.text;
       return {...step,number,marks,text,tactic:tactic.title};
     }
     line.forEach((step, index) => {
@@ -352,7 +352,7 @@ globalThis.VisualTeacher = (() => {
       steps.push(explained({...step,example:true},steps.at(-1).number+1));
     }
     return {title:follow && canFollow?'跟着老师下':'答案演示',size:source.size,initial_board:source.initial_board,
-      label:'参考走法',examples:source.order_examples||[],orderSource:source.order_examples?.length||source.gate_order?source:null,
+      label:'参考走法',examples:[...(source.order_examples||[]),...(source.examples||[]).filter(example=>example.insight)],orderSource:source.order_examples?.length||source.gate_order?source:null,
       steps,guide:true,canFollow,follow:follow && canFollow,auto:!follow && canFollow,
       start:follow?start:1,total:line.length};
   }

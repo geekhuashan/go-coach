@@ -19,6 +19,10 @@
 
 作者数据来自固定许可版本，27 题的 68 个精确路径中，当前正确树首次偏离就能到达的只有 **6 题、12 个前缀**。其他记录仅在精确历史一致时可用，不能据后续错误倒推先前走法失败。详见 [来源审计](../data/gogameguru/review-variations-README.md)。
 
+## 已知的错误下法
+
+多手题的第一手若是 `cloud/lesson-insights.json` 里记录过的错误下法，复核来源为 `insight`：立即给出存好的应手和原因，不调用引擎。它和 KataGo 比较一样只用于讲解，不写作答记录、不加 XP。详见[讲解说明](EXPLANATIONS.md)。
+
 ## KataGo 比较
 
 `POST /review` 只接收同一落子前局面，以及 candidate/reference 两个坐标。两次查询在同一引擎锁内执行，各以 `allowMoves` 约束根层，只允许对应落点；固定最多 128 次访问、3 秒搜索、黑方视角、返回 ownership 和 PV。整次等待与计算最多约 12 秒；线上显式复核仍优先 fnOS，再回退 VPS，与实战 `/move` 优先 VPS 的顺序不同。自动应手不重复复核，不改写首次成绩。

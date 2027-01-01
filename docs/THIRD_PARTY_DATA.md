@@ -11,6 +11,8 @@
 
 ## Go Game Guru
 
+> 衍生内容：`data/gogameguru/author-notes-zh.json`（作者点评的中文译文）和 `cloud/lesson-insights.json`（基于原题局面、用 KataGo 离线推算的变化）同样按 CC BY-NC-SA 4.0 提供，商用构建需一并排除。中文译文由本项目翻译，未经原作者审阅。
+
 本项目包含 Go Game Guru 的 Weekly Go Problems 数据，作者为 **David Ormerod 与 An Younggil**。原仓库：[gogameguru/go-problems](https://github.com/gogameguru/go-problems)。固定来源提交为 [`eee12b2e39d59dbe81a8b9eaa7d4f103978d9224`](https://github.com/gogameguru/go-problems/tree/eee12b2e39d59dbe81a8b9eaa7d4f103978d9224)，不会随上游分支自动更新。
 
 原题、原英文讲解及由它们转换出的结构化题目遵循 **Creative Commons Attribution–NonCommercial–ShareAlike 4.0 International（CC BY-NC-SA 4.0，署名—非商业性使用—相同方式共享）**。完整许可保存在 [UPSTREAM_LICENSE](../data/gogameguru/UPSTREAM_LICENSE)，原项目说明保存在 [UPSTREAM_README.md](../data/gogameguru/UPSTREAM_README.md)。亦可核对[该提交的原许可](https://github.com/gogameguru/go-problems/blob/eee12b2e39d59dbe81a8b9eaa7d4f103978d9224/LICENSE)与[许可说明](https://creativecommons.org/licenses/by-nc-sa/4.0/)。

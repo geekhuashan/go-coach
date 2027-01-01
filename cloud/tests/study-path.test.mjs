@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
-import {studyPath,studyCompare,studyScope,STUDY_PATHS} from '../study-path.mjs';
+import {studyPath,studyCompare,studyScope,studyJourney,STUDY_PATHS} from '../study-path.mjs';
 import {availableLesson,publicLesson,practice,recommend,learning} from '../curriculum.mjs';
 import {lessonState,applyAction} from '../game.mjs';
+import {foundationLessons} from '../foundation.mjs';
 import worker from '../worker.mjs';
 import {makeSession} from '../auth.mjs';
 import {lessonListItem} from '../catalog.mjs';
@@ -105,4 +106,16 @@ test('worker reads completed attempts, publishes consistent metadata, and read-o
  const snapshot=()=>JSON.stringify(['households','profiles','attempts','evidence','lessons','ratings','match_stats'].map(table=>[table,env.DB.db.prepare(`SELECT * FROM ${table}`).all()])),before=snapshot();
  const state=await get('/api/state'),catalog=await get('/api/lessons');assert.equal(state.learning.recommendation.id,second.id);assert.equal(state.practice_progress.next_id,second.id);assert.equal(state.rating.practice_xp,0);
  assert.deepEqual(state.lesson.study_path,catalog.find(l=>l.id===first.id).study_path);assert.equal(catalog.find(l=>l.id===second.id).study_path.id,'intermediate-tesuji');assert.equal(snapshot(),before);
+});
+
+test('without private books one journey runs from foundation through tactics to the hardest level',()=>{
+ const original=(id,concept,difficulty)=>({id,concept,skill:'capture',difficulty,source:{kind:'original'}});
+ const ggg=(id,difficulty,theme)=>({id,difficulty,theme,skill:'tsumego',source:{kind:'licensed',title:'Go Game Guru',problem:id}});
+ const list=[ggg('ggg-hard-01',5,'杀棋'),ggg('ggg-easy-02',3,'杀棋'),ggg('ggg-easy-03',3,'吃子'),ggg('ggg-easy-04',3,'杀棋'),ggg('ggg-intermediate-01',4,'杀棋'),original('original-net-1','net',2),foundationLessons[0]];
+ const journey=studyJourney(list,null);
+ assert.ok(journey);assert.deepEqual(journey.lessons.slice(-6).map(l=>l.id),['original-net-1','ggg-easy-03','ggg-easy-02','ggg-easy-04','ggg-intermediate-01','ggg-hard-01']);
+ const miss=id=>({lesson_id:id,correct:false});
+ const back=studyJourney(list,'ggg-hard-01',[],[miss('ggg-hard-01'),miss('ggg-intermediate-01')]);
+ assert.equal(back.reinforce,true);assert.equal(back.next.id,'ggg-easy-02');
+ assert.equal(studyJourney(list,'ggg-hard-01',[],[miss('ggg-hard-01'),miss('ggg-hard-01')]).reinforce,false,'one problem missed twice is one miss');
 });

@@ -31,6 +31,11 @@ function variation(before,values){
  return pv;
 }
 export function deferredReview(before){return {source:'deferred',verdict:'uncertain',summary:'这手已保留，暂不计对错。',explanation:'还不能确定这手能否完成目标。点「摆棋」继续推演，设备支持时还可以用「本机深度分析」看看对手会怎么下。',pv:[],reference_move:before?.review?.reference||null};}
+// A known tempting move: show its refutation, but leave grading to rules and authors.
+export function insightReview(before,demo){
+ return {source:'insight',verdict:'mistake',summary:'这手还差一点，看看对手怎么应。',explanation:demo.outcome,
+  pv:demo.frames.slice(1).map(({move})=>({...move})),reference_move:before?.review?.reference||null};
+}
 export function unavailableReview(before){return {source:'unavailable',verdict:'uncertain',summary:'复核服务暂时没有完成，请再试一次。',explanation:'这手已保留。可以点击“重新复核”，或查看参考解法；本次不计对错。',pv:[],reference_move:before?.review?.reference||null};}
 export function ruleReview(state,before){
  const solved={source:'rules',verdict:'solved',pv:[],reference_move:null};
