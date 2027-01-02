@@ -119,7 +119,7 @@ export function applyAction(state,a,ctx){let s=clone(state);normalizeLessonResul
  if(['play','pass'].includes(type)&&computerTurn(s)&&!(s.lesson_playout&&(a.manual===true||completedLesson)))throw new Error('现在轮到电脑，请等待应手。');
  if(type==='play'||type==='ai_move'){
   if(s.demo_active)throw new Error('请先返回原局面。');if(s.mode==='lesson'&&s.lesson_attempted&&!s.lesson_playout)throw new Error('本轮练习已结束，请重试或下一题。');
-  if(type==='ai_move'){if(!computerTurn(s))throw new Error('当前没有轮到电脑。');if(ctx.aiMove?.pass)pass(s);else if(ctx.aiMove)move(s,ctx.aiMove.x,ctx.aiMove.y);else throw new Error('电脑没有返回落点。');if(s.lesson_playout){const tactical=ctx.aiMove?.reply_reason==='capture_last_group'||ctx.aiMove?.reply_reason==='atari_last_group';s.lesson_progress={status:s.ended?'ended':'exploring',ply:s.moves.length,message:s.ended?'双方已停一手，本次续弈结束。':tactical?'对手先处理你刚才的危险棋，请继续观察这一块。':'KataGo 已应手，请继续下一手。'};s.message=s.lesson_progress.message;}}
+  if(type==='ai_move'){if(!computerTurn(s))throw new Error('当前没有轮到电脑。');if(ctx.aiMove?.pass)pass(s);else if(ctx.aiMove)move(s,ctx.aiMove.x,ctx.aiMove.y);else throw new Error('电脑没有返回落点。');if(s.lesson_playout){const tactical=ctx.aiMove?.reply_reason==='capture_last_group'||ctx.aiMove?.reply_reason==='atari_last_group';s.lesson_progress={status:s.ended?'ended':'exploring',ply:s.moves.length,message:s.ended?'双方已停一手，本次续弈结束。':tactical?'对手先处理你刚才的危险棋，请继续观察这一块。':ctx.aiMove?.reply_reason==='known_refutation'?'对手抓住了这手的问题。可以接着试，也可以退回换一手。':'KataGo 已应手，请继续下一手。'};s.message=s.lesson_progress.message;}}
   else if(s.lesson_playout){
    const before=clone(s.board),result=move(s,a.x,a.y);
    s.assessment=ruleFeedback(before,s.board,a.x,a.y,3-s.to_play,result.captured);

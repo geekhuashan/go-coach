@@ -1,7 +1,7 @@
 {
  "/app.js": {
-  "v": "20261221-board-ui-2",
-  "sha256": "c71956573fa7a9c688397618cdabb60c341808f537d182f82dcb30170776c6d3"
+  "v": "20270101-menu-3",
+  "sha256": "01142d3f015e3fa6ce6131ca65d2214332f38cf00ef1605d13b0ff82eb510212"
  },
  "/growth.css": {
   "v": "20261015-growth",
@@ -48,19 +48,19 @@
   "sha256": "9346cf3804ef5ca9ef971e8f184172c35460e59a33a52915deb174eb2644ddfa"
  },
  "/practice-room.js": {
-  "v": "20261216-drills-menu-1",
-  "sha256": "044e0e97b5d75d6b02c9068d975f5581707b7eee42e6c44d20d7f64cceff52fe"
+  "v": "20270101-menu-1",
+  "sha256": "ab4d37bed948cc7ee43af3828af1a267fd94370dcc628d15ba7e9568ec9a7e28"
  },
  "/style.css": {
-  "v": "20261221-board-ui-2",
-  "sha256": "0739a6e95615c13f3417fce8e88781e662c91cccbc686061c69ee89a24b1bc94"
+  "v": "20270102-ipad-1",
+  "sha256": "95edc795a33968c8b1c6a556f7622e46f34f036adc37e800371501160a93d27e"
  },
  "/teacher-voice.js": {
   "v": "20261216-voice-1",
   "sha256": "05fe46579a0907baaeaedc527e865490cb635eb9aaf3b11f4014ceaf89326123"
  },
  "/visual-teacher.js": {
-  "v": "20261221-playout-1",
-  "sha256": "12cbcc0e722db24b8bd4143ff953c23a119421b5d234c3bf1f67ba3a8927851b"
+  "v": "20270101-why-1",
+  "sha256": "48742ebd428127169d5b2808e30e8ea09d00b81a62e9e3a6b7ace59e2a35bab9"
  }
 }

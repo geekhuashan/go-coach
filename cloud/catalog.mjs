@@ -2,8 +2,9 @@ import builtins from './builtin-lessons.json' with {type:'json'};
 import {foundationLessons} from './foundation.mjs';
 import {availableLesson} from './curriculum.mjs';
 import {bookLabels,studyPath} from './study-path.mjs';
+import {teachingLesson} from './lesson-insights.mjs';
 
-export const builtinLessons=[...builtins,...foundationLessons].map(l=>({...l,legacy:['escape','capture','connect'].includes(l.id)}));
+export const builtinLessons=[...builtins,...foundationLessons].map(l=>({...teachingLesson(l),legacy:['escape','capture','connect'].includes(l.id)}));
 const builtinById=new Map(builtinLessons.map(l=>[l.id,l]));
 const caches=new WeakMap(),snapshotDetails=new WeakMap();
 const growthShapes=new WeakMap();
@@ -11,7 +12,7 @@ const rows=async stmt=>(await stmt.all()).results||[];
 const missingSchema=error=>/no such table|does not exist/i.test(error?.message||'');
 const version=row=>row?`${row.epoch}:${row.revision}`:'empty:0';
 // Bump this presentation version if the bundled curriculum/curation changes.
-export const formatVersion='catalog-study-v3';
+export const formatVersion='catalog-study-v4';
 const sharedBuiltins=Object.freeze([...builtinLessons]);
 snapshotDetails.set(sharedBuiltins,{version:formatVersion+':empty:0',publicText:null});
 export function catalogChanged(){return Object.assign(new Error('题库已更新，正在重新读取。'),{catalogChanged:true,status:503})}

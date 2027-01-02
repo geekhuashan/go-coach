@@ -13,7 +13,7 @@ function element(){const classes=new Set();return {children:[],dataset:{},attrib
 const FUNCTIONS=['lessonPath','sequentialCollection','sequentialChapter','compareStudyLessons','courseGroups','supplementaryRepresentatives','chapterDirectory','bookChapters','currentChapterNavigation',
  'questionNumber','chapterQuestionLabel','completedLessons','bookShortTitle','chapterDisplayName','chapterProgress','chapterRange','currentDirectoryLesson','defaultChapterKey','questionButtons',
  'selectChapterQuestion','moveChapterQuestion','toggleChapterQuestions','pickerPage','browseChapter','browseBook','foundationPanel','nextFoundationStage','renderPracticeNext','renderChapterNavigation',
- 'chooseLesson','selectLibraryBook','bookNote','libraryChapterRow','renderLibrary','lessonFamily','canNavigatePractice'];
+ 'learningStages','renderLearningRoad','chooseLesson','selectLibraryBook','bookNote','libraryChapterRow','renderLibrary','lessonFamily','canNavigatePractice'];
 function client(items){
  const elements=new Map(),calls=[],views=[];const c=vm.createContext({lessons:items,state:{mode:'lesson',practice_mode:'recommended',lesson:items[0],completed_lesson_ids:[]},
  chapterDirectoryCache:null,chapterNavigationOpen:false,chapterNavigationKey:null,chapterBrowseKey:null,chapterPanelSignature:null,chapterGridItems:null,
@@ -195,4 +195,17 @@ test('logout clears private chapter labels, cached lessons, panel and library; t
  for(const id of ['skill-select','difficulty-select','lesson-select','book-select','chapter-select','library-chapter-select','include-supplements','start-skill'])assert.doesNotMatch(html,new RegExp(`id="${id}"`));
  for(const id of ['chapter-question-panel','chapter-book-tabs','chapter-list','chapter-browse-title','chapter-question-grid','library-books','library-chapters','library-supplements','library-supplement-count','library-supplement-chapters','book-study-note'])assert.match(html,new RegExp(`id="${id}"`));
  assert.match(html,/aria-controls="chapter-question-panel"/);
+});
+
+test('the learning road runs from first rules to deep reading and opens the first unfinished chapter',()=>{
+ const make=(id,book,chapter,rank,role='main')=>({id,study_path:{id:book,title:book,rank:book==='gogameguru'?2:1,role,chapter,chapter_rank:rank,number:1}});
+ const items=[make('f','book-a','数气',1,'foundation'),make('s','book-a','枷吃',2,'supplement'),make('e','gogameguru','基础 · 杀棋',1),make('m','gogameguru','进阶 · 打劫',2),make('h1','gogameguru','挑战 · 做活',3),make('h2','gogameguru','挑战 · 杀棋',4)];
+ const {c,e}=client(items);c.state.completed_lesson_ids=['f','h1'];
+ assert.deepEqual([...c.learningStages()].map(stage=>stage.name),['入门','基本手筋','死活入门','死活进阶','深度计算']);
+ c.renderLearningRoad(c.currentChapterNavigation().key,new Set(['f','h1']),false);
+ const buttons=e('learning-road').children.map(item=>item.children[0]);
+ assert.equal(buttons[0].attributes['aria-current'],'step');assert.equal(buttons[0].children[0].textContent,'✓');
+ assert.equal(buttons[4].children[2].textContent,'1/2');
+ let opened;c.browseChapter=key=>{opened=key;};buttons[4].onclick();
+ assert.equal(c.chapterDirectory().byChapter.get(opened).name,'挑战 · 杀棋');
 });

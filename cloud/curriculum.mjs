@@ -1,6 +1,6 @@
 import curation from '../data/original-extra/curation.json' with {type:'json'};
 import {clone,group,play,key,boardFor,coord} from './rules.mjs';
-import {bookLabels,studyPath,studyScope} from './study-path.mjs';
+import {bookLabels,studyPath,studyScope,studyJourney} from './study-path.mjs';
 export const SKILLS={escape:'救棋与数气',capture:'打吃与提子',connect:'连接棋块',cut:'阻断直接连接',life:'死活与计算',tsumego:'死活与手筋'};
 // Only the original eight base families have interchangeable rotation variants.
 export function availableLesson(lesson){if(Object.hasOwn(curation.retired,lesson.id))return false;if(lesson.legacy||['escape','capture','connect'].includes(lesson.id))return false;const match=!lesson.sequence&&/^(escape|capture|connect|cut)-([12])-([1-8])$/.exec(lesson.id);return !match||Number(match[3])<=(match[2]==='1'?3:5);}
@@ -126,6 +126,13 @@ export function recommend(catalog,evidence,stats,recent=[],currentId=null,comple
   if(scope.path.role==='foundation')return {...publicLesson(lesson),reason:`基础闯关 · ${studyPath(lesson).chapter}，继续练原创题。`,adjustment:{kind:'foundation',skill:lesson.skill,concept:lesson.concept,group:'基础闯关',streak:0,window:30}};
   return {...publicLesson(lesson),reason:scope.explicit_extra?'继续当前自选的拓展题集。':`按《${scope.path.title}》原书题号继续练习。`,adjustment:{kind:scope.explicit_extra?'study_extra':'study_path',skill:lesson.skill,concept:lesson.concept||null,group:scope.path.title,streak:0,window:30}};
  }
+ const journey=studyJourney(availableLessons(catalog),currentId,completedIds,recent);
+ if(journey){
+  const {next,path,reinforce}=journey;if(!next)return null;
+  const name=next.theme||path.chapter;
+  return {...publicLesson(next),reason:reinforce?`${name}最近连着两道没做对，先换一道容易些的再练。`:`学习路线 · ${path.chapter}，接着往下练。`,
+   adjustment:{kind:reinforce?'reinforce':'journey',skill:next.skill,concept:next.concept||null,group:name,streak:reinforce?2:0,window:30}};
+ }
  const byId=new Map(catalog.map(l=>[l.id,l])),groupKey=l=>l.concept?`concept:${l.skill}:${l.concept}`:`skill:${l.skill}`;
  const valid=recent.filter(a=>byId.has(a.lesson_id)&&typeof a.correct==='boolean').slice(0,30),seen=new Set(evidence.map(a=>a.lesson_id)),groups=[];
  for(const l of catalog.filter(availableLesson)){const id=groupKey(l);if(!groups.some(g=>g.id===id))groups.push({id,skill:l.skill,name:CONCEPT_NAMES[l.concept]||l.concept||SKILLS[l.skill],lessons:[],records:[]});groups.find(g=>g.id===id).lessons.push(l);}
@@ -161,6 +168,13 @@ export function practice(ctx,currentId=null,mode=ctx.runs?._practice_mode||'reco
    const foundation=path?.role==='foundation';
    return {mode,study_path:path,path_title:foundation?'基础闯关':scope.explicit_extra?'自选拓展':'三书主线',book_title:foundation?'基础闯关':path?.title||null,chapter:path?.chapter||null,book_complete:pool.length===0,main_path_complete:scope.main.every(l=>completed.has(l.id)),next_book_title:nextPath&&nextPath.id!==currentPath?.id?nextPath.title:null,total:catalog.length,completed:catalog.filter(l=>completed.has(l.id)).length,remaining:pool.length,current_index:index<0?null:index+1,next_index:next?catalog.indexOf(next)+1:null,review_count:pool.filter(l=>review.has(l.id)).length,next_id:next?.id||null};
   }
+ }
+ const journey=mode==='recommended'?studyJourney(availableLessons(ctx.catalog),currentId,ctx.completed||[],ctx.recent||[]):null;
+ if(journey){
+  const {lessons,completed,index,next,path}=journey,chapter=(journey.current||path)?.chapter||null,solved=lessons.filter(l=>completed.has(l.id)).length;
+  const review=new Set([...(ctx.helped||[]),...(ctx.evidence||[]).filter(a=>a.correct===false).map(a=>a.lesson_id)]);
+  return {mode,study_path:journey.current||path,path_title:'学习路线',book_title:null,chapter,total:lessons.length,completed:solved,remaining:lessons.length-solved,
+   current_index:index<0?null:index+1,next_index:next?lessons.indexOf(next)+1:null,review_count:lessons.filter(l=>review.has(l.id)&&!completed.has(l.id)).length,next_id:next?.id||null,next_chapter:path?.chapter||null};
  }
  const current=ctx.catalog.find(l=>l.id===currentId),collection=mode==='sequential'?sequentialCollection(current):null;
  const catalogIndex=new Map(ctx.catalog.map((l,i)=>[l,i]));

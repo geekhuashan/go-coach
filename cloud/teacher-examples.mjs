@@ -306,7 +306,7 @@ export function comparisonExamples(lesson,replay,explanation){
  for(const demo of explanation?.demos||[]){
   const initial=demo.from==='after'?replay.steps.at(-1).board:replay.initial_board;
   const steps=ruleFrames(initial,demo.frames||[]);
-  if(steps?.length)examples.push({title:demo.title,description:demo.from==='after'?'从参考解法的最后一手继续看。':'回到原题，比较另一种变化。',initial_board:clone(initial),steps:steps.map(frame=>lessonFamily(lesson)==='live'?labelEyeFrame(frame.board,owner,frame):frame)});
+  if(steps?.length)examples.push({title:demo.title,...(demo.insight?{insight:true,outcome:demo.outcome}:{}),description:demo.description||(demo.from==='after'?'从参考解法的最后一手继续看。':'回到原题，比较另一种变化。'),initial_board:clone(initial),steps:steps.map(frame=>lessonFamily(lesson)==='live'?labelEyeFrame(frame.board,owner,frame):frame)});
  }
  examples.push(...authorExamples(lesson,replay.initial_board));
  if(examples.length<2)examples.push(...basicExamples(lesson,replay));

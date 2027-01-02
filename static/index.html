@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="theme-color" content="#28594c"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><title>一手一懂 · 围棋练习室</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=20261221-board-ui-2">
+<link rel="stylesheet" href="/style.css?v=20270102-ipad-1">
 <script defer src="/match-patterns.js?v=20260913-manual"></script><link rel="stylesheet" href="./growth.css?v=20261015-growth"><script defer src="./growth.js?v=20261015-growth"></script>
 <script defer src="/local-katago.js?v=20261216-guide-2"></script>
 <script defer src="/local-analysis.js?v=20261214-visual-1"></script>
 <script defer src="/move-coach.js?v=20261214-visual-3"></script>
 <script defer src="/ladder-drill.js?v=20261216-tactics-1"></script>
 <script defer src="/move-tactics.js?v=20261216-tactics-1"></script>
-<script defer src="/visual-teacher.js?v=20261221-playout-1"></script>
+<script defer src="/visual-teacher.js?v=20270101-why-1"></script>
 <script defer src="/personal-teacher.js?v=20261214-visual-1"></script>
-<script defer src="/practice-room.js?v=20261216-drills-menu-1"></script>
+<script defer src="/practice-room.js?v=20270101-menu-1"></script>
 <script defer src="/teacher-voice.js?v=20261216-voice-1"></script>
-<script defer src="/app.js?v=20261221-board-ui-2"></script>
+<script defer src="/app.js?v=20270101-menu-3"></script>
 <script defer src="/native-toolbar.js?v=20261221-playout-1"></script></head>
 <body>
  <header class="masthead"><a class="brand" href="/" aria-label="一手一懂首页"><span class="brand-stones"><i></i><i></i></span><span>一手一懂<small>围棋练习室</small></span></a><span class="connection" id="connection"><i></i>正在连接棋盘</span></header>
@@ -28,7 +28,7 @@
    <button type="button" id="native-board-home" class="native-board-link" hidden>‹ 学习首页</button>
    <a href="/" class="compact-brand">一手一懂</a>
    <div class="play-context"><strong id="current-learner"></strong><span id="current-mode"></span></div>
-   <button id="open-growth" class="growth-shortcut" data-open-view="records" aria-label="我的成长"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8M12 16C5 16 3 12 3 7c6 0 9 3 9 9Zm0-4c0-6 4-9 10-9 0 6-4 9-10 9Z"/></svg><span><span>我的</span>成长</span></button>
+   <button id="open-growth" class="growth-shortcut" data-open-view="records" aria-label="学习记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8M12 16C5 16 3 12 3 7c6 0 9 3 9 9Zm0-4c0-6 4-9 10-9 0 6-4 9-10 9Z"/></svg><span><span>学习</span>记录</span></button>
    <button type="button" id="native-board-account" class="native-board-link" aria-label="账号中心" hidden>账号</button>
    <button id="open-menu" class="secondary" aria-label="菜单" aria-haspopup="dialog" aria-controls="menu-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>菜单</span></button>
   </div>
@@ -51,27 +51,27 @@
  <label id="match-engine-choice" hidden>陪练 <select id="match-engine"><option value="device">仅本机 · 练习</option><option value="cloud">云端 · 计分</option></select></label>
  <p id="ai-matchmaking" class="ai-matchmaking quiet" role="status" hidden></p></div><div id="two-player-settings" hidden><label for="black-player">黑方</label><select id="black-player"></select><label for="white-player">白方</label><select id="white-player"></select></div><button id="start-new-match" class="primary" type="submit">开始新对局</button></form><p id="mode-description" class="quiet"></p></details></div>
 </section></div><dialog id="menu-drawer" class="app-drawer" aria-labelledby="menu-title"><div class="drawer-heading"><h2 id="menu-title">练习室菜单</h2><button class="secondary" data-close-dialog="menu-drawer" autofocus>关闭</button></div>  <section class="profile-bar" aria-label="学习者档案"><div><span class="eyebrow">谁在练习</span><div id="profiles" class="profiles"></div></div><span id="active-profile" class="profile-caption"></span><details class="add-profile"><summary>＋ 添加学习者</summary><form id="profile-form"><label for="profile-name">称呼</label><input id="profile-name" maxlength="24" required placeholder="例如：妈妈" autocomplete="off"><button class="primary" type="submit">添加</button></form></details></section>
-  <section id="account-menu" class="account-menu" aria-label="我的账号" hidden><div><span class="eyebrow">当前账号</span><strong id="account-current-name"></strong><p>练习与棋局，保存在你的账号里。</p></div><div class="account-menu-actions"><button id="open-password" type="button" class="secondary" aria-haspopup="dialog" aria-controls="password-dialog">修改密码</button><div id="account-logout-slot"></div></div></section>
+
   <nav class="page-nav" aria-label="练习室导航">
-   <button id="nav-library" data-open-view="library" aria-controls="view-library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 15M3 16h7"/></svg>题库</button>
-   <button id="nav-records" data-open-view="records" aria-controls="view-records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/></svg>学习记录</button>
-   <button id="nav-settings" data-open-view="settings" aria-controls="view-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3m5 0h8M4 16h8m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="14.5" cy="16" r="2.5"/></svg>设置</button>
+   <button id="nav-library" data-open-view="library" aria-controls="view-library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M9 4v16M14 5l5 15M3 16h7"/></svg><span>题库与视频<small>按书、按章节挑题，看入门视频</small></span></button>
+   <button id="nav-records" data-open-view="records" aria-controls="view-records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/></svg><span>学习记录<small>进度、徽章和下过的棋</small></span></button>
+   <button id="nav-settings" data-open-view="settings" aria-controls="view-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3m5 0h8M4 16h8m5 0h3"/><circle cx="9.5" cy="8" r="2.5"/><circle cx="14.5" cy="16" r="2.5"/></svg><span>设置<small>落子确认、音效、添加到主屏幕</small></span></button>
    <button id="check-android-update" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>检查更新</button>
   </nav>
+  <section id="practice-room" hidden aria-labelledby="practice-room-title">
+   <h3 id="practice-room-title">专项练习</h3>
+   <div class="drill-actions">
+    <button type="button" id="open-ladders" aria-haspopup="dialog" aria-controls="practice-dialog"><span>征吃挑战<small>判断能不能一路打吃到底</small></span></button>
+    <button type="button" id="open-retries" aria-haspopup="dialog" aria-controls="practice-dialog"><span><span id="open-retries-label">错手重练</span><small>重下自己漏掉的提子</small></span></button>
+   </div>
+  </section>
+  <section id="account-menu" class="account-menu" aria-label="我的账号" hidden><div><span class="eyebrow">当前账号</span><strong id="account-current-name"></strong><p>练习与棋局，保存在你的账号里。</p></div><div class="account-menu-actions"><button id="open-password" type="button" class="secondary" aria-haspopup="dialog" aria-controls="password-dialog">修改密码</button><div id="account-logout-slot"></div></div></section>
   <section id="android-update-help" hidden aria-live="polite">
    <strong id="android-update-status"></strong>
    <p>复制下方地址，在手机浏览器打开。下载后点开 APK，选择「更新」，无需卸载。</p>
    <input id="android-update-link" aria-label="安卓下载地址" readonly value="https://go.huashan.app/android">
    <button id="copy-android-link" type="button" class="secondary">复制下载地址</button>
   </section>
-  <section id="practice-room" hidden aria-labelledby="practice-room-title">
-   <h3 id="practice-room-title">专项练习</h3>
-   <div class="drill-actions">
-    <button type="button" id="open-ladders" aria-haspopup="dialog" aria-controls="practice-dialog">征吃挑战</button>
-    <button type="button" id="open-retries" aria-haspopup="dialog" aria-controls="practice-dialog">错手重练</button>
-   </div>
-  </section>
-
 </dialog><dialog id="coach-drawer" class="app-drawer" aria-labelledby="coach-title"><div class="drawer-heading"><h2 id="coach-title">这一手的讲解</h2><button class="secondary" data-close-dialog="coach-drawer" autofocus>关闭</button></div>   <aside class="sidebar">
     <section class="coach-card" id="coach-card"><div id="coach-intro"><span class="eyebrow" id="coach-eyebrow">这一题 · 落子后核对答案</span><h2 id="prompt-title">先从气开始</h2><p id="prompt">正在载入练习……</p></div><div id="assessment" class="assessment" role="status" aria-live="polite" hidden><strong id="assessment-summary"></strong><p id="assessment-explanation"></p><div id="move-review-detail" class="move-review-detail" hidden><p id="move-review-source"></p><p id="move-review-line"></p><p id="move-review-note"></p></div><div class="assessment-actions"><button id="review-move" class="secondary" hidden>重新复核</button></div></div><div id="message" class="coach-message" role="status" hidden></div><button id="hint" class="hint-button">给我一个小提示 <span>↗</span></button></section>
 
@@ -106,10 +106,8 @@
      </div>
     </section>
     <section id="next-action-card" class="next-action-card" aria-label="下一步操作" aria-live="polite" hidden>
-     <div class="next-action-heading"><span class="eyebrow">下一步</span><span id="next-action-badge" class="next-action-badge"></span></div>
      <strong id="next-action-title"></strong>
      <p id="next-action-help"></p>
-     <button id="next-action-primary" class="primary" type="button" hidden></button>
     </section>
     <section id="board-teacher" aria-label="棋盘老师" hidden>
      <div class="teacher-heading"><strong id="board-teacher-name"></strong><button id="teacher-voice" type="button" aria-pressed="false" hidden>听老师说</button></div>
@@ -123,7 +121,7 @@
       <button id="teacher-reply" type="button" hidden>重试应手</button>
       <button id="teacher-back" type="button" hidden>退回这一步</button>
       <button id="teacher-guide" type="button">带我一步步下</button>
-      <button id="teacher-solution" type="button">看答案演示</button>
+      <button type="button" id="teacher-why" class="lead" aria-haspopup="dialog" hidden>为什么下这里</button><button id="teacher-solution" type="button">看答案演示</button>
       <button id="teacher-retry" type="button" hidden>自己重做</button>
      </div>
      <small id="teacher-help-note" hidden>答题前跟练、看答案或用提示，计作辅助练习。</small>
@@ -160,13 +158,15 @@
    </section>
 
   </div>
-</div><section id="view-library" class="app-view secondary-view" hidden><div class="view-heading"><div><h2 tabindex="-1">选一道想练的题</h2></div><button class="secondary" data-open-view="board">返回棋盘</button></div><section class="lesson-card"><div class="library-directory"><h3>选一本书</h3><div id="library-books" class="library-books" role="group" aria-label="选书"></div><p class="quiet" id="book-study-note"></p><h3>按章节选题</h3><p class="quiet library-help">选一章，再点题号。带 ✓ 的题已经做对了。</p><div id="library-chapters" class="library-chapters"></div><details id="library-supplements" class="library-supplements" hidden><summary>配套巩固（选做） <span id="library-supplement-count"></span></summary><div id="library-supplement-chapters" class="library-chapters"></div></details></div><details class="video-library"><summary>基础视频目录</summary><p class="quiet">按主题或作者筛选。</p><label class="skill-label" for="video-topic">视频主题</label><select id="video-topic"><option value="all">全部主题</option></select><label class="skill-label" for="video-author">视频作者</label><select id="video-author"><option value="all">全部作者</option></select><p id="video-library-status" class="quiet" role="status"></p><ul id="video-library-list" class="video-list"></ul></details></section></section><section id="view-records" class="app-view secondary-view" hidden><div class="view-heading"><div><h2 tabindex="-1">学习记录</h2></div><button class="secondary" data-open-view="board">返回棋盘</button></div><section class="rating-card"><h3 id="rating-title"></h3><div class="record-overview"><p id="rating-practice" class="quiet"></p><p id="rating-summary" class="quiet"></p><p id="rating-ai" class="quiet" hidden></p><p id="rating-free-play" class="quiet" hidden></p></div><section id="ai-ladder" hidden></section><details class="record-explainer"><summary>统计说明与分项</summary><div id="rating-sizes"></div><p id="rating-note" class="quiet">练习等级记录学习积累，不等于真实围棋段位。</p></details></section><section id="growth-collection" class="go-growth-collection" aria-label="围棋成长徽章"></section><div class="records-grid"><div class="records-column"><section class="learning-card"><div class="section-heading"><span class="eyebrow" id="learning-title">我的学习进度</span><strong id="learning-stage"></strong></div><p class="quiet" id="learning-count"></p><div id="skills" class="skills"></div></section><section class="history-card"><div class="section-heading"><span class="eyebrow" id="matches-title">我的对局</span><span class="small-label">最近 5 局</span></div><ol id="matches"></ol></section></div><div class="records-column"><section class="history-card"><div class="section-heading"><span class="eyebrow" id="history-title">最近练习</span><span class="small-label">最近 10 次</span></div><ol id="attempts"></ol></section></div></div></section><section id="view-settings" class="app-view secondary-view" hidden><div class="view-heading"><div><h2 tabindex="-1">练习室设置</h2></div><button class="secondary" data-open-view="board">返回棋盘</button></div><section class="settings-card"><h3>棋盘与音效</h3><div class="board-settings-list"><label class="confirm-setting"><input type="checkbox" id="confirm-enabled">落子前确认</label><div class="sound-settings-row"><label class="confirm-setting"><input type="checkbox" id="sound-enabled" checked>答对答错音效</label><div class="sound-test-actions"><button type="button" id="sound-test-right" class="secondary">试听答对</button><button type="button" id="sound-test-wrong" class="secondary">试听答错</button></div></div></div></section><section class="llm-card"><details class="llm-settings"><summary>AI 讲解设置</summary><form id="llm-settings-form"><label for="llm-base">Base URL（OpenAI 兼容）</label><input id="llm-base" type="url" placeholder="https://api.minimaxi.com/v1" autocomplete="off"><label for="llm-model">模型名</label><input id="llm-model" type="text" placeholder="MiniMax-M3.1-Flash" autocomplete="off"><label for="llm-key">API Key</label><input id="llm-key" type="password" autocomplete="new-password" placeholder="留空保留已保存的密钥"><p id="llm-key-status" class="quiet"></p><label class="llm-consent"><input id="llm-enabled" type="checkbox"><span>启用手动 AI 讲解；点击讲解时向所填服务发送棋局与学习概况。</span></label><div class="settings-actions"><button id="llm-save" type="submit" class="primary">保存设置</button><button id="llm-test" type="button" class="secondary">测试已保存的连接</button></div><p class="quiet">费用按服务商规则计费；密钥仅存服务端。连接测试不发送棋盘。</p><p id="llm-settings-status" class="quiet" role="status"></p></form></details></section><section class="settings-card"><h3>手机与家庭账号</h3><div class="account-actions"><button id="install-app" class="secondary" hidden>安装到主屏幕</button><button id="logout" class="secondary" hidden>退出家庭账号</button><span id="install-help" class="quiet">iPhone / iPad：Safari 分享 → 添加到主屏幕</span></div></section><details class="settings-card"><summary>高级：导入题库与陪练状态</summary><div class="lesson-import"><p class="quiet">请提供题图、答案、书名和页码，由 Codex 核对后生成题库文件（支持 9 路和 19 路）。</p><form id="lesson-import-form"><label class="skill-label" for="lesson-file">选择题库 JSON 文件</label><input id="lesson-file" type="file" accept=".json,application/json" required><button id="import-lesson" class="secondary" type="submit">导入题库</button><p id="import-status" class="quiet" role="status"></p></form></div><div class="engine-note" id="engine-note">正在检查陪练引擎…</div></details></section>
+</div><section id="view-library" class="app-view secondary-view" hidden><div class="view-heading"><div><h2 tabindex="-1">题库与视频</h2></div><button class="secondary" data-open-view="board">返回棋盘</button></div><section class="lesson-card"><div class="library-directory"><h3>选一本书</h3><div id="library-books" class="library-books" role="group" aria-label="选书"></div><p class="quiet" id="book-study-note"></p><h3>按章节选题</h3><p class="quiet library-help">选一章，再点题号。带 ✓ 的题已经做对了。</p><div id="library-chapters" class="library-chapters"></div><details id="library-supplements" class="library-supplements" hidden><summary>配套巩固（选做） <span id="library-supplement-count"></span></summary><div id="library-supplement-chapters" class="library-chapters"></div></details></div><details class="video-library"><summary>基础视频目录</summary><p class="quiet">按主题或作者筛选。</p><label class="skill-label" for="video-topic">视频主题</label><select id="video-topic"><option value="all">全部主题</option></select><label class="skill-label" for="video-author">视频作者</label><select id="video-author"><option value="all">全部作者</option></select><p id="video-library-status" class="quiet" role="status"></p><ul id="video-library-list" class="video-list"></ul></details></section></section><section id="view-records" class="app-view secondary-view" hidden><div class="view-heading"><div><h2 tabindex="-1">学习记录</h2></div><button class="secondary" data-open-view="board">返回棋盘</button></div><section class="rating-card"><h3 id="rating-title"></h3><div class="record-overview"><p id="rating-practice" class="quiet"></p><p id="rating-summary" class="quiet"></p><p id="rating-ai" class="quiet" hidden></p><p id="rating-free-play" class="quiet" hidden></p></div><section id="ai-ladder" hidden></section><details class="record-explainer"><summary>统计说明与分项</summary><div id="rating-sizes"></div><p id="rating-note" class="quiet">练习等级记录学习积累，不等于真实围棋段位。</p></details></section><section id="growth-collection" class="go-growth-collection" aria-label="围棋成长徽章"></section><div class="records-grid"><div class="records-column"><section class="learning-card"><div class="section-heading"><span class="eyebrow" id="learning-title">我的学习进度</span><strong id="learning-stage"></strong></div><p class="quiet" id="learning-count"></p><div id="skills" class="skills"></div></section><section class="history-card"><div class="section-heading"><span class="eyebrow" id="matches-title">我的对局</span><span class="small-label">最近 5 局</span></div><ol id="matches"></ol></section></div><div class="records-column"><section class="history-card"><div class="section-heading"><span class="eyebrow" id="history-title">最近练习</span><span class="small-label">最近 10 次</span></div><ol id="attempts"></ol></section></div></div></section><section id="view-settings" class="app-view secondary-view" hidden><div class="view-heading"><div><h2 tabindex="-1">练习室设置</h2></div><button class="secondary" data-open-view="board">返回棋盘</button></div><section class="settings-card"><h3>棋盘与音效</h3><div class="board-settings-list"><label class="confirm-setting"><input type="checkbox" id="confirm-enabled">落子前确认</label><div class="sound-settings-row"><label class="confirm-setting"><input type="checkbox" id="sound-enabled" checked>答对答错音效</label><div class="sound-test-actions"><button type="button" id="sound-test-right" class="secondary">试听答对</button><button type="button" id="sound-test-wrong" class="secondary">试听答错</button></div></div></div></section><section class="llm-card"><details class="llm-settings"><summary>AI 讲解设置</summary><form id="llm-settings-form"><label for="llm-base">Base URL（OpenAI 兼容）</label><input id="llm-base" type="url" placeholder="https://api.minimaxi.com/v1" autocomplete="off"><label for="llm-model">模型名</label><input id="llm-model" type="text" placeholder="MiniMax-M3.1-Flash" autocomplete="off"><label for="llm-key">API Key</label><input id="llm-key" type="password" autocomplete="new-password" placeholder="留空保留已保存的密钥"><p id="llm-key-status" class="quiet"></p><label class="llm-consent"><input id="llm-enabled" type="checkbox"><span>启用手动 AI 讲解；点击讲解时向所填服务发送棋局与学习概况。</span></label><div class="settings-actions"><button id="llm-save" type="submit" class="primary">保存设置</button><button id="llm-test" type="button" class="secondary">测试已保存的连接</button></div><p class="quiet">费用按服务商规则计费；密钥仅存服务端。连接测试不发送棋盘。</p><p id="llm-settings-status" class="quiet" role="status"></p></form></details></section><section class="settings-card"><h3>手机与家庭账号</h3><div class="account-actions"><button id="install-app" class="secondary" hidden>安装到主屏幕</button><button id="logout" class="secondary" hidden>退出家庭账号</button><span id="install-help" class="quiet">iPhone / iPad：Safari 分享 → 添加到主屏幕</span></div></section><details class="settings-card"><summary>高级：导入题库与陪练状态</summary><div class="lesson-import"><p class="quiet">请提供题图、答案、书名和页码，由 Codex 核对后生成题库文件（支持 9 路和 19 路）。</p><form id="lesson-import-form"><label class="skill-label" for="lesson-file">选择题库 JSON 文件</label><input id="lesson-file" type="file" accept=".json,application/json" required><button id="import-lesson" class="secondary" type="submit">导入题库</button><p id="import-status" class="quiet" role="status"></p></form></div><div class="engine-note" id="engine-note">正在检查陪练引擎…</div></details></section>
   <dialog id="chapter-question-panel" class="app-drawer chapter-question-panel" aria-labelledby="picker-title" hidden>
    <div class="drawer-heading"><button type="button" id="picker-back" class="secondary" hidden>‹ 返回</button><h2 id="picker-title" tabindex="-1">选题</h2><button type="button" class="secondary" data-close-dialog="chapter-question-panel">关闭</button></div>
    <div class="picker-path">
-    <button type="button" id="picker-book"><span id="picker-book-name"></span> <b>换书</b></button>
+    <button type="button" id="picker-book"><span id="picker-book-name"></span> <b>看路线</b></button>
     <button type="button" id="picker-chapter"><span id="picker-chapter-name"></span> <b>换章节</b></button>
    </div>
+   <ol id="learning-road" class="learning-road" aria-label="学习路线" hidden></ol>
+   <p id="picker-books-label" class="chapter-list-label" hidden>按书挑题</p>
    <div id="chapter-book-tabs" class="chapter-book-tabs" role="group" aria-label="选书" hidden></div>
    <details id="picker-intro" hidden>
     <summary id="picker-intro-label">为什么从第 241 题开始？</summary>
@@ -177,6 +177,7 @@
    <section id="picker-questions">
     <button type="button" id="picker-foundation" hidden>基础闯关 · 从数气开始 ›</button>
     <p id="chapter-browse-title" class="chapter-browse-title"></p>
+    <p id="chapter-essence" class="chapter-essence" hidden></p>
     <button type="button" id="picker-next" class="primary"></button>
     <button type="button" id="picker-video" class="secondary" aria-haspopup="dialog" aria-controls="video-player-dialog" hidden></button>
     <div class="picker-legend"><span>● 正在练</span><span>✓ 已做对</span></div>
