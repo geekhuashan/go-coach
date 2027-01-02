@@ -39,7 +39,7 @@ globalThis.PracticeRoom = (() => {
     $('practice-room').hidden = $('move-advice').hidden = true;
     $('move-advice').querySelector('p').textContent = '';
     $('move-advice').querySelector('strong').textContent = '';
-    $('open-retries').textContent = '错手重练';
+    $('open-retries-label').textContent = '错手重练';
   }
 
   function deck() {
@@ -48,7 +48,7 @@ globalThis.PracticeRoom = (() => {
 
   function count() {
     const total = deck().length;
-    $('open-retries').textContent = '错手重练' + (total ? ` · ${total}` : '');
+    $('open-retries-label').textContent = '错手重练' + (total ? ` · ${total}` : '');
   }
 
   function observe(board, moves, history, player) {

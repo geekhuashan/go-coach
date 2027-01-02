@@ -27,7 +27,7 @@ Use **提示下一步** for a hint about the current position, **重练** to res
 
 - **[Browser demo](https://geekhuashan.github.io/go-coach/)** · Seven sets of five original puzzles cover liberties, captures, connections, cuts, double atari and ladders. White follows prepared variations. Progress stays in this browser, separate from your account.
 - **[Web app](https://go.huashan.app/)** · Choose **注册** to create an account or **登录** to sign in. Puzzle progress, mistakes and milestones sync across devices. Each player has a separate account.
-- **On-device play** · Open **自由摆棋** (practice board), pick 9×9 or 19×19 and choose a color. Start with **轻量陪练** for a reply tuned to your device, choose **真人风格** for one of six HumanSL playing styles, or tap **本机深度分析** to compare up to three candidate moves.
+- **On-device play** · Open **自由下棋** (free play), pick 9×9 or 19×19 and choose a color. Start with **轻量陪练** for a reply tuned to your device, choose **真人风格** for one of six HumanSL playing styles, or tap **本机深度分析** to compare up to three candidate moves.
 
 The browser and [iOS, iPadOS and Android clients](mobile/) run these searches on your device. If the engine fails, play pauses without falling back to a cloud engine. The practice board and its analysis stay in the current session. Sign-in, progress sync and model downloads need a connection. Allow about 12 MB for the lightweight engine and model, plus about 98 MB if you choose HumanSL. See [device requirements and measurements](docs/LOCAL_KATAGO.md).
 

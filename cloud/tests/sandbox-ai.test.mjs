@@ -395,7 +395,7 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
     move: (position, signal) => new Promise((resolve, reject) => localCalls.push({position, signal, resolve, reject})),
   };
   ctx.startSandbox(false, false, true, 19);
-  assert.equal($('sandbox-ai-toggle').textContent, '开启本机陪练');
+  assert.equal($('sandbox-ai-toggle').textContent, '和电脑下');
   $('sandbox-ai-toggle').onclick();
   ctx.sandboxPlay(3, 3);
   assert.equal(localCalls[0].position.board.length, 19);
@@ -439,7 +439,7 @@ test('sandbox UI defaults defender AI to off, replies when toggled on, and pairs
     await tick();
     assert.equal(ctx.sandbox.autoColor, 0);
     assert.equal(ctx.sandbox.board[3][3], 1);
-    assert.equal($('sandbox-ai-toggle').textContent, '开启真人陪练');
+    assert.equal($('sandbox-ai-toggle').textContent, '和电脑下');
     $('sandbox-ai-toggle').onclick();
     await tick();
     assert.equal(ctx.sandbox.board[5][5], 2);
