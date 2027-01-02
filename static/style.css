@@ -1071,3 +1071,6 @@ body[data-session-checking]:after{content:"正在核对账号，稍后接着下�
 #menu-drawer #account-menu{border-top:1px solid var(--line);padding-top:16px}
 #teacher-retry.lead{order:-1}
 @media(min-width:741px){body[data-answer-pending] .board-controls{display:flex;flex-direction:column}body[data-answer-pending] #pending-answer{order:-2;flex:none}body[data-answer-pending] .board-controls>*{flex:none}}
+.video-library>summary{display:flex;align-items:center;min-height:44px}
+.video-library>summary::before{content:"▸";margin-right:8px}
+.video-library[open]>summary::before{content:"▾"}
